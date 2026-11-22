@@ -35,9 +35,10 @@ const INTERNAL_ADDONS = Object.freeze([
   'panel-place', 'panel-record', 'panel-layer', 'panel-frame', 'panel-snap', 'panel-modal', 'panel-door', 'panel-window'
 ]);
 
-/** The kit, its groups, the UI kit, the defaults and the add-on CSS, ahead of the add-ons. */
+/** The kit, its groups, the UI kit, the defaults, the add-on CSS and the diagrams, ahead of the add-ons. */
 const KIT_ENTRIES = Object.freeze([
-  'index', 'coerce', 'forms', 'display', 'components', 'archetypes', 'sandbox', 'sandbox/testing', 'ui', 'ui/testing', 'defaults', 'graphics'
+  'index', 'coerce', 'forms', 'display', 'components', 'archetypes', 'sandbox', 'sandbox/testing', 'ui', 'ui/testing', 'defaults', 'graphics',
+  'diagrams', 'diagrams/formats'
 ]);
 
 /** Ceiling, gzip -9 bytes. */

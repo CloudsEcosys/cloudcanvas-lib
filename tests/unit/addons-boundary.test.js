@@ -31,7 +31,7 @@ const MANIFEST = JSON.parse(readFileSync(path.join(ROOT, 'package.json'), 'utf8'
 const CORE_MANIFEST = JSON.parse(readFileSync(fileURLToPath(import.meta.resolve('cloudcanvas/package.json')), 'utf8'));
 
 /** The engine half and the widget half, root-relative; together they are everything the package ships. */
-const ENGINE = Object.freeze(['plugins', 'ui', 'defaults.js']);
+const ENGINE = Object.freeze(['plugins', 'ui', 'defaults.js', 'diagrams']);
 const WIDGETS = Object.freeze(['index.js', 'coerce.js', 'styles.js', 'archetypes', 'components', 'display', 'forms', 'sandbox']);
 
 /** The core entries only tests and scripts may import. */

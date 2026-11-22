@@ -1,8 +1,8 @@
 // The diagram library as a whole: every kind is whole, every sample draws, and the page's bundle draws it the same.
 import assert from 'node:assert/strict';
 import test from 'node:test';
-import { emptyScene, sceneFault } from '../../diagrams/draw.js';
-import { KINDS, scene } from '../../diagrams/index.js';
+import { emptyScene, framed, sceneFault } from '../../diagrams/draw.js';
+import { KINDS, scene, svg } from '../../diagrams/index.js';
 import { tidyTree } from '../../diagrams/layout.js';
 import { svgOf } from '../../diagrams/scene.js';
 
@@ -36,6 +36,16 @@ test('every sample draws a scene the renderer takes, inside its own bounds, stan
 test('nothing to draw, or no such kind, is said plainly in the frame', () => {
   assert.deepEqual(scene('org', { items: [] }), emptyScene('nothing to draw yet: name the cards it shows'));
   assert.match(scene('no-such', { items: [{ id: 'a' }] }).shapes[1].text, /no kind of diagram called "no-such"/);
+});
+
+test('svg is a diagram drawn whole in its frame, under its title; no such kind is said plainly there', () => {
+  const org = KINDS.find((kind) => kind.name === 'org');
+  const drawn = svg('org', org.sample, 'Team');
+  assert.ok(drawn.startsWith('<svg'), drawn.slice(0, 20));
+  assert.equal(drawn, svgOf(framed(scene('org', org.sample), 'Team')));
+  const unknown = { items: [{ id: 'a' }] };
+  assert.equal(svg('no-such', unknown, 'T'), svgOf(framed(scene('no-such', unknown), 'T')));
+  assert.match(svg('no-such', unknown), /no kind of diagram called/);
 });
 
 test('what a card says is text in the drawing, never markup', () => {

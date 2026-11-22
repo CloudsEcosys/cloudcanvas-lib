@@ -75,6 +75,11 @@ export function scene(name, input) {
   return draw.drawScene(KINDS.map(kindData), DRAWS, name, input);
 }
 
+/** A diagram as one SVG element: its scene in the frame, under its title. */
+export function svg(name, input, title) {
+  return sceneModule.svgOf(draw.framed(scene(name, input), title));
+}
+
 /** Every function the library carries, from the base and every kind file. */
 export function functionsOf() {
   const base = [sceneModule, layout, draw].flatMap((module) => Object.values(module).filter((value) => typeof value === 'function'));
