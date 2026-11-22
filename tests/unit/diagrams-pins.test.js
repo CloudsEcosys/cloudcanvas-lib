@@ -171,6 +171,16 @@ for (const [id, what] of [['wf-each', 'an outlined symbol (a loop limit)'], ['wf
   });
 }
 
+// Each of these pins moves the lines beside its step (a loop's way back, a line round its part's edge), and with them
+// where its part stands: the part stands where the pin says, the drawing given room before it when it needs it.
+for (const [dir, id, dy] of [['down', 'wf-each', 150], ['down', 'wf-record', 100], ['right', 'wf-review', 150]]) {
+  test(`a workflow drawn ${dir} with ${id} pinned ${dy} below its place: the box round everything drawn for it stands at its pin`, () => {
+    const pin = pinNear(drawnBox(drawPinned('workflow', undefined, { dir }), id), 0, dy);
+    const placed = drawnBox(drawPinned('workflow', { [id]: pin }, { dir }), id);
+    assert.deepEqual([placed.x, placed.y], [pin.x, pin.y]);
+  });
+}
+
 test('a workflow drawn with a parallel-mode bar pinned: its y holds the pin, its x follows the steps it joins', () => {
   const plain = drawnBox(drawPinned('workflow', undefined), 'wf-split');
   const [one, other] = [pinNear(plain, 40, 23), pinNear(plain, -90, 23)];

@@ -138,8 +138,10 @@ export function pinRoom(room, out, [low, high], { lead, span, gap }) {
 /**
  * A scene whose pinned boxes stand at their pins in it, though the kind moves its whole drawing after laying it out:
  * `draw(pins)` gives `{ scene, boxes }` (id → where each box stands in that scene). Each pin is moved back by how far
- * its box landed from it and the scene drawn again, up to `passes` times; the scene whose boxes stand nearest their
- * pins is kept (a pin a line of its own box keeps off the page is held as near as it can be). @returns the scene
+ * its box landed from it and the scene drawn again, up to `passes` times; from the second drawing on, `draw` is given
+ * the pins as they were left too (`draw(held, pins)`), so a kind that moves its parts can stand a part where its pin
+ * says. The scene whose boxes stand nearest their pins is kept (a pin a line of its own box keeps off the page is held
+ * as near as it can be). @returns the scene
  */
 export function heldScene(draw, pins, passes = 4) {
   const missOf = (boxes) => pinOffsets(pins, boxes).reduce((sum, [, dx, dy]) => sum + Math.abs(dx) + Math.abs(dy), 0);
@@ -148,7 +150,7 @@ export function heldScene(draw, pins, passes = 4) {
   for (let pass = 1; pass < passes && least > 0; pass += 1) {
     const back = pinOffsets(pins, drawn.boxes).map(([id, dx, dy]) => [id, { x: held[id].x - dx, y: held[id].y - dy }]);
     held = { ...held, ...Object.fromEntries(back) };
-    drawn = draw(held);
+    drawn = draw(held, pins);
     const miss = missOf(drawn.boxes);
     if (miss < least) [best, least] = [drawn, miss];
   }
