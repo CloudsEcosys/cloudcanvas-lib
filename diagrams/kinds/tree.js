@@ -164,7 +164,7 @@ export function treeDraw(input) {
   const looks = new Map([...depths.keys()].map((id) => [id, treeLook(byId.get(id) ?? { title: '' }, placeOf(id), more.get(id))]));
   const words = treeWords(byId, links, kids);
   const plan = treePlan(looks, depths, words, dir);
-  const { at, size } = tidyTree(roots, kids, (id) => plan.slots.get(id), { dir, gap: TREE_SPACE.gap, level: plan.level });
+  const { at, size } = tidyTree(roots, kids, (id) => plan.slots.get(id), { dir, gap: TREE_SPACE.gap, level: plan.level, pins: options.pins });
   const boxes = new Map([...treeMiddle(at, kids, depths, dir)].map(([id, slot]) => [id, treeBox(slot, looks.get(id), dir)]));
   const nodes = [...boxes].map(([id, box]) => treeNode(id, box, looks.get(id), byId));
   const shapes = [...treeLines(boxes, kids, words, plan, { dir, line: options.line }), ...nodes];

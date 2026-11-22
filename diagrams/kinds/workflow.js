@@ -104,14 +104,14 @@ export function wfNote(ctx, item, links) {
 }
 
 /** The steps laid out in ranks, each with its look, its box, its rank and its box in the routing frame; then the bars and annotations. */
-export function wfContext(items, links, dir) {
+export function wfContext(items, links, dir, pins) {
   const frame = wfFrame(dir);
   const isNote = (item) => wfStepOf(item).shape === 'annotation';
   const steps = items.filter((item) => !isNote(item));
   const ids = new Set(steps.map((item) => item.id));
   const flows = links.filter((link) => ids.has(link.from) && ids.has(link.to));
   const looks = new Map(steps.map((item) => [item.id, wfLook(item, frame, flows)]));
-  const { at, rank } = layered([...ids], flows, (id) => looks.get(id), { dir, gap: WF_SPACE.gap, level: WF_SPACE.level });
+  const { at, rank } = layered([...ids], flows, (id) => looks.get(id), { dir, gap: WF_SPACE.gap, level: WF_SPACE.level, pins });
   const nodes = new Map([...at].map(([id, r]) => [id, { id, ...looks.get(id), box: { x: r.x, y: r.y, w: r.w, h: r.h }, rank: rank.get(id), c: frame.box(r) }]));
   const ctx = { frame, nodes, flows, uses: new Map(), corners: new Set(), channels: { lo: [], hi: [] }, vertex: new Map(), tracks: [], paths: [] };
   wfWiden(ctx, flows);
@@ -133,8 +133,8 @@ export function wfParts(items, links) {
 }
 
 /** One part of the flowchart: each step in its symbol, and each link in its line symbol, loops around the outside. */
-export function wfPart(items, links, dir) {
-  const ctx = wfContext(items, links, dir);
+export function wfPart(items, links, dir, pins) {
+  const ctx = wfContext(items, links, dir, pins);
   const lines = wfRoutes(ctx, ctx.flows).flatMap((route) => wfLinkShapes(ctx, route));
   return [...[...ctx.nodes.values()].flatMap((node) => wfNodeShapes(ctx, node)), ...lines];
 }
@@ -151,7 +151,7 @@ export function drawWorkflow(input) {
   const [all, parts] = [[], []];
   let at = 0;
   for (const part of wfParts(input.items, input.links)) {
-    const shapes = wfPart(part, input.links, down ? 'down' : 'right');
+    const shapes = wfPart(part, input.links, down ? 'down' : 'right', input.options.pins);
     const { x0, y0, x1, y1 } = wfExtent(shapes);
     const placed = shifted(shapes, down ? at - x0 : 0, down ? 0 : at - y0);
     all.push(...placed);

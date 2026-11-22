@@ -51,9 +51,10 @@ export function childrenOf(items, links, by = 'parent') {
 /**
  * A tidy tree: each parent centred over its children, siblings side by side, levels apart. `dir` 'down' grows
  * downward, 'right' grows to the right. A parent wider than its children never stands over what is already at its
- * level: it and all under it move along until it clears. @returns a Map of id → box, and the size of the whole
+ * level: it and all under it move along until it clears; any `pins` held (see `pinned`). @returns a Map of id → box, and
+ * the size of the whole
  */
-export function tidyTree(roots, kids, sizeOf, { dir = 'down', gap = 28, level = 70 } = {}) {
+export function tidyTree(roots, kids, sizeOf, { dir = 'down', gap = 28, level = 70, pins } = {}) {
   const across = (box) => (dir === 'down' ? box.w : box.h);
   const along = (box) => (dir === 'down' ? box.h : box.w);
   const lead = (box) => (dir === 'down' ? box.x : box.y);
@@ -81,7 +82,57 @@ export function tidyTree(roots, kids, sizeOf, { dir = 'down', gap = 28, level = 
     return from + across(size) / 2;
   };
   roots.forEach((id) => place(id, new Set()));
-  return { at, size: sizeOfBoxes([...at.values()]) };
+  const held = pinned(at, pins, { dir, gap });
+  return { at: held, size: sizeOfBoxes([...held.values()]) };
+}
+
+/**
+ * A layout's places with its pins held (`pins`: id → { x, y }, where the person left a box): each pinned box stands
+ * exactly at its pin, and the others in its band (those level with it across `dir`, as laid out) move along the band,
+ * in their order, until they clear it by `gap`; each goes to the side of it its middle stands on. Boxes in other bands
+ * do not move. A pin naming no box, or not at a finite place, is ignored. @returns a Map of id → box (`at` itself
+ * when nothing is pinned)
+ */
+export function pinned(at, pins, { dir = 'down', gap = 0 } = {}) {
+  const held = Object.entries(pins ?? {}).filter(([id, pin]) => at.has(id) && Number.isFinite(pin?.x) && Number.isFinite(pin?.y));
+  if (!held.length) return at;
+  const [lead, span, side, deep] = dir === 'down' ? ['x', 'w', 'y', 'h'] : ['y', 'h', 'x', 'w'];
+  const inBand = (a, b) => a[side] < b[side] + b[deep] && b[side] < a[side] + a[deep];
+  const [out, fixed, done] = [new Map(at), new Map(held.map(([id, pin]) => [id, { ...at.get(id), x: pin.x, y: pin.y }])), new Set()];
+  for (const [id] of held) {
+    if (done.has(id)) continue;
+    const band = [...at.keys()].filter((other) => inBand(at.get(other), at.get(id)));
+    band.forEach((member) => done.add(member));
+    pinBand(band, fixed, out, { lead, span, gap });
+  }
+  return out;
+}
+
+/** One band with its pins held: the pinned boxes at their pins, each other box in the room between the two pinned it stands between. */
+export function pinBand(band, fixed, out, { lead, span, gap }) {
+  const middle = (box) => box[lead] + box[span] / 2;
+  const walls = band.filter((id) => fixed.has(id)).map((id) => fixed.get(id)).sort((a, b) => middle(a) - middle(b));
+  const free = band.filter((id) => !fixed.has(id)).sort((a, b) => out.get(a)[lead] - out.get(b)[lead]);
+  const rooms = [...walls, null].map(() => []);
+  for (const id of free) rooms[walls.filter((wall) => middle(wall) <= middle(out.get(id))).length].push(id);
+  band.filter((id) => fixed.has(id)).forEach((id) => out.set(id, fixed.get(id)));
+  rooms.forEach((room, k) => pinRoom(room, out, [walls[k - 1], walls[k]], { lead, span, gap }));
+}
+
+/**
+ * The boxes of one room, in their order, each moved only as far as it must to clear the pinned box before the room
+ * (`low`) and the one after it (`high`), either absent at an end of the band; a room too narrow for them keeps clear of `high`.
+ */
+export function pinRoom(room, out, [low, high], { lead, span, gap }) {
+  let edge = low ? low[lead] + low[span] + gap : -Infinity;
+  const forward = room.map((id) => { const to = Math.max(out.get(id)[lead], edge); edge = to + out.get(id)[span] + gap; return to; });
+  let limit = high ? high[lead] - gap : Infinity;
+  for (let k = room.length - 1; k >= 0; k -= 1) {
+    const box = out.get(room[k]);
+    const place = Math.min(forward[k], limit - box[span]);
+    limit = place - gap;
+    out.set(room[k], { ...box, [lead]: place });
+  }
 }
 
 /** How deep each id of a tree stands: the longest way down to it from a root. */
@@ -116,9 +167,10 @@ export function ranksOf(ids, links) {
 
 /**
  * A layered graph: ranks along `dir` ('down' or 'right'), each rank ordered to cross as few lines as it can (a few
- * sweeps of the average place of its neighbours), centred across. @returns a Map of id → box with its rank, and the size
+ * sweeps of the average place of its neighbours), centred across; any `pins` held (see `pinned`). @returns a Map of id → box
+ * with its rank, and the size
  */
-export function layered(ids, links, sizeOf, { dir = 'down', gap = 36, level = 80, keep = null } = {}) {
+export function layered(ids, links, sizeOf, { dir = 'down', gap = 36, level = 80, keep = null, pins } = {}) {
   const { rank, forward } = ranksOf(ids, links);
   const tiers = [];
   for (const id of ids) (tiers[rank.get(id)] ??= []).push(id);
@@ -134,7 +186,7 @@ export function layered(ids, links, sizeOf, { dir = 'down', gap = 36, level = 80
     for (let t = 1; t < tiers.length; t += 1) where = settle(t, (id) => forward.filter(([, to]) => to === id).map(([from]) => where.get(from)));
     for (let t = tiers.length - 2; t >= 0; t -= 1) where = settle(t, (id) => forward.filter(([from]) => from === id).map(([, to]) => where.get(to)));
   }
-  return { at: tiersAt(tiers, sizeOf, { dir, gap, level, rank }), rank };
+  return { at: pinned(tiersAt(tiers, sizeOf, { dir, gap, level, rank }), pins, { dir, gap }), rank };
 }
 
 /** Boxes for ranked tiers: each tier a row (or a column), centred on the widest. */

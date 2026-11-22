@@ -175,7 +175,7 @@ export function dtAnalysis(input) {
   const widths = [];
   for (const [id, d] of depths) widths[d] = Math.max(widths[d] ?? 0, dtNeed(tree, id));
   const sizeOf = (id) => ({ w: widths[depths.get(id)], h: DT_TREE.row });
-  const { at } = tidyTree(tree.roots, tree.kids, sizeOf, { dir: 'right', gap: DT_TREE.gap, level: DT_TREE.reach + DT_TREE.lead });
+  const { at } = tidyTree(tree.roots, tree.kids, sizeOf, { dir: 'right', gap: DT_TREE.gap, level: DT_TREE.reach + DT_TREE.lead, pins: input.options.pins });
   dtAlign(tree, at, depths);
   const ids = [...at.keys()];
   const forks = ids.filter((id) => (tree.kids.get(id) ?? []).some((kid) => at.has(kid))).flatMap((id) => dtForkShapes(tree, id, at));

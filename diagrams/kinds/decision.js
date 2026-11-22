@@ -92,7 +92,7 @@ export function dtQuestions(input) {
   const looks = new Map(items.map((item) => [item.id, dtLook(item, options.question)]));
   const plate = Math.max(0, ...[...words.values()].map((text) => (text ? textWidth(text, TYPE.small) + 12 : 0)));
   const level = Math.max(DT_SPACE.level, plate + DT_SPACE.reach + 44);
-  const { at } = tidyTree(roots, kids, (id) => looks.get(id), { dir: 'right', gap: DT_SPACE.gap, level });
+  const { at } = tidyTree(roots, kids, (id) => looks.get(id), { dir: 'right', gap: DT_SPACE.gap, level, pins: options.pins });
   const boxes = [...at].map(([id, r]) => {
     const look = looks.get(id);
     return { t: 'box', x: r.x, y: r.y, w: r.w, h: r.h, shape: look.shape, title: look.title, sub: look.sub || undefined, tone: look.tone, ref: byId.get(id).card ? id : undefined };

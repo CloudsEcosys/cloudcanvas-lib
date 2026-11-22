@@ -243,7 +243,7 @@ export function drawPert(input) {
   const sched = pertPass(items, links, Number(options.start) || 0);
   const byId = new Map(items.map((item) => [item.id, item]));
   const estimates = new Map(items.map((item) => [item.id, pertEstimate(item)]));
-  const { at } = layered(items.map((item) => item.id), sched.rels, (id) => pertSize(byId.get(id), estimates.get(id), sched.times.get(id)), { dir: 'right', gap: PERT_SIZE.gap, level: PERT_SIZE.level });
+  const { at } = layered(items.map((item) => item.id), sched.rels, (id) => pertSize(byId.get(id), estimates.get(id), sched.times.get(id)), { dir: 'right', gap: PERT_SIZE.gap, level: PERT_SIZE.level, pins: options.pins });
   const cols = pertColumns(at);
   const { lines, plates } = pertLines(sched, at, cols);
   const nodes = items.flatMap((item) => pertNode(item, at.get(item.id), sched.times.get(item.id), estimates.get(item.id)));

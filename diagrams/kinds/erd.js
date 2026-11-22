@@ -417,7 +417,7 @@ export function drawErd(input) {
   const { rank } = ranksOf(ids, tree);
   const space = erdSpace(rels, rank);
   const sizeOf = (id) => ({ w: entities.get(id).w, h: entities.get(id).h });
-  const { at } = layered(erdSweep(ids, tree, rank), tree, sizeOf, { dir: 'right', gap: ERD_SPACE.gap, level: space.level, keep: true });
+  const { at } = layered(erdSweep(ids, tree, rank), tree, sizeOf, { dir: 'right', gap: ERD_SPACE.gap, level: space.level, keep: true, pins: options.pins });
   const columns = erdColumnsAt(at);
   const shapes = [];
   for (const item of items) {
