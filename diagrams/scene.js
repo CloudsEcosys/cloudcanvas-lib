@@ -33,7 +33,7 @@
  */
 import { SYMBOLS } from './symbols.js';
 
-/** The colours: the person's six line colours (`session/edges/shape.mjs`), then the ink and panels of the dark look. */
+/** The colours: the six line colours a series goes round, then the ink and panels of the dark look. */
 export const TONES = {
   blue: '#6d8fd6', green: '#8fd4a8', amber: '#e0b25c', red: '#f08c8c', violet: '#b79cf0', grey: '#8d939e',
   ink: '#e6e9ef', muted: '#9aa3b2', line: '#8fa3c7', panel: '#151b26', edge: '#3a4558', ground: '#0f1320'

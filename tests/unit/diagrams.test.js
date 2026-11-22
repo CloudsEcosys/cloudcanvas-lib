@@ -1,4 +1,4 @@
-// The diagram library as a whole: every kind is whole, every sample draws, and the page's bundle draws it the same.
+// The diagram library as a whole: every kind is whole, every sample draws, a fault is said plainly, and a card's words stay text.
 import assert from 'node:assert/strict';
 import test from 'node:test';
 import { emptyScene, framed, sceneFault } from '../../diagrams/draw.js';
