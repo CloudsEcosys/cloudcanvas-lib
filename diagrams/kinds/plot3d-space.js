@@ -1,6 +1,6 @@
 /**
  * The 3D plot's space: scales, the view, the orthographic projection, the height colour map, and the edges of a
- * laid-out scene (which the pie chart shares). Imported by `plot3d.mjs`, whose `FUNCTIONS` and `CONSTANTS` carry these.
+ * laid-out scene (which the pie chart shares). Imported by `plot3d.js`.
  */
 import { TONES, TYPE, textWidth } from '../scene.js';
 import { ticks } from '../layout.js';

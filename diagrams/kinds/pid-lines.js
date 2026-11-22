@@ -1,5 +1,5 @@
 /**
- * The P&ID's lines, ANSI/ISA-5.1 (`./pid.mjs` routes them): each kind of line, its stroke, and the mark it carries
+ * The P&ID's lines, ANSI/ISA-5.1 (`./pid.js` routes them): each kind of line, its stroke, and the mark it carries
  * along its runs. A line's marks are `poly` and `dot` shapes after its stroke; its number stands over its longest run.
  */
 import { TYPE, textWidth } from '../scene.js';

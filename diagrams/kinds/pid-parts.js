@@ -1,5 +1,5 @@
 /**
- * The P&ID's pieces (`./pid.mjs` places them): the symbol an item is drawn as (its part, and an instrument's location),
+ * The P&ID's pieces (`./pid.js` places them): the symbol an item is drawn as (its part, and an instrument's location),
  * its size, the pins each kind of line may use, a valve body built with its actuator standing on its stem, and the
  * nozzles drawn where lines meet a piece.
  *

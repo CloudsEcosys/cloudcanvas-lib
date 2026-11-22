@@ -4,11 +4,11 @@
  * instruments in rows above: field instruments nearest the process, each over what it measures, control-room
  * instruments (those with a location line) over them, each row as low as what stands under it lets it be.
  *
- * Each item is equipment, a fitting, a valve or an instrument: `part` names its symbol (`../symbols/pid.mjs`), `tag`
- * is its tag (P-101 under the symbol; an instrument's, read by `./pid-tag.mjs`, letters over loop number in its
+ * Each item is equipment, a fitting, a valve or an instrument: `part` names its symbol (`../symbols/pid.js`), `tag`
+ * is its tag (P-101 under the symbol; an instrument's, read by `./pid-tag.js`, letters over loop number in its
  * bubble), `location` puts an instrument's location line on its bubble, `on` is what an instrument measures (a
  * piece's id, or a process line's number), `actuator` stands an actuator on a valve body and `fail` writes its fail
- * position under it. Each link is a line of a kind ISA 5.1 draws (`./pid-lines.mjs`), its label its line number.
+ * position under it. Each link is a line of a kind ISA 5.1 draws (`./pid-lines.js`), its label its line number.
  * Equipment draws only the nozzles a line meets; a relief valve's outlet no line leaves is written ATM. Lines are
  * routed by the circuit's router.
  */

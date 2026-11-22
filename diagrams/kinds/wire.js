@@ -1,5 +1,5 @@
 /**
- * Wiring shared by the circuit and P&ID kinds (`./circuit.mjs`, `./pid.mjs`): wires routed pin to pin at right angles.
+ * Wiring shared by the circuit and P&ID kinds (`./circuit.js`, `./pid.js`): wires routed pin to pin at right angles.
  *
  * The router: a cheapest path over the lines of a grid (the pins' own lines among them), paying for length and
  * bends, never through a part's box or a label, never along another net's wire or through another part's pin,

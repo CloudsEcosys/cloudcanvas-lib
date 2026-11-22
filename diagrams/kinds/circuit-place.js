@@ -1,5 +1,5 @@
 /**
- * The circuit kind's own layout (`./circuit.mjs`) for parts given no grid place: a schematic as an engineer draws one.
+ * The circuit kind's own layout (`./circuit.js`) for parts given no grid place: a schematic as an engineer draws one.
  * Signal runs left to right in columns ranked along the wires; supplies stand at the top and grounds at the bottom,
  * as flags at each pin of their nets; two-pin parts that hang from a supply or a ground (a pull-up, a load, a shunt)
  * stand upright over or under the pin they feed, or beside the line they hang from; sources stand at the left; each

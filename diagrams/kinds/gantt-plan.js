@@ -1,7 +1,7 @@
 /**
  * The plan behind a Gantt chart: the working calendar, each task's own dates and length, the relations among the
  * tasks, the rows (summaries over their tasks, numbered as a work breakdown structure), and the schedule by the
- * precedence diagramming method (`pert-pass.mjs`). Dates are whole days (YYYY-MM-DD, UTC), counted as days since
+ * precedence diagramming method (`pert-pass.js`). Dates are whole days (YYYY-MM-DD, UTC), counted as days since
  * 1970; the schedule counts working days from the first task's start.
  */
 import { dayOf, fieldOf, numberOf } from '../layout.js';

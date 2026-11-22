@@ -7,7 +7,7 @@
  * Each link is a line symbol: a flow line with its arrow and its words (yes, no), or a dashed alternative, a control
  * transfer or a communication link.
  *
- * Steps stand in ranks, top down (or left to right), joined at right angles (`workflow-route.mjs`). An annotation is
+ * Steps stand in ranks, top down (or left to right), joined at right angles (`workflow-route.js`). An annotation is
  * not a step: it stands beside the step it comments on, joined to it by a dashed line, and the steps beside it make room.
  */
 import { TYPE, textWidth, wrap } from '../scene.js';

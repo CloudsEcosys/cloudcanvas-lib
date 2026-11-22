@@ -1,7 +1,7 @@
 /**
  * The block diagram's words: the sign of each input of a summing junction, bold beside its arrowhead; each signal's
  * name beside its arrow; each junction's name beside its circle; and the input, the output and each disturbance
- * written bare at the ends of their arrows. Part of the block kind (`block.mjs` carries these in its FUNCTIONS).
+ * written bare at the ends of their arrows. Part of the block kind (`block.js`).
  */
 import { midOf, TYPE, textWidth } from '../scene.js';
 import { routeClear } from './route.js';

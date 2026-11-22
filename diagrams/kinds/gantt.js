@@ -1,6 +1,6 @@
 /**
  * Gantt chart: a project's tasks against a calendar, scheduled by the precedence diagramming method
- * (`gantt-plan.mjs`, `pert-pass.mjs`). Each task is a row: its work breakdown number (an option) and its name at the
+ * (`gantt-plan.js`, `pert-pass.js`). Each task is a row: its work breakdown number (an option) and its name at the
  * left, and a bar on a true time axis (the months named over day or week ticks, a light line at each Monday, the
  * non-working days shaded) from the start of its first day to the end of its last, filled as far as it is done, with
  * how far it is done and its owner on a chip after it. Its baseline, where it has one, is a grey bar under it. A

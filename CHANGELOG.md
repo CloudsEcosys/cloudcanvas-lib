@@ -7,6 +7,15 @@ package, are recorded in [the cloudcanvas CHANGELOG](https://github.com/CloudsEc
 
 ## Unreleased
 
+### Added
+
+- Two entries: `cloudcanvas-lib/diagrams` (every kind of diagram, its `scene(name, input)` and the new
+  `svg(name, input, title)`, the scene framed under its title as one SVG string) and `cloudcanvas-lib/diagrams/formats`
+  (`board`, `grid`, `chain`, `dropOf`, `FORMATS`).
+- Pins: a diagram's `options.pins` (id → `{ x, y }`) holds an item where the person left it; the pin is the
+  top-left of everything drawn for the item. Exact in tree, decision, decision analysis, workflow and PERT; in ERD
+  the y holds and the x stays its column's; network takes none yet.
+
 ### Fixed
 
 - `gpu(app)` recovers when the browser takes the GPU away. A lost WebGL2 context or WebGPU device used to stop

@@ -1,5 +1,5 @@
 /**
- * Piping and instrumentation symbols (`../symbols.mjs` gathers every set; its header says what a symbol is and how it is drawn).
+ * Piping and instrumentation symbols (`../symbols.js` gathers every set; its header says what a symbol is and how it is drawn).
  *
  * ANSI/ISA-5.1-2009 defines the instruments (bubble, bubble in a square, hexagon, diamond in a square, each with its
  * location line), the valve bodies, actuators and flow elements; each of those says (ISA 5.1). ISA 5.1 leaves process

@@ -2,7 +2,7 @@
  * The swimlane chart's flows laid out: sequence flows at right angles in the gaps between columns (round a row when a
  * step stands in the way), message flows straight up or down between pools (round, by a lane's run and a gap, when
  * one cannot), associations from a step down to what hangs under it, how wide each gap must be, and each flow's words.
- * Part of the swimlane kind (`swimlane.mjs` carries these in its FUNCTIONS); the shared routing is `route.mjs`.
+ * Part of the swimlane kind (`swimlane.js`); the shared routing is `route.js`.
  */
 import { routeClear, routeLabel, routePlateSize, routeTracks } from './route.js';
 import { laneFamily } from './swimlane-bpmn.js';

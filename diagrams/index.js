@@ -1,7 +1,7 @@
 /**
- * The diagram library: every kind there is, and the one bundle that carries all of it into the page.
+ * The diagram library: every kind there is.
  *
- * WHAT A KIND IS (each file in `kinds/` exports `KINDS`, `FUNCTIONS` and `CONSTANTS`, one kind to a file; `kinds/org.mjs` is one):
+ * WHAT A KIND IS (each kind's file in `kinds/` exports `KINDS`, one kind to a file; `kinds/org.js` is one):
  *   {
  *     name: 'org',                    a short id, unique: what a diagram on the board says it is
  *     title: 'Organizational chart',  what the person reads
@@ -14,18 +14,17 @@
  *                                     set: its symbols, part kinds, relation kinds, views. One place per kind, for Omni
  *                                     and an editor
  *     options: { dir: 'down' },       the diagram-wide options it takes, at their defaults
- *     draw: drawOrg,                  draw(input) → scene: input as `draw.mjs` describes, scene as `scene.mjs` does
+ *     draw: drawOrg,                  draw(input) → scene: input as `draw.js` describes, scene as `scene.js` does
  *     sample: { title, items, links, options }   one small, plausible example: the test world is built from it
  *   }
  *
- * THE RULES FOR CODE IN A KIND FILE (the page carries it as text in one closure, `bundleSource()`):
- * - Every function is a top-level `export function name(…) {…}` listed in the file's `FUNCTIONS`; it may call any
- *   function of `scene.mjs`, `layout.mjs`, `draw.mjs`, its own file and another kind's file by name, through
- *   imports. A helper two kinds need is imported from where it is, never copied.
+ * THE RULES FOR CODE IN A KIND FILE:
+ * - Every function is a top-level `export function name(…) {…}`; it may call any function of `scene.js`,
+ *   `layout.js`, `draw.js`, its own file and another kind's file by name, through imports. A helper two kinds need
+ *   is imported from where it is, never copied.
  * - Names are unique across the whole library: give a file's helpers its kind's prefix (`wfLanes`, `axesTicks`).
- * - A module-level value a function uses is in the file's `CONSTANTS` (data only, JSON). Nothing else from outside:
- *   no other imports, no `Math.random`, no `Date.now`, no DOM. The same input always draws the same scene.
- * `tests/diagrams.test.mjs` draws every sample through the bundle as the page will and checks it is the same.
+ * - Nothing from outside the library: no other imports, no `Math.random`, no `Date.now`, no DOM. The same input
+ *   always draws the same scene.
  */
 import * as draw from './draw.js';
 import * as bar from './kinds/bar.js';

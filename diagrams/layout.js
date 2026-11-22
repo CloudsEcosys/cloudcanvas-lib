@@ -1,7 +1,7 @@
 /**
  * What the kinds of diagram share for laying themselves out: reading an item's fields, sizing a node to its words,
  * a tidy tree, a layered graph (for flows, networks and dependencies), connectors between boxes, scale ticks, and
- * the box around a scene. Pure, and carried into the page with the rest of the library (`bundle.mjs`).
+ * the box around a scene. Pure, and carried into the page with the rest of the library.
  *
  * A box here is `{ x, y, w, h }`, its top-left corner and size, in the diagram's own units.
  */

@@ -1,7 +1,7 @@
 /**
  * What the scatter plot reckons beyond placing its points: the least-squares line and its r², the points that stand
- * far from it and the fit without them, a fixed jitter for points that overlap, and each point's error bars. Carried
- * in the bundle through scatter.mjs's FUNCTIONS.
+ * far from it and the fit without them, a fixed jitter for points that overlap, and each point's error bars. Part of
+ * the scatter kind (`scatter.js`).
  *
  * Fitting is done where the points are drawn: on a log axis, to the log of the values, so the line is straight on
  * the chart as it is drawn.

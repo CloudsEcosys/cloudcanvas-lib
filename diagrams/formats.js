@@ -1,6 +1,6 @@
 /**
  * Formats: where the members of a set go. Each is a pure function over plain data, so the same source runs in
- * the page and in Node (`tests/formats.test.mjs`). An item is `{ id, w, h, fields }`. A format answers
+ * the page and in Node (`tests/unit/diagrams-formats.test.js`). An item is `{ id, w, h, fields }`. A format answers
  * `{ moves, marks, size }`: a place for every item, measured from the part's own origin, and the marks
  * (headings) the format itself draws. A mark that stands for a value of a field says so (`axis`, `key`), which
  * is what lets a drop be read: where a person lets go of an item says what the item now is.

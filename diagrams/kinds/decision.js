@@ -1,5 +1,5 @@
 /**
- * Decision tree, left to right. By default it is drawn as decision analysis draws it (`decision-analysis.mjs`):
+ * Decision tree, left to right. By default it is drawn as decision analysis draws it (`decision-analysis.js`):
  * decision squares, chance circles and end triangles, probabilities on chance branches, payoffs at the ends, every
  * node's value rolled back and the chosen alternative at each decision drawn heavy.
  *

@@ -23,14 +23,13 @@
  *   plate  { t:'plate', x, y, text, tone?, ref? }   words on a dark plate, centred on (x, y): a label placed by the kind
  *   poly   { t:'poly', points:[[x,y],…], tone?, fill?, closed?, width?, dash?, ref? }
  *   arc    { t:'arc', cx, cy, r, r0?, a0, a1, tone?, label?, ref? }   a wedge (radians, clockwise from 12 o'clock)
- *   symbol { t:'symbol', name, x, y, w, h, rotate?, tone?, label?, ref? }   a named symbol (`symbols.mjs`)
+ *   symbol { t:'symbol', name, x, y, w, h, rotate?, tone?, label?, ref? }   a named symbol (`symbols.js`)
  *   dot    { t:'dot', x, y, r?, shape?:'circle'|'square'|'diamond'|'triangle', tone?, ring?, opacity?, ref? }
  *          ring: a dark outline, so dots that overlap stay apart. opacity: 0.1 to 1, so dots under dots show.
  *
  * tone: a colour by name (`TONES`) or a series number (0, 1, 2 … go round the six line colours). A shape with a
  * `ref` stands for a card: pressing it takes the person to that card. Every function here is pure, so the same
- * source runs in Node (tests, previews) and in the page, where `bundle.mjs` carries every function and constant of
- * the library in one closure (so they call each other by name, as they do here through their imports).
+ * source runs in Node (tests, previews) and in the page.
  */
 import { SYMBOLS } from './symbols.js';
 

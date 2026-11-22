@@ -1,7 +1,7 @@
 /**
- * The circuit kind's parts (`./circuit.mjs`): symbols placed and turned, their pins and the ways they face, the
+ * The circuit kind's parts (`./circuit.js`): symbols placed and turned, their pins and the ways they face, the
  * pins a wire joins, the nets, the words beside a part, and the flags (grounds, rails, net labels) that stand at a
- * pin instead of being wired to. The P&ID (`./pid.mjs`) places and labels its parts with these too.
+ * pin instead of being wired to. The P&ID (`./pid.js`) places and labels its parts with these too.
  */
 import { SYMBOLS } from '../symbols.js';
 import { TYPE, textWidth } from '../scene.js';

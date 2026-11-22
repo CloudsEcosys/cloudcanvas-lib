@@ -1,5 +1,5 @@
 /**
- * The named symbols a diagram can draw (`{ t: 'symbol', name }` in `scene.mjs`): circuit and wiring parts, and the
+ * The named symbols a diagram can draw (`{ t: 'symbol', name }` in `scene.js`): circuit and wiring parts, and the
  * parts of piping and instrumentation. Each is an outline in a 100 × 100 box, stroked in the shape's tone (filled
  * too when `fill` is true), with the points where wires or pipes meet it (`pins`, in the same box) and a line on
  * what it is and which standard it follows.
@@ -12,7 +12,7 @@
  * unfilled; its leads are single straight runs, which fill nothing. A pin faces out of the box side nearest it.
  * Two-pin parts lie left to right (pin 0 on the left); sources, the motor and ground stand upright (pin 0 at the top).
  *
- * The sets: `symbols/circuit.mjs` (IEEE 315 / IEC 60617) and `symbols/pid.mjs` (ISA 5.1). A name is used once across them.
+ * The sets: `symbols/circuit.js` (IEEE 315 / IEC 60617) and `symbols/pid.js` (ISA 5.1). A name is used once across them.
  */
 import { CIRCUIT_SYMBOLS } from './symbols/circuit.js';
 import { PID_SYMBOLS } from './symbols/pid.js';

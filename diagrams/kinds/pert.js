@@ -4,7 +4,7 @@
  * start-to-finish, with a lag (a lead is a negative lag). An activity's time is its three-point estimate where it
  * gives one (optimistic O, most likely M, pessimistic P: expected time tE = (O + 4M + P) / 6, variance
  * ((P − O) / 6)²), else its days. The forward pass gives each activity its early start and finish (ES, EF), the
- * backward pass its late start and finish (LS, LF); its slack (total float) is LS − ES (`pert-pass.mjs`).
+ * backward pass its late start and finish (LS, LF); its slack (total float) is LS − ES (`pert-pass.js`).
  * Each node is a box: ES, duration (or tE) and EF over its name (and its estimates), LS, slack and LF under it. A
  * relation leaves its predecessor's finish (right) or start (left) side and enters its successor's start (left) or
  * finish (right) side at a point of its own, its type and lag on a plate where it is more than a plain

@@ -1,5 +1,5 @@
 /**
- * An instrument's tag read by ANSI/ISA-5.1 (`./pid.mjs` draws it in the bubble): its first letter the measured or
+ * An instrument's tag read by ANSI/ISA-5.1 (`./pid.js` draws it in the bubble): its first letter the measured or
  * initiating variable, perhaps a modifier of it, then its readout or passive functions, its output functions and
  * their modifiers, then its loop number. PID_LETTERS holds the letters ISA 5.1 defines, by the place they stand in.
  *

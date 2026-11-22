@@ -1,6 +1,6 @@
 /**
  * Organizational chart: who reports to whom, top down (or to the right). The worked example of a kind
- * (`../index.mjs` says what a kind is): a `draw(input)` that answers a scene, the fields it reads, its options, and a
+ * (`../index.js` says what a kind is): a `draw(input)` that answers a scene, the fields it reads, its options, and a
  * sample. Held to the common org chart convention (there is no formal standard): see `standard` below.
  *
  * Each item is a person or a position: its card's title is the name, `role` the job title under it, `headcount`

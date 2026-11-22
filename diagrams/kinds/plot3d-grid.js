@@ -1,6 +1,6 @@
 /**
  * The 3D plot's views of items on an x–y grid: the surface (filled facets), the wireframe (the grid's lines only), and
- * contour lines at levels of z projected onto the floor. Imported by `plot3d.mjs`, whose `FUNCTIONS` carry these.
+ * contour lines at levels of z projected onto the floor. Imported by `plot3d.js`.
  */
 import { label, ticks } from '../layout.js';
 import { P3D_SIZE, p3dAt, p3dBox, p3dColour, p3dFloorAt, p3dPlateRect, p3dRect, p3dUnit } from './plot3d-space.js';

@@ -1,5 +1,5 @@
 /**
- * Circuit / wiring diagram: components drawn as their standard symbols (`../symbols/circuit.mjs`: IEEE 315 and
+ * Circuit / wiring diagram: components drawn as their standard symbols (`../symbols/circuit.js`: IEEE 315 and
  * IEC 60617, IEEE 91 logic gates), wired pin to pin in runs at right angles that go round the parts, with a dot
  * where three or more wires join.
  *
@@ -13,9 +13,9 @@
  * to, and like-named labels are one net, joined with no wire between them.
  *
  * Placing: given `col` and `row` the parts stand on that grid (nudged a little to straighten a wire between pins
- * that face each other); given none, the layout of `./circuit-place.mjs` draws the schematic as an engineer would:
- * signal left to right, supplies at the top, grounds at the bottom. Parts and flags are `./circuit-parts.mjs`;
- * the router is `./wire.mjs`, shared with the P&ID.
+ * that face each other); given none, the layout of `./circuit-place.js` draws the schematic as an engineer would:
+ * signal left to right, supplies at the top, grounds at the bottom. Parts and flags are `./circuit-parts.js`;
+ * the router is `./wire.js`, shared with the P&ID.
  */
 import { CIRCUIT_SYMBOLS } from '../symbols/circuit.js';
 import { TYPE } from '../scene.js';

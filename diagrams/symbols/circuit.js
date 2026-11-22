@@ -1,6 +1,6 @@
 /**
  * Circuit and wiring symbols, IEEE 315-1975 with its supplement 315A-1986 (and IEC 60617 where IEEE marks a symbol as
- * IEC's too); logic gates in the distinctive shapes of IEEE 91-1984. `../symbols.mjs` gathers every set; its header
+ * IEC's too); logic gates in the distinctive shapes of IEEE 91-1984. `../symbols.js` gathers every set; its header
  * says what a symbol is and how it is drawn. Numbers in an `about` (3.9.1, 8.5.4) are the clauses of IEEE 315.
  *
  * Words that belong in a symbol are written by the circuit kind, upright whatever the turn: a meter's letter, a

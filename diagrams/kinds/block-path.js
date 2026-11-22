@@ -1,7 +1,7 @@
 /**
  * The block diagram's feedback path and junctions: the blocks of the feedback path (H(s)) in rows beneath the forward
  * path, their signals running right to left; the point a signal enters a block or a summing junction at; and the cross
- * some textbooks draw inside a junction. Part of the block kind (`block.mjs` carries these in its FUNCTIONS).
+ * some textbooks draw inside a junction. Part of the block kind (`block.js`).
  */
 
 /** Sizes: from the forward path down to the first row of the feedback path, between its blocks, between its rows, a signal's room round them. */

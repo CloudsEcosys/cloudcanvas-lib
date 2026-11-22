@@ -1,5 +1,5 @@
 /**
- * Which pins the P&ID's lines join (`./pid.mjs` routes them): those a line names, else those its kind may use (a
+ * Which pins the P&ID's lines join (`./pid.js` routes them): those a line names, else those its kind may use (a
  * signal to an actuator, the process out of a discharge and into a suction), given out so that no two lines share
  * a pin while the piece has another free, nearest, taken together, to what each line goes to.
  */
