@@ -11,7 +11,7 @@
  * not a step: it stands beside the step it comments on, joined to it by a dashed line, and the steps beside it make room.
  */
 import { TYPE, textWidth, wrap } from '../scene.js';
-import { fieldOf, layered, shifted } from '../layout.js';
+import { fieldOf, heldScene, layered, shifted } from '../layout.js';
 import * as draws from './workflow-draw.js';
 import * as keys from './workflow-key.js';
 import * as routes from './workflow-route.js';
@@ -132,11 +132,11 @@ export function wfParts(items, links) {
   return [...parts.values()];
 }
 
-/** One part of the flowchart: each step in its symbol, and each link in its line symbol, loops around the outside. */
+/** One part of the flowchart: each step in its symbol, and each link in its line symbol, loops around the outside. @returns its shapes, and its steps */
 export function wfPart(items, links, dir, pins) {
   const ctx = wfContext(items, links, dir, pins);
   const lines = wfRoutes(ctx, ctx.flows).flatMap((route) => wfLinkShapes(ctx, route));
-  return [...[...ctx.nodes.values()].flatMap((node) => wfNodeShapes(ctx, node)), ...lines];
+  return { shapes: [...[...ctx.nodes.values()].flatMap((node) => wfNodeShapes(ctx, node)), ...lines], nodes: ctx.nodes };
 }
 
 /** The extent of a part's shapes, once placed: { x0, y0, x1, y1 }. */
@@ -145,28 +145,39 @@ export function wfExtent(shapes) {
   return { x0: Math.min(...spans.map((s) => s[0])), y0: Math.min(...spans.map((s) => s[1])), x1: Math.max(...spans.map((s) => s[2])), y1: Math.max(...spans.map((s) => s[3])) };
 }
 
-/** The flowchart: its parts side by side across the flow (top down, they stand in columns; left to right, in rows), and its key. */
-export function drawWorkflow(input) {
+/**
+ * The flowchart with its steps laid out at `pins`: its parts side by side across the flow (top down, they stand in
+ * columns; left to right, in rows), and its key. @returns the scene, and where each step's box stands in it
+ */
+export function wfDraw(input, pins) {
   const down = input.options.dir !== 'right';
-  const [all, parts] = [[], []];
+  const [all, parts, boxes] = [[], [], new Map()];
   let at = 0;
   for (const part of wfParts(input.items, input.links)) {
-    const shapes = wfPart(part, input.links, down ? 'down' : 'right', input.options.pins);
+    const { shapes, nodes } = wfPart(part, input.links, down ? 'down' : 'right', pins);
     const { x0, y0, x1, y1 } = wfExtent(shapes);
-    const placed = shifted(shapes, down ? at - x0 : 0, down ? 0 : at - y0);
+    const [dx, dy] = [down ? at - x0 : 0, down ? 0 : at - y0];
+    const placed = shifted(shapes, dx, dy);
     all.push(...placed);
     parts.push(wfExtent(placed));
+    for (const node of [...nodes.values()].filter((each) => each.shape !== 'annotation')) boxes.set(node.id, { ...node.box, x: node.box.x + dx, y: node.box.y + dy });
     at += (down ? x1 - x0 : y1 - y0) + WF_SPACE.gap;
   }
   const steps = input.items.filter((item) => wfStepOf(item).shape !== 'annotation');
   const ids = new Set(steps.map((item) => item.id));
   const key = wfKeyOn(input.options.key) ? wfKey(input.items, input.links.filter((link) => ids.has(link.from) && ids.has(link.to)), parts, down) : [];
-  return wfPlaced([...all, ...key]);
+  const { x0, y0 } = wfExtent([...all, ...key]);
+  return { scene: wfPlaced([...all, ...key]), boxes: new Map([...boxes].map(([id, box]) => [id, { ...box, x: box.x - x0, y: box.y - y0 }])) };
+}
+
+/** The flowchart, each pinned step's box at its pin in the drawn scene, though each part and the whole move after they are laid out. */
+export function drawWorkflow(input) {
+  return heldScene((pins) => wfDraw(input, pins), input.options.pins);
 }
 
 export const FUNCTIONS = [
   ...shapes.FUNCTIONS, ...routes.FUNCTIONS, ...draws.FUNCTIONS, ...keys.FUNCTIONS,
-  wfLabelOf, wfBarSide, wfLook, wfMove, wfWiden, wfNoteLook, wfNoteTarget, wfNote, wfContext, wfParts, wfPart, wfExtent, drawWorkflow
+  wfLabelOf, wfBarSide, wfLook, wfMove, wfWiden, wfNoteLook, wfNoteTarget, wfNote, wfContext, wfParts, wfPart, wfExtent, wfDraw, drawWorkflow
 ];
 
 export const CONSTANTS = { ...shapes.CONSTANTS, ...routes.CONSTANTS, ...draws.CONSTANTS, ...keys.CONSTANTS };

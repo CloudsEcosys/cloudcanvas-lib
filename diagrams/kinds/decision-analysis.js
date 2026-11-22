@@ -147,12 +147,12 @@ export function dtChosen(tree, id, at) {
   return [{ t: 'line', points, tone: 'green', width: 4, corner: 0 }];
 }
 
-/** Every end moved into one column at the right; each decision, deepest first, moved level with its chosen alternative. */
-export function dtAlign(tree, at, depths) {
+/** Every end moved into one column at the right; each decision, deepest first, moved level with its chosen alternative; a pinned node (`fixed`) stays. */
+export function dtAlign(tree, at, depths, fixed = new Set()) {
   const right = Math.max(...[...at.values()].map((box) => box.x + box.w));
   const leaf = (id) => (tree.kids.get(id) ?? []).every((kid) => !at.has(kid));
-  for (const [id, box] of at) if (tree.kinds.get(id) === 'end' && leaf(id)) at.set(id, { ...box, x: right - box.w });
-  const decisions = [...at.keys()].filter((id) => tree.kinds.get(id) === 'decision').sort((p, q) => depths.get(q) - depths.get(p));
+  for (const [id, box] of at) if (tree.kinds.get(id) === 'end' && leaf(id) && !fixed.has(id)) at.set(id, { ...box, x: right - box.w });
+  const decisions = [...at.keys()].filter((id) => tree.kinds.get(id) === 'decision' && !fixed.has(id)).sort((p, q) => depths.get(q) - depths.get(p));
   for (const id of decisions) {
     const best = tree.values.get(id)?.best;
     if (best && at.has(best)) at.set(id, { ...at.get(id), y: at.get(best).y });
@@ -167,7 +167,14 @@ export function dtKey(tree, shapes) {
   return [{ t: 'poly', points: [[0, y - 5], [32, y - 5]], tone: 'green', width: 4 }, { t: 'text', x: 42, y, text: words, size: TYPE.text }];
 }
 
-/** The tree drawn the decision-analysis way: rolled back, its columns as wide as their words, each node in its symbol. */
+/** The pins, given where each node's symbol stands in the drawing, as places for its column-wide slot: the symbol stands at the slot's right end, level with its middle. */
+export function dtPins(pins, sizeOf, depths) {
+  const s = DT_TREE.mark;
+  const known = Object.entries(pins ?? {}).filter(([id, pin]) => depths.has(id) && Number.isFinite(pin?.x) && Number.isFinite(pin?.y));
+  return Object.fromEntries(known.map(([id, pin]) => [id, { x: pin.x - sizeOf(id).w + s, y: pin.y - sizeOf(id).h / 2 + s / 2 }]));
+}
+
+/** The tree drawn the decision-analysis way: rolled back, its columns as wide as their words, each node in its symbol (a pinned one's at its pin). */
 export function dtAnalysis(input) {
   const tree = dtTree(input);
   tree.roots.forEach((root) => dtRollback(tree, root));
@@ -175,14 +182,15 @@ export function dtAnalysis(input) {
   const widths = [];
   for (const [id, d] of depths) widths[d] = Math.max(widths[d] ?? 0, dtNeed(tree, id));
   const sizeOf = (id) => ({ w: widths[depths.get(id)], h: DT_TREE.row });
-  const { at } = tidyTree(tree.roots, tree.kids, sizeOf, { dir: 'right', gap: DT_TREE.gap, level: DT_TREE.reach + DT_TREE.lead, pins: input.options.pins });
-  dtAlign(tree, at, depths);
+  const pins = dtPins(input.options.pins, sizeOf, depths);
+  const { at } = tidyTree(tree.roots, tree.kids, sizeOf, { dir: 'right', gap: DT_TREE.gap, level: DT_TREE.reach + DT_TREE.lead, pins });
+  dtAlign(tree, at, depths, new Set(Object.keys(pins)));
   const ids = [...at.keys()];
   const forks = ids.filter((id) => (tree.kids.get(id) ?? []).some((kid) => at.has(kid))).flatMap((id) => dtForkShapes(tree, id, at));
   const shapes = [...forks, ...ids.flatMap((id) => dtChosen(tree, id, at)), ...ids.flatMap((id) => dtNodeShapes(tree, id, at.get(id)))];
   return sceneOf([...shapes, ...dtKey(tree, shapes)], TYPE.text);
 }
 
-export const FUNCTIONS = [dtNumberOf, dtTree, dtKindOf, dtOutcome, dtRollback, dtChance, dtChoose, dtWordsOf, dtNeed, dtNodeShapes, dtForkShapes, dtChosen, dtAlign, dtKey, dtAnalysis];
+export const FUNCTIONS = [dtNumberOf, dtTree, dtKindOf, dtOutcome, dtRollback, dtChance, dtChoose, dtWordsOf, dtNeed, dtNodeShapes, dtForkShapes, dtChosen, dtAlign, dtKey, dtPins, dtAnalysis];
 
 export const CONSTANTS = { DT_TREE, DT_NODES };

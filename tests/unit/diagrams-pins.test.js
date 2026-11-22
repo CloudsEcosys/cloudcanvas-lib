@@ -2,7 +2,7 @@
 import assert from 'node:assert/strict';
 import test from 'node:test';
 import { KINDS, scene } from '../../diagrams/index.js';
-import { layered, pinned, tidyTree } from '../../diagrams/layout.js';
+import { heldScene, layered, pinned, tidyTree } from '../../diagrams/layout.js';
 
 const GAP = 30;
 const box = (x, y, w = 50, h = 40) => ({ x, y, w, h });
@@ -16,7 +16,15 @@ const clear = (one, other, gap, [lead, span] = ['x', 'w']) => one[lead] + one[sp
 const orderOf = (at, ids, lead = 'x') => [...ids].sort((p, q) => at.get(p)[lead] - at.get(q)[lead]);
 const sceneBox = (drawn, id) => drawn.shapes.find((s) => s.t === 'box' && s.ref === id && !s.dash);
 const sampleOf = (name) => KINDS.find((kind) => kind.name === name).sample;
-const drawPinned = (name, pins) => scene(name, { ...sampleOf(name), options: { ...sampleOf(name).options, pins } });
+const drawPinned = (name, pins, options = {}) => scene(name, { ...sampleOf(name), options: { ...sampleOf(name).options, ...options, pins } });
+const near = (a, b) => Math.abs(a - b) < 1e-6;
+const within = (v, low, high) => v > low - 1e-6 && v < high + 1e-6;
+const onEdge = ([x, y], b) => ((near(x, b.x) || near(x, b.x + b.w)) && within(y, b.y, b.y + b.h)) || ((near(y, b.y) || near(y, b.y + b.h)) && within(x, b.x, b.x + b.w));
+const outside = ([x, y], b) => !within(x, b.x, b.x + b.w) || !within(y, b.y, b.y + b.h);
+// The lines that meet a box: an end on its edge, running out from it (not a box's own rule inside it).
+const linesTo = (drawn, b) => drawn.shapes.filter((s) => s.t === 'line' && [s.points[0], s.points.at(-1)].some((p) => onEdge(p, b)) && s.points.some((p) => outside(p, b)));
+// Where a shape stood in a scene drawn without pins, moved by (dx, dy) and rounded: a pin a person might leave.
+const pinNear = (shape, dx, dy) => ({ x: Math.round(shape.x + dx), y: Math.round(shape.y + dy) });
 
 // A small tree and a small flow, laid out with and without pins.
 const kids = new Map([['r', ['p', 'q']], ['p', ['p1', 'p2']], ['q', ['q1']], ['p1', []], ['p2', []], ['q1', []]]);
@@ -102,16 +110,41 @@ test('the tidy tree and the layered graph hold their pins: the box at its pin, i
   for (const id of ['s', 't']) assert.deepEqual(moved.at.get(id), flow.at.get(id), `${id} is in another rank`);
 });
 
-test('a tree drawn with a pin: the item\'s box stands at its pin in the scene, and its branches run to it there', () => {
-  const pin = { x: 108, y: 254 };
-  const drawn = drawPinned('tree', { 'tr-hierarchy': pin });
-  const placed = sceneBox(drawn, 'tr-hierarchy');
-  assert.deepEqual([placed.x, placed.y], [pin.x, pin.y]);
-  const lines = drawn.shapes.filter((s) => s.t === 'line');
-  assert.ok(lines.some((line) => line.points.at(-1)[0] === placed.x + placed.w / 2 && line.points.at(-1)[1] === placed.y), 'the branch into it meets its top');
-  assert.ok(lines.some((line) => line.points[0][0] === placed.x + placed.w / 2 && line.points[0][1] === placed.y + placed.h), 'the branches out of it leave its foot');
-  const level = ['tr-structure', 'tr-data', 'tr-process'].map((id) => sceneBox(drawPinned('tree', {}), id));
-  assert.deepEqual(['tr-structure', 'tr-data', 'tr-process'].map((id) => sceneBox(drawn, id)), level, 'the level above is where it was');
+for (const dir of ['down', 'right', 'up', 'left']) {
+  test(`a tree drawn ${dir} with pins: each pinned node's box stands at its pin in the scene, and its branches meet it there`, () => {
+    const plain = drawPinned('tree', undefined, { dir });
+    // The root has three children: unpinned, it would be moved over the middle one.
+    const pins = { 'tr-diagram': pinNear(sceneBox(plain, 'tr-diagram'), 37, 23), 'tr-hierarchy': pinNear(sceneBox(plain, 'tr-hierarchy'), 31, 19) };
+    const drawn = drawPinned('tree', pins, { dir });
+    for (const [id, pin] of Object.entries(pins)) {
+      const placed = sceneBox(drawn, id);
+      assert.deepEqual([placed.x, placed.y], [pin.x, pin.y], `${id} at its pin`);
+      assert.ok(linesTo(drawn, placed).length >= 2, `${id}'s branches meet it`);
+    }
+  });
+}
+
+test('a decision tree drawn with pins: each pinned node\'s symbol stands at its pin, a decision no longer moved level with its choice', () => {
+  const plain = drawPinned('decision', undefined);
+  const pins = { 'dt-fix': pinNear(sceneBox(plain, 'dt-fix'), -40, 33), 'dt-today': pinNear(sceneBox(plain, 'dt-today'), 25, -30) };
+  const drawn = drawPinned('decision', pins);
+  for (const [id, pin] of Object.entries(pins)) {
+    const placed = sceneBox(drawn, id);
+    assert.deepEqual([placed.x, placed.y], [pin.x, pin.y], `${id} at its pin`);
+    assert.ok(linesTo(drawn, placed).length >= 2, `its branch in and its fork out meet ${id}`);
+  }
+});
+
+test('a workflow drawn with pins: each pinned step\'s box stands at its pin, though each part and the whole move after they are laid out', () => {
+  const plain = drawPinned('workflow', undefined);
+  // wf-build stands in the first part, wf-done in the second: each part is moved to stand beside the one before.
+  const pins = { 'wf-build': pinNear(sceneBox(plain, 'wf-build'), 33, 21), 'wf-done': pinNear(sceneBox(plain, 'wf-done'), -27, 15) };
+  const drawn = drawPinned('workflow', pins);
+  for (const [id, pin] of Object.entries(pins)) {
+    const placed = sceneBox(drawn, id);
+    assert.deepEqual([placed.x, placed.y], [pin.x, pin.y], `${id} at its pin`);
+    assert.ok(linesTo(drawn, placed).length >= 1, `a flow line meets ${id}`);
+  }
 });
 
 test('a PERT chart drawn with a pin: the activity\'s box stands at its pin in the scene, and its relations reach it there', () => {
@@ -123,4 +156,40 @@ test('a PERT chart drawn with a pin: the activity\'s box stands at its pin in th
   const ends = drawn.shapes.filter((s) => s.t === 'line').flatMap((line) => [line.points[0], line.points.at(-1)]);
   assert.ok(ends.some(([x, y]) => x === placed.x && side([x, y])), 'a relation arrives at its left side');
   assert.ok(ends.some(([x, y]) => x === placed.x + placed.w && side([x, y])), 'a relation leaves its right side');
+});
+
+test('a PERT chart with a line left of its first activity: the whole moves right, and the pinned box still stands at its pin', () => {
+  const chart = (pins) => ({
+    title: 'Release',
+    items: [['a', 'Plan', 3], ['b', 'Draft', 4], ['c', 'Check', 2], ['d', 'Ship', 1]].map(([id, title, days]) => ({ id, title, fields: { days } })),
+    links: [{ from: 'a', to: 'b', fields: { type: 'SS' } }, { from: 'a', to: 'c' }, { from: 'b', to: 'd' }, { from: 'c', to: 'd' }],
+    options: { pins }
+  });
+  const pin = { x: 450, y: 220 };
+  const drawn = scene('pert', chart({ c: pin }));
+  const first = sceneBox(drawn, 'a');
+  const xs = drawn.shapes.filter((s) => s.t === 'line').flatMap((line) => line.points.map(([x]) => x));
+  assert.ok(Math.min(...xs) < first.x, 'the start-to-start line runs out left of the first activity');
+  const placed = sceneBox(drawn, 'c');
+  assert.deepEqual([placed.x, placed.y], [pin.x, pin.y]);
+  assert.ok(linesTo(drawn, placed).length >= 2, 'its relations in and out meet it');
+});
+
+test('a scene moved after it is laid out holds its pins: each moved back and drawn again, the nearest kept when one cannot be held', () => {
+  // A drawing moved so its leftmost box stands at 0, as a kind moves its whole scene onto the page.
+  const base = new Map([['a', box(-20, 0)], ['b', box(100, 0)], ['c', box(-20, 100)]]);
+  let draws = 0;
+  const draw = (pins) => {
+    draws += 1;
+    const at = pinned(base, pins, { gap: 10 });
+    const left = Math.min(...[...at.values()].map((b) => b.x));
+    const boxes = new Map([...at].map(([id, b]) => [id, { ...b, x: b.x - left }]));
+    return { scene: boxes, boxes };
+  };
+  assert.deepEqual(heldScene(draw, undefined), draw(undefined).scene);
+  draws = 0;
+  heldScene(draw, {});
+  assert.equal(draws, 1, 'without pins it draws once');
+  assert.deepEqual(heldScene(draw, { b: { x: 150, y: 0 } }).get('b'), { x: 150, y: 0, w: 50, h: 40 });
+  assert.equal(heldScene(draw, { a: { x: -10, y: 0 } }).get('a').x, 0, 'no box stands left of the page: the nearest it can be');
 });

@@ -14,7 +14,7 @@
  * left out.
  */
 import { TYPE, textWidth, wrap } from '../scene.js';
-import { label, layered, numberOf, sceneOf, shifted } from '../layout.js';
+import { heldScene, label, layered, numberOf, sceneOf, shifted } from '../layout.js';
 import * as shared from './pert-pass.js';
 import { pertCriticalPath, pertPlate, pertRelation, pertRelWords, pertRound, pertSchedule, pertTidy, pertTight } from './pert-pass.js';
 
@@ -237,27 +237,36 @@ export function pertCaption(items, sched, estimates, y, width) {
   return [...lines, { t: 'text', x: 0, y: y + lines.length * TYPE.text * TYPE.line + 4, text: key, size: TYPE.small, muted: true }];
 }
 
-/** The chart: the pass, the nodes by rank left to right, the relations (the critical ones last, over the rest), their plates, the caption. */
-export function drawPert(input) {
+/**
+ * The chart with its boxes laid out at `pins`: the pass, the nodes by rank left to right, the relations (the critical
+ * ones last, over the rest), their plates, the caption. @returns the scene, and where each box stands in it
+ */
+export function pertDraw(input, pins) {
   const { items, links, options } = input;
   const sched = pertPass(items, links, Number(options.start) || 0);
   const byId = new Map(items.map((item) => [item.id, item]));
   const estimates = new Map(items.map((item) => [item.id, pertEstimate(item)]));
-  const { at } = layered(items.map((item) => item.id), sched.rels, (id) => pertSize(byId.get(id), estimates.get(id), sched.times.get(id)), { dir: 'right', gap: PERT_SIZE.gap, level: PERT_SIZE.level, pins: options.pins });
+  const { at } = layered(items.map((item) => item.id), sched.rels, (id) => pertSize(byId.get(id), estimates.get(id), sched.times.get(id)), { dir: 'right', gap: PERT_SIZE.gap, level: PERT_SIZE.level, pins });
   const cols = pertColumns(at);
   const { lines, plates } = pertLines(sched, at, cols);
   const nodes = items.flatMap((item) => pertNode(item, at.get(item.id), sched.times.get(item.id), estimates.get(item.id)));
   const points = lines.flatMap((line) => line.points);
-  const [left, top] = [Math.min(0, ...points.map(([x]) => x - 8)), Math.min(0, ...points.map(([, y]) => y - 8))];
   const boxes = [...at.values()];
+  const [left, top] = [Math.min(0, ...points.map(([x]) => x - 8), ...boxes.map((b) => b.x)), Math.min(0, ...points.map(([, y]) => y - 8), ...boxes.map((b) => b.y))];
   const [right, bottom] = [Math.max(...boxes.map((b) => b.x + b.w)), Math.max(...boxes.map((b) => b.y + b.h), ...points.map(([, y]) => y))];
   const caption = pertCaption(items, sched, estimates, bottom + 36, right - left);
-  return sceneOf(shifted([...lines, ...nodes, ...plates, ...shifted(caption, left, 0)], -left, -top), TYPE.text);
+  const scene = sceneOf(shifted([...lines, ...nodes, ...plates, ...shifted(caption, left, 0)], -left, -top), TYPE.text);
+  return { scene, boxes: new Map([...at].map(([id, box]) => [id, { ...box, x: box.x - left, y: box.y - top }])) };
+}
+
+/** The chart, each pinned box at its pin in the drawn scene, though the whole moves clear of anything above or left of 0. */
+export function drawPert(input) {
+  return heldScene((pins) => pertDraw(input, pins), input.options.pins);
 }
 
 export const FUNCTIONS = [
   ...shared.FUNCTIONS, pertEstimate, pertPass, pertThree, pertSize, pertCell, pertUnder, pertNode, pertColumns, pertGap, pertSides, pertArrive,
-  pertSlots, pertEntries, pertTracks, pertChannel, pertEdge, pertLines, pertCaption, drawPert
+  pertSlots, pertEntries, pertTracks, pertChannel, pertEdge, pertLines, pertCaption, pertDraw, drawPert
 ];
 
 export const KINDS = [{

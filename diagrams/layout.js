@@ -135,6 +135,32 @@ export function pinRoom(room, out, [low, high], { lead, span, gap }) {
   }
 }
 
+/**
+ * A scene whose pinned boxes stand at their pins in it, though the kind moves its whole drawing after laying it out:
+ * `draw(pins)` gives `{ scene, boxes }` (id → where each box stands in that scene). Each pin is moved back by how far
+ * its box landed from it and the scene drawn again, up to `passes` times; the scene whose boxes stand nearest their
+ * pins is kept (a pin a line of its own box keeps off the page is held as near as it can be). @returns the scene
+ */
+export function heldScene(draw, pins, passes = 4) {
+  const missOf = (boxes) => pinOffsets(pins, boxes).reduce((sum, [, dx, dy]) => sum + Math.abs(dx) + Math.abs(dy), 0);
+  let [held, drawn] = [pins, draw(pins)];
+  let [best, least] = [drawn, missOf(drawn.boxes)];
+  for (let pass = 1; pass < passes && least > 0; pass += 1) {
+    const back = pinOffsets(pins, drawn.boxes).map(([id, dx, dy]) => [id, { x: held[id].x - dx, y: held[id].y - dy }]);
+    held = { ...held, ...Object.fromEntries(back) };
+    drawn = draw(held);
+    const miss = missOf(drawn.boxes);
+    if (miss < least) [best, least] = [drawn, miss];
+  }
+  return best.scene;
+}
+
+/** How far each pinned box (`boxes`: id → where it stands) landed from its pin: [id, dx, dy]; a pin naming no box, or not at a finite place, left out. */
+export function pinOffsets(pins, boxes) {
+  return Object.entries(pins ?? {}).filter(([id, pin]) => boxes.has(id) && Number.isFinite(pin?.x) && Number.isFinite(pin?.y))
+    .map(([id, pin]) => [id, boxes.get(id).x - pin.x, boxes.get(id).y - pin.y]);
+}
+
 /** How deep each id of a tree stands: the longest way down to it from a root. */
 export function treeDepths(roots, kids) {
   const depthOf = new Map();

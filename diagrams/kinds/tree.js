@@ -11,7 +11,7 @@
  * node; with `line: 'elbow'` they run square from a short bar past each node.
  */
 import { TYPE, textWidth, wrap } from '../scene.js';
-import { childrenOf, fieldOf, numberOf, sceneOf, tidyTree, treeDepths } from '../layout.js';
+import { childrenOf, fieldOf, numberOf, pinned, sceneOf, tidyTree, treeDepths } from '../layout.js';
 
 /** Spacing: between siblings, between levels, a branch's words from the node it leads to, the elbow's bar, a plate's height. */
 const TREE_SPACE = { gap: 18, level: 76, near: 17, bend: 16, plate: 22 };
@@ -136,10 +136,10 @@ export function treeNode(id, box, look, byId) {
   return { t: 'box', ...box, shape: look.shape, title: look.title, tone: look.tone, ...(look.dash ? { dash: look.dash } : {}), ref: item.card ? item.id : undefined };
 }
 
-/** Each parent of an odd number of children moved over the middle one, the deepest first, where its level has room for it. */
-export function treeMiddle(at, kids, depths, dir) {
+/** Each parent of an odd number of children moved over the middle one, the deepest first, where its level has room for it; a pinned one (`fixed`) stays. */
+export function treeMiddle(at, kids, depths, dir, fixed = new Set()) {
   const [lead, span] = dir === 'right' ? ['y', 'h'] : ['x', 'w'];
-  const odd = [...kids].filter(([id, list]) => at.has(id) && list.length > 2 && list.length % 2 === 1);
+  const odd = [...kids].filter(([id, list]) => at.has(id) && !fixed.has(id) && list.length > 2 && list.length % 2 === 1);
   for (const [id, list] of odd.sort(([a], [b]) => depths.get(b) - depths.get(a))) {
     const [box, middle] = [at.get(id), at.get(list[(list.length - 1) / 2])];
     const moved = { ...box, [lead]: middle[lead] + (middle[span] - box[span]) / 2 };
@@ -150,7 +150,20 @@ export function treeMiddle(at, kids, depths, dir) {
   return at;
 }
 
-/** The tree: compact nodes level by level, straight branches with their words near the node they lead to, leaves apart. */
+/**
+ * The pins, given where each node's box stands in the drawn tree, as places for the slots the tidy tree lays out:
+ * turned back (a tree growing up or left is turned within `extent` after it is laid out), less the box's place in its slot.
+ */
+export function treePins(pins, slots, looks, dir, turn, extent) {
+  const known = Object.entries(pins ?? {}).filter(([id, pin]) => slots.has(id) && Number.isFinite(pin?.x) && Number.isFinite(pin?.y));
+  return Object.fromEntries(known.map(([id, pin]) => {
+    const box = treeBox({ x: 0, y: 0, ...slots.get(id) }, looks.get(id), dir);
+    const [x, y] = [turn === 'left' ? extent - pin.x - box.w : pin.x, turn === 'up' ? extent - pin.y - box.h : pin.y];
+    return [id, { x: x - box.x, y: y - box.y }];
+  }));
+}
+
+/** The tree: compact nodes level by level, straight branches with their words near the node they lead to, leaves apart; each pinned node's box at its pin. */
 export function treeDraw(input) {
   const { items, links, options } = input;
   const turn = ['up', 'left'].includes(options.dir) ? options.dir : '';
@@ -164,14 +177,16 @@ export function treeDraw(input) {
   const looks = new Map([...depths.keys()].map((id) => [id, treeLook(byId.get(id) ?? { title: '' }, placeOf(id), more.get(id))]));
   const words = treeWords(byId, links, kids);
   const plan = treePlan(looks, depths, words, dir);
-  const { at, size } = tidyTree(roots, kids, (id) => plan.slots.get(id), { dir, gap: TREE_SPACE.gap, level: plan.level, pins: options.pins });
-  const boxes = new Map([...treeMiddle(at, kids, depths, dir)].map(([id, slot]) => [id, treeBox(slot, looks.get(id), dir)]));
+  const { at, size } = tidyTree(roots, kids, (id) => plan.slots.get(id), { dir, gap: TREE_SPACE.gap, level: plan.level });
+  const held = treePins(options.pins, plan.slots, looks, dir, turn, turn === 'up' ? size.h : size.w);
+  const placed = treeMiddle(pinned(at, held, { dir, gap: TREE_SPACE.gap }), kids, depths, dir, new Set(Object.keys(held)));
+  const boxes = new Map([...placed].map(([id, slot]) => [id, treeBox(slot, looks.get(id), dir)]));
   const nodes = [...boxes].map(([id, box]) => treeNode(id, box, looks.get(id), byId));
   const shapes = [...treeLines(boxes, kids, words, plan, { dir, line: options.line }), ...nodes];
   return sceneOf(turn ? treeTurn(shapes, turn, turn === 'up' ? size.h : size.w) : shapes, TYPE.text);
 }
 
-export const FUNCTIONS = [treeWords, treeLook, treePlate, treePlan, treeBox, treeEnds, treeMark, treeLines, treeFold, treeTurn, treeNode, treeMiddle, treeDraw];
+export const FUNCTIONS = [treeWords, treeLook, treePlate, treePlan, treeBox, treeEnds, treeMark, treeLines, treeFold, treeTurn, treeNode, treeMiddle, treePins, treeDraw];
 
 export const CONSTANTS = { TREE_SPACE, TREE_MORE };
 
