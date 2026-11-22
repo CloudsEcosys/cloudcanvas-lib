@@ -181,6 +181,17 @@ for (const [dir, id, dy] of [['down', 'wf-each', 150], ['down', 'wf-record', 100
   });
 }
 
+// Records the limit of 4 drawings for pins held together; the joint-pins task tightens it to exact.
+test('a workflow drawn down with two pins at once: each lands within 12 px of its pin', () => {
+  const plain = drawPinned('workflow', undefined);
+  const pins = { 'wf-more': pinNear(drawnBox(plain, 'wf-more'), 0, 0), 'wf-review': pinNear(drawnBox(plain, 'wf-review'), 15, 120) };
+  const drawn = drawPinned('workflow', pins);
+  for (const [id, pin] of Object.entries(pins)) {
+    const placed = drawnBox(drawn, id);
+    assert.ok(Math.abs(placed.x - pin.x) <= 12 && Math.abs(placed.y - pin.y) <= 12, `${id} within 12 px of its pin`);
+  }
+});
+
 test('a workflow drawn with a parallel-mode bar pinned: its y holds the pin, its x follows the steps it joins', () => {
   const plain = drawnBox(drawPinned('workflow', undefined), 'wf-split');
   const [one, other] = [pinNear(plain, 40, 23), pinNear(plain, -90, 23)];
