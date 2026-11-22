@@ -132,11 +132,16 @@ export function wfParts(items, links) {
   return [...parts.values()];
 }
 
-/** One part of the flowchart: each step in its symbol, and each link in its line symbol, loops around the outside. @returns its shapes, and its steps */
+/**
+ * One part of the flowchart: each step in its symbol, and each link in its line symbol, loops around the outside.
+ * @returns its shapes, and the extent of everything drawn for each step (its words aside), by id
+ */
 export function wfPart(items, links, dir, pins) {
   const ctx = wfContext(items, links, dir, pins);
   const lines = wfRoutes(ctx, ctx.flows).flatMap((route) => wfLinkShapes(ctx, route));
-  return { shapes: [...[...ctx.nodes.values()].flatMap((node) => wfNodeShapes(ctx, node)), ...lines], nodes: ctx.nodes };
+  const drawn = [...ctx.nodes.values()].map((node) => [node, wfNodeShapes(ctx, node)]);
+  const steps = drawn.filter(([node]) => node.shape !== 'annotation').map(([node, own]) => [node.id, wfExtent(own.filter((s) => s.t !== 'text'))]);
+  return { shapes: [...drawn.flatMap(([, own]) => own), ...lines], steps: new Map(steps) };
 }
 
 /** The extent of a part's shapes, once placed: { x0, y0, x1, y1 }. */
@@ -147,27 +152,26 @@ export function wfExtent(shapes) {
 
 /**
  * The flowchart with its steps laid out at `pins`: its parts side by side across the flow (top down, they stand in
- * columns; left to right, in rows), and its key. @returns the scene, and where each step's box stands in it
+ * columns; left to right, in rows), and its key. @returns the scene, and where the box round each step's symbol stands in it
  */
 export function wfDraw(input, pins) {
   const down = input.options.dir !== 'right';
   const [all, parts, boxes] = [[], [], new Map()];
   let at = 0;
   for (const part of wfParts(input.items, input.links)) {
-    const { shapes, nodes } = wfPart(part, input.links, down ? 'down' : 'right', pins);
+    const { shapes, steps } = wfPart(part, input.links, down ? 'down' : 'right', pins);
     const { x0, y0, x1, y1 } = wfExtent(shapes);
     const [dx, dy] = [down ? at - x0 : 0, down ? 0 : at - y0];
     const placed = shifted(shapes, dx, dy);
     all.push(...placed);
     parts.push(wfExtent(placed));
-    for (const node of [...nodes.values()].filter((each) => each.shape !== 'annotation')) boxes.set(node.id, { ...node.box, x: node.box.x + dx, y: node.box.y + dy });
+    for (const [id, own] of steps) boxes.set(id, { x: own.x0 + dx, y: own.y0 + dy });
     at += (down ? x1 - x0 : y1 - y0) + WF_SPACE.gap;
   }
-  const steps = input.items.filter((item) => wfStepOf(item).shape !== 'annotation');
-  const ids = new Set(steps.map((item) => item.id));
+  const ids = new Set(input.items.filter((item) => wfStepOf(item).shape !== 'annotation').map((item) => item.id));
   const key = wfKeyOn(input.options.key) ? wfKey(input.items, input.links.filter((link) => ids.has(link.from) && ids.has(link.to)), parts, down) : [];
   const { x0, y0 } = wfExtent([...all, ...key]);
-  return { scene: wfPlaced([...all, ...key]), boxes: new Map([...boxes].map(([id, box]) => [id, { ...box, x: box.x - x0, y: box.y - y0 }])) };
+  return { scene: wfPlaced([...all, ...key]), boxes: new Map([...boxes].map(([id, box]) => [id, { x: box.x - x0, y: box.y - y0 }])) };
 }
 
 /** The flowchart, each pinned step's box at its pin in the drawn scene, though each part and the whole move after they are laid out. */

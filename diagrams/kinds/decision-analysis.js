@@ -167,11 +167,15 @@ export function dtKey(tree, shapes) {
   return [{ t: 'poly', points: [[0, y - 5], [32, y - 5]], tone: 'green', width: 4 }, { t: 'text', x: 42, y, text: words, size: TYPE.text }];
 }
 
-/** The pins, given where each node's symbol stands in the drawing, as places for its column-wide slot: the symbol stands at the slot's right end, level with its middle. */
-export function dtPins(pins, sizeOf, depths) {
+/**
+ * The pins, given where the box round each node's symbol stands in the drawing, as places for its column-wide slot:
+ * the symbol stands at the slot's right end, level with its middle; an end's triangle reaches 12 above it, a square or a circle half its size.
+ */
+export function dtPins(pins, sizeOf, depths, kinds) {
   const s = DT_TREE.mark;
   const known = Object.entries(pins ?? {}).filter(([id, pin]) => depths.has(id) && Number.isFinite(pin?.x) && Number.isFinite(pin?.y));
-  return Object.fromEntries(known.map(([id, pin]) => [id, { x: pin.x - sizeOf(id).w + s, y: pin.y - sizeOf(id).h / 2 + s / 2 }]));
+  const above = (id) => (kinds.get(id) === 'end' ? 12 : s / 2);
+  return Object.fromEntries(known.map(([id, pin]) => [id, { x: pin.x - sizeOf(id).w + s, y: pin.y - sizeOf(id).h / 2 + above(id) }]));
 }
 
 /** The tree drawn the decision-analysis way: rolled back, its columns as wide as their words, each node in its symbol (a pinned one's at its pin). */
@@ -182,7 +186,7 @@ export function dtAnalysis(input) {
   const widths = [];
   for (const [id, d] of depths) widths[d] = Math.max(widths[d] ?? 0, dtNeed(tree, id));
   const sizeOf = (id) => ({ w: widths[depths.get(id)], h: DT_TREE.row });
-  const pins = dtPins(input.options.pins, sizeOf, depths);
+  const pins = dtPins(input.options.pins, sizeOf, depths, tree.kinds);
   const { at } = tidyTree(tree.roots, tree.kids, sizeOf, { dir: 'right', gap: DT_TREE.gap, level: DT_TREE.reach + DT_TREE.lead, pins });
   dtAlign(tree, at, depths, new Set(Object.keys(pins)));
   const ids = [...at.keys()];

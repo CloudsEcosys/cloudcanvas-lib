@@ -23,6 +23,12 @@ const onEdge = ([x, y], b) => ((near(x, b.x) || near(x, b.x + b.w)) && within(y,
 const outside = ([x, y], b) => !within(x, b.x, b.x + b.w) || !within(y, b.y, b.y + b.h);
 // The lines that meet a box: an end on its edge, running out from it (not a box's own rule inside it).
 const linesTo = (drawn, b) => drawn.shapes.filter((s) => s.t === 'line' && [s.points[0], s.points.at(-1)].some((p) => onEdge(p, b)) && s.points.some((p) => outside(p, b)));
+// The box round everything drawn for an item (the shapes that stand for it; its words aside).
+const drawnBox = (drawn, id) => {
+  const corners = drawn.shapes.filter((s) => s.ref === id).flatMap((s) => (s.t === 'poly' ? s.points : s.t === 'dot' ? [[s.x - s.r, s.y - s.r], [s.x + s.r, s.y + s.r]] : [[s.x, s.y], [s.x + s.w, s.y + s.h]]));
+  const [x, y] = [Math.min(...corners.map(([px]) => px)), Math.min(...corners.map(([, py]) => py))];
+  return { x, y, w: Math.max(...corners.map(([px]) => px)) - x, h: Math.max(...corners.map(([, py]) => py)) - y };
+};
 // Where a shape stood in a scene drawn without pins, moved by (dx, dy) and rounded: a pin a person might leave.
 const pinNear = (shape, dx, dy) => ({ x: Math.round(shape.x + dx), y: Math.round(shape.y + dy) });
 
@@ -145,6 +151,33 @@ test('a workflow drawn with pins: each pinned step\'s box stands at its pin, tho
     assert.deepEqual([placed.x, placed.y], [pin.x, pin.y], `${id} at its pin`);
     assert.ok(linesTo(drawn, placed).length >= 1, `a flow line meets ${id}`);
   }
+});
+
+test('a decision tree drawn with a pinned end: the box round its triangle stands at its pin, its branch in meeting it', () => {
+  const pin = pinNear(drawnBox(drawPinned('decision', undefined), 'dt-clean'), -60, 41);
+  const drawn = drawPinned('decision', { 'dt-clean': pin });
+  const placed = drawnBox(drawn, 'dt-clean');
+  assert.deepEqual([placed.x, placed.y], [pin.x, pin.y]);
+  assert.ok(linesTo(drawn, placed).length >= 1, 'its branch meets it');
+});
+
+for (const [id, what] of [['wf-each', 'an outlined symbol (a loop limit)'], ['wf-logs', 'a stack of three documents']]) {
+  test(`a workflow drawn with ${what} pinned: the box round everything drawn for it stands at its pin`, () => {
+    const pin = pinNear(drawnBox(drawPinned('workflow', undefined), id), 29, 17);
+    const drawn = drawPinned('workflow', { [id]: pin });
+    const placed = drawnBox(drawn, id);
+    assert.deepEqual([placed.x, placed.y], [pin.x, pin.y]);
+    assert.ok(linesTo(drawn, placed).length >= 1, `a flow line meets ${id}`);
+  });
+}
+
+test('a workflow drawn with a parallel-mode bar pinned: its y holds the pin, its x follows the steps it joins', () => {
+  const plain = drawnBox(drawPinned('workflow', undefined), 'wf-split');
+  const [one, other] = [pinNear(plain, 40, 23), pinNear(plain, -90, 23)];
+  const [a, b] = [drawnBox(drawPinned('workflow', { 'wf-split': one }), 'wf-split'), drawnBox(drawPinned('workflow', { 'wf-split': other }), 'wf-split')];
+  assert.deepEqual([a.y, b.y], [one.y, other.y], 'the bar stands where the pin says along the flow');
+  assert.equal(a.x, b.x, 'across, it reaches over the steps it joins wherever the pin says');
+  assert.notEqual(a.x, one.x);
 });
 
 test('a PERT chart drawn with a pin: the activity\'s box stands at its pin in the scene, and its relations reach it there', () => {
