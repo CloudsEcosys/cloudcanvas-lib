@@ -12,7 +12,6 @@
  */
 import { TYPE, textWidth, wrap } from '../scene.js';
 import { childrenOf, fieldOf, label, nodeSize, sceneOf, tidyTree } from '../layout.js';
-import * as analysis from './decision-analysis.js';
 import { dtAnalysis, dtOutcome } from './decision-analysis.js';
 import { wfDiamond } from './workflow-shapes.js';
 
@@ -104,10 +103,6 @@ export function dtQuestions(input) {
 export function drawDecision(input) {
   return input.options.form === 'questions' ? dtQuestions(input) : dtAnalysis(input);
 }
-
-export const FUNCTIONS = [...analysis.FUNCTIONS, dtBranch, dtWords, dtPill, dtLook, dtColumnEdge, dtFork, dtLines, dtQuestions, drawDecision];
-
-export const CONSTANTS = { ...analysis.CONSTANTS, DT_SPACE };
 
 /** The sample's nodes: id, title, the node it follows, the branch's name, its kind, and its probability or payoff. */
 const sampleItems = [

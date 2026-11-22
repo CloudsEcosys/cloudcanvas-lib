@@ -286,10 +286,6 @@ export function barDraw(input) {
   return (horizontal ? barAcross : barUp)(items, data, barTitles(options, data.mode === 'percent'), barLegend(series, data), notes, axesRoom(input.title));
 }
 
-export const FUNCTIONS = [barSeries, barMode, barErrorFields, barSide, barStack, barShares, barTotal, barData, barOutside, barOffsets, barGroup, barGeometry, barCross, barShape, barWord, barInside, barMarks, barWhiskers, barLabels, barTotals, barClear, barNames, barPlotShapes, barUp, barAcross, barTitles, barLegend, barOwnNotes, barDraw];
-
-export const CONSTANTS = { BAR_LOOK, BAR_MODES };
-
 export const KINDS = [{
   name: 'bar', title: 'Bar chart', area: 'charts',
   about: 'a value for each category, as bars from a zero baseline: each item a category with its value, or a value for each series the option names (grouped, stacked, or 100% stacked, with a legend)',

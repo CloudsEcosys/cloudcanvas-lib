@@ -432,10 +432,6 @@ export function drawErd(input) {
   return sceneOf(shapes, TYPE.text);
 }
 
-export const FUNCTIONS = [erdColumns, erdColumn, erdMark, erdType, erdKinds, erdEntity, erdRowText, erdEnds, erdRelations, erdSpace, erdColumnsAt, erdLegs, erdPorts, erdAim, erdLane, erdSegments, erdOrders, erdCost, erdBest, erdChannels, erdLines, erdSweep, erdAt, erdRuns, erdSpots, erdTags, erdEndShapes, erdLineMarks, drawErd];
-
-export const CONSTANTS = { ERD_SIDES, ERD_MARKS, ERD_ENTITIES, ERD_SPOTS, ERD_SPACE, ERD_END_PARTS, ERD_MARK };
-
 /** A cardinality's sides, every pair of which a relationship may take. */
 const ERD_CARD_SIDES = ['1', '0..1', '1..N', '0..N', 'N'];
 

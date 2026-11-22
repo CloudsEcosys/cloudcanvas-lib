@@ -130,17 +130,6 @@ export function drawCircuit(input) {
   return circDrawn(plan, parts, solid, options.tone ?? 'ink');
 }
 
-export const FUNCTIONS = [
-  circInk, circInkStep, circFacing, circTurn, circRotation, circPart, circEscape, circPick, circNudge, circNets, circEnd, circOverlap,
-  circLabel, circCells, circRole, circFlag, circFlagWords, circLabels, circWords, circFit,
-  circPlan, circUnion, circClassOf, circFlagsAt, circFlagged, circAllowed, circWants, circBest, circTwo, circRailPin, circWalk,
-  circChains, circHang, circFacingPin, circFlow, circHangKey, circPiece, circOutward, circStack, circSpineGroup, circFeedback, circBuild,
-  circFlagOf, circExtent, circAcross, circAim, circEnter, circSettle, circHangAt, circAloneAt, circRailRow, circDown, circTurnAll, circAuto,
-  circPlaced, circGridParts, circToward, circJoins, circWiresOf, circSymbolShape, circWritten, circDrawn, drawCircuit
-];
-
-export const CONSTANTS = { CIRC_GRID, CIRC_SIZES, CIRC_ROLES, CIRC_FLAG, CIRC_DIRS, CIRC_PLACE, CIRC_TURNS, CIRC_UNIT, CIRC_WRITTEN };
-
 const CIRC_PARTS = Object.keys(CIRCUIT_SYMBOLS);
 
 export const KINDS = [{

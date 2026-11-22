@@ -314,17 +314,6 @@ export function drawPid(input) {
   ]);
 }
 
-export const FUNCTIONS = [
-  pidIsInstrument, pidLineOf, pidMark, pidMarks, pidNumber, pidLineShapes,
-  pidBase, pidSymbolOf, pidSizeOf, pidRow, pidLined, pidActuatorOf, pidFailOf, pidPiece, pidTapOf, pidUpright, pidStubs, pidTurned, pidInked, pidVent,
-  pidUse, pidNamed, pidAssign, pidTap, pidOnLine, pidEnds, pidPins, pidJoin, pidBare, pidEndOf,
-  pidIsModifier, pidRole, pidReadTag, pidTag,
-  pidCaption, pidSpan, pidColumns, pidBranches, pidBranchNear, pidBranchAt, pidStandBranches, pidWishes, pidRowXs, pidSkyline, pidInstruments,
-  pidPlace, pidSpots, pidWires, pidRuns, pidFail, pidLabel, pidNotes, drawPid
-];
-
-export const CONSTANTS = { PID_LAYOUT, PID_LINES, PID_LINE_ALIASES, PID_SIZES, PID_INSTRUMENTS, PID_BODIES, PID_ACTUATORS, PID_FAILS, PID_PINS, PID_TAPS, PID_VENTS, PID_LETTERS };
-
 export const KINDS = [{
   name: 'pid', title: 'P&ID', area: 'engineering',
   about: 'piping and instrumentation (ISA 5.1): equipment, fittings, valves and instruments as their symbols, the process left to right, relief valves and side connections off their nozzles, instruments in rows above what they measure, tags in their bubbles; each link a line of the kind ISA 5.1 draws, labelled with its line number',

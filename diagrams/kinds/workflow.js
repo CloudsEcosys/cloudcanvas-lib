@@ -12,10 +12,6 @@
  */
 import { TYPE, textWidth, wrap } from '../scene.js';
 import { fieldOf, heldScene, layered, shifted } from '../layout.js';
-import * as draws from './workflow-draw.js';
-import * as keys from './workflow-key.js';
-import * as routes from './workflow-route.js';
-import * as shapes from './workflow-shapes.js';
 import { wfLinkShapes, wfNodeShapes, wfPlaced, wfSpan } from './workflow-draw.js';
 import { wfKey, wfKeyOn } from './workflow-key.js';
 import { WF_SPACE, wfBands, wfFrame, wfRoutes } from './workflow-route.js';
@@ -178,13 +174,6 @@ export function wfDraw(input, pins) {
 export function drawWorkflow(input) {
   return heldScene((pins) => wfDraw(input, pins), input.options.pins);
 }
-
-export const FUNCTIONS = [
-  ...shapes.FUNCTIONS, ...routes.FUNCTIONS, ...draws.FUNCTIONS, ...keys.FUNCTIONS,
-  wfLabelOf, wfBarSide, wfLook, wfMove, wfWiden, wfNoteLook, wfNoteTarget, wfNote, wfContext, wfParts, wfPart, wfExtent, wfDraw, drawWorkflow
-];
-
-export const CONSTANTS = { ...shapes.CONSTANTS, ...routes.CONSTANTS, ...draws.CONSTANTS, ...keys.CONSTANTS };
 
 /** The sample's steps: id, title, step, and any other fields. */
 const sampleItems = [

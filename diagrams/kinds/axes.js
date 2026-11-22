@@ -375,9 +375,3 @@ export function axesScene(shapes, w, h) {
   const scene = sceneOf(shapes, 16);
   return { ...scene, w: Math.max(scene.w, Math.ceil(w + 16)), h: Math.max(scene.h, Math.ceil(h + 16)) };
 }
-
-export const FUNCTIONS = [axesStep, axesNice, axesLogBase, axesLog, axesDays, axesDayTicks, axesMonthTicks, axesMonthDay, axesDayText, axesYear, axesNumber, axesSay, axesBig, axesTexts, axesWidest, axesDated, axesValue, axesSeries, axesTitle, axesAt, axesTickLine, axesGrid, axesBase, axesLeft, axesTitles, axesKey, axesKeyWidth, axesLegend, axesWhisker, axesPlateBox, axesPlate, axesErrorNote, axesNotes, axesWrap, axesRoom, axesFoot, axesPad, axesScaleFor, axesXY, axesFrame, axesHit, axesLineBoxes, axesScene];
-
-export const CONSTANTS = { AXES_LOOK, AXES_MONTHS, AXES_MARKS, AXES_STEPS };
-
-export const KINDS = [];

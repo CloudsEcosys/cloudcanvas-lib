@@ -13,8 +13,6 @@ const GANTT_TONES = ['blue', 'green', 'violet'];
 /** The most working days a task, a baseline or a lag may take. */
 const GANTT_LONGEST = 3650;
 
-export const CONSTANTS = { GANTT_MONTHS, GANTT_TONES, GANTT_LONGEST };
-
 /** Whether a field says yes: anything but nothing, false, 0 or 'no'. */
 export function ganttYes(value) {
   if (value === undefined || value === null || value === false || value === 0) return false;
@@ -222,8 +220,3 @@ export function ganttSchedule(rows, items, links, cal) {
   const pass = pertSchedule(acts, rels.filter((rel) => dated.has(rel.from) && dated.has(rel.to)), 0);
   return { spans: new Map([...dated].map((id) => [id, ganttSpanOf(pass.times.get(id), own.get(id), cal, origin)])), pass, origin, stray };
 }
-
-export const FUNCTIONS = [
-  ganttYes, ganttIds, ganttDate, ganttShort, ganttMonday, ganttCalendar, ganttWorks, ganttNext, ganttCount, ganttNth, ganttStartDay,
-  ganttEndDay, ganttBaseline, ganttOwn, ganttPreds, ganttRels, ganttSays, ganttParentKey, ganttTree, ganttLeaves, ganttFlatten, ganttSpanOf, ganttSchedule
-];

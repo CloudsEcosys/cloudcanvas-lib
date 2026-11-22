@@ -15,8 +15,6 @@ import { label, ranksOf } from '../layout.js';
 /** The relation types, finish-to-start first (the one a relation is when it says none). */
 const PERT_TYPES = ['FS', 'SS', 'FF', 'SF'];
 
-export const CONSTANTS = { PERT_TYPES };
-
 /** A number without the noise of adding fractions. */
 export function pertRound(n) {
   return Math.round(n * 1e6) / 1e6;
@@ -135,5 +133,3 @@ export function pertPlate(points, text, avoid, tone) {
   const [x, y] = spots.reduce((best, spot) => (covered(spot) < covered(best) ? spot : best), spots[0]);
   return { plate: { t: 'plate', x, y, text, tone }, box: { x: x - w / 2, y: y - h / 2, w, h } };
 }
-
-export const FUNCTIONS = [pertRound, pertRelation, pertEarliest, pertLatest, pertKept, pertSchedule, pertDrives, pertTight, pertCriticalPath, pertRelWords, pertTidy, pertPlate];

@@ -228,5 +228,3 @@ export function useqBounds(fragments, events, cols, heads) {
   }
   return out;
 }
-
-export const USEQ_ROWS_FUNCTIONS = [useqReach, useqLeftPad, useqPlace, useqNeeds, useqOver, useqFrameNeeds, useqGuardOn, useqColumns, useqInside, useqNest, useqSizes, useqBreak, useqRows, useqBars, useqClose, useqEnd, useqLast, useqEventXs, useqCovered, useqBounds];

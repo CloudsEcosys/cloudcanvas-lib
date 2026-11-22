@@ -215,7 +215,3 @@ export function wfFigure(node, box, front) {
   const inner = front ? [{ t: 'box', ...wfInner(node.shape, box), shape: 'rect', ...words, tone: TONES.panel, ref }] : [];
   return [...outline, ...marks, ...inner];
 }
-
-export const FUNCTIONS = [wfStepOf, wfSize, wfDiamond, wfArc, wfOutline, wfMarks, wfInner, wfReach, wfCopies, wfPort, wfFigure];
-
-export const CONSTANTS = { WF_STEPS, WF_ROOM, WF_NATIVE, WF_TEXT };

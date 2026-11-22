@@ -92,7 +92,3 @@ export function scatWhiskers(placed, scales, plot) {
     ...(p.ey > 0 ? axesWhisker(x, place(scales.y, p.y - p.ey, 'y') + dy, place(scales.y, p.y + p.ey, 'y') + dy, 'y', p.s) : [])
   ]);
 }
-
-export const FUNCTIONS = [scatPlain, scatBack, scatFit, scatTrend, scatOutliers, scatFitNote, scatHash, scatJitterShare, scatJitter, scatTrendLine, scatWhiskers];
-
-export const CONSTANTS = { SCAT_JITTER };

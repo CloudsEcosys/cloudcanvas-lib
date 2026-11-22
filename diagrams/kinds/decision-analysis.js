@@ -194,7 +194,3 @@ export function dtAnalysis(input) {
   const shapes = [...forks, ...ids.flatMap((id) => dtChosen(tree, id, at)), ...ids.flatMap((id) => dtNodeShapes(tree, id, at.get(id)))];
   return sceneOf([...shapes, ...dtKey(tree, shapes)], TYPE.text);
 }
-
-export const FUNCTIONS = [dtNumberOf, dtTree, dtKindOf, dtOutcome, dtRollback, dtChance, dtChoose, dtWordsOf, dtNeed, dtNodeShapes, dtForkShapes, dtChosen, dtAlign, dtKey, dtPins, dtAnalysis];
-
-export const CONSTANTS = { DT_TREE, DT_NODES };

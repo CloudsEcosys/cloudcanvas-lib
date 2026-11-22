@@ -23,8 +23,6 @@ import {
 /** Sizes: a lane's margin round its row, stacked steps, a black-box pool, the room between pools, between a step and what hangs under it. */
 const LANE_SIZE = { pad: 34, slot: 36, box: 64, pools: 44, hang: 26, tag: 112, note: 190 };
 
-export const CONSTANTS = { LANE_SIZE, LANE_STEPS, LANE_LOOK, LANE_ROUTE };
-
 /** A lane or pool named by a value: an item's id (it is that card, under its title) or a plain name; `none` names an empty value. */
 export function laneOfValue(value, byId, none = 'no lane') {
   const item = byId.get(String(value));
@@ -269,14 +267,6 @@ export function drawSwimlane(input) {
   const words = laneLabels(flows, lines, frame);
   return routeScene([...laneBands(frame), ...laneAssocShapes(flows.assoc, lines.assoc, ctx), ...nodes, ...laneFlowShapes(flows, lines, ctx), ...words], TYPE.text);
 }
-
-export const FUNCTIONS = [
-  laneOfValue, lanePoolValue, laneHolders, lanePlan, lanePoolOf, laneLinks, laneShapeSize, laneTagLines, laneNamedAbove, laneFoot, laneContext, laneMetrics, laneRow,
-  laneRows, laneFrame, laneCells, lanePlace, laneHang, drawSwimlane,
-  lanePorts, laneOthers, laneTagAt, laneVertices, laneEntryVertices, laneEntryPorts, laneEntries, laneChannel, laneRoute, laneMeets, laneMessagePorts, laneMessage, laneSide, laneMessageRound, laneAssoc, laneLines, laneGaps, laneLabels,
-  laneStep, laneFamily, laneRing, laneMarker, laneEventShapes, laneGatewayShapes, laneTaskMarker, laneActivityShapes, laneArtifactShapes, laneNodeShapes,
-  laneBands, laneAssocShapes, laneSlash, laneMessageShapes, laneFlowShapes
-];
 
 export const KINDS = [{
   name: 'swimlane', title: 'Swimlane chart', area: 'flows',

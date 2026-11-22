@@ -13,7 +13,6 @@
  */
 import { TYPE, textWidth, wrap } from '../scene.js';
 import { dayOf, fieldOf, numberOf, sceneOf } from '../layout.js';
-import * as plan from './gantt-plan.js';
 import { GANTT_MONTHS, ganttCalendar, ganttDate, ganttEndDay, ganttFlatten, ganttMonday, ganttSchedule, ganttShort, ganttTree, ganttWorks, ganttYes } from './gantt-plan.js';
 import { pertPlate, pertRelWords, pertTidy, pertTight } from './pert-pass.js';
 
@@ -24,8 +23,6 @@ import { pertPlate, pertRelWords, pertTidy, pertTight } from './pert-pass.js';
  * back into a start costs a route, an owner's chip, a milestone's diamond, the units a day, a legend's swatch.
  */
 const GANTT_SIZE = { row: 48, bar: 22, slim: 16, base: 6, month: 24, head: 56, indent: 16, least: 150, most: 300, gutter: 20, exit: 10, entry: 16, stub: 14, inset: 6, drop: 18, jog: 24, chip: 22, diamond: 9, scale: 24, swatch: 26 };
-
-export const CONSTANTS = { GANTT_SIZE, ...plan.CONSTANTS };
 
 /** The middle of row k. */
 export function ganttCy(k) {
@@ -378,12 +375,6 @@ export function drawGantt(input) {
   const legend = ganttLegend(bottom + 54, ganttUses(rows, spans, axis, { critical: ctx.mark, today: today.length > 0, off: off.length > 0 }));
   return sceneOf([...back, ...lines, ...drawn.flatMap((one) => one.shapes), ...today, ...plates, ...legend], TYPE.text);
 }
-
-export const FUNCTIONS = [
-  ...plan.FUNCTIONS, ganttCy, ganttBand, ganttNameWidth, ganttAxis, ganttX, ganttMonth, ganttHead, ganttTickLabel, ganttTicks, ganttOff,
-  ganttToday, ganttName, ganttSay, ganttWords, ganttBase, ganttKeep, ganttReach, ganttTask, ganttMilestone, ganttGroup, ganttUndated, ganttRow,
-  ganttExit, ganttInto, ganttPick, ganttRoute, ganttLinks, ganttLegend, ganttUses, drawGantt
-];
 
 export const KINDS = [{
   name: 'gantt', title: 'Gantt chart', area: 'plans',

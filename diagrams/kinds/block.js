@@ -21,8 +21,6 @@ const BLK_SIZE = { pad: 18, head: 30, stack: 44, track: 12, over: 40, nest: 22, 
 const BLK_ROLES = ['block', 'sum', 'input', 'output', 'disturbance', 'feedback'];
 const BLK_ENDS = ['input', 'output', 'disturbance'];
 
-export const CONSTANTS = { BLK_SIZE, BLK_ROLES, BLK_ENDS, BLK_PATH, BLK_WORDS };
-
 /** An item's part: a block, a summing junction, an input, an output, a disturbance, or a block of the feedback path. */
 export function blkRole(item) {
   const role = String(fieldOf(item, 'role')).toLowerCase();
@@ -336,13 +334,6 @@ export function drawBlock(input) {
   const shapes = [...layout.groups, ...lines, ...blkTakeoffs(links, layout.routes, layout.frame.at), ...blkShapes(input.items, at, ctx), ...words];
   return routeScene(blkFit(shapes), TYPE.text);
 }
-
-export const FUNCTIONS = [
-  blkRole, blkSize, blkColumns, blkTiers, blkStackGap, blkFrame, blkGroups, blkSide, blkPorts, blkSourceY, blkEntry, blkAlong, blkForward,
-  blkFeedback, blkDisturb, blkRoute, blkRoutes, blkTakeoffs, blkAllWords, blkGaps, blkLayout, blkBoxes, blkShapes, blkFit, blkContext,
-  blkForwardOf, blkChains, blkChainEnds, blkChainSize, blkChainXs, blkRow, blkRoom, blkReturns, blkIntoPath, blkOutOfPath, blkCross, drawBlock,
-  blkWordSize, blkWordAt, blkClear, blkSpots, blkSigns, blkSignBox, blkSumNames, blkWords, blkEndShapes
-];
 
 export const KINDS = [{
   name: 'block', title: 'Block diagram', area: 'flows',

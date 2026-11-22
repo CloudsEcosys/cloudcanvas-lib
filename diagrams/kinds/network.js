@@ -10,9 +10,9 @@
  */
 import { textWidth, TYPE, wrap } from '../scene.js';
 import { fieldOf, nodeSize, reachOf, sceneOf } from '../layout.js';
-import { CONSTANTS as ICON_CONSTANTS, FUNCTIONS as ICON_FUNCTIONS, netIcon, netPairShapes, netZoneKind, netZoneShapes } from './network-icons.js';
-import { CONSTANTS as LAYOUT_CONSTANTS, FUNCTIONS as LAYOUT_FUNCTIONS, netLayout } from './network-layout.js';
-import { CONSTANTS as WIRE_CONSTANTS, FUNCTIONS as WIRE_FUNCTIONS, NET_PORT, NET_WIRE } from './network-wires.js';
+import { CONSTANTS as ICON_CONSTANTS, netIcon, netPairShapes, netZoneKind, netZoneShapes } from './network-icons.js';
+import { CONSTANTS as LAYOUT_CONSTANTS, netLayout } from './network-layout.js';
+import { CONSTANTS as WIRE_CONSTANTS, NET_PORT, NET_WIRE } from './network-wires.js';
 import { netLegend, netPlate, netPlateBox, netPlates, netPortLabels, netTextBox, netVlan, netWires } from './network-wires.js';
 
 /** Each kind of device: its colour, and whether it is a cloud (drawn as one) or a card with its icon. */
@@ -167,8 +167,6 @@ export function drawNetwork(input) {
   const legend = options.legend === false || !routes.length ? [] : netLegend(routes, bottom + 34, sceneOf(shapes, 0).w, placed.outlines.length > 0);
   return sceneOf([...shapes, ...legend], TYPE.text);
 }
-
-export const FUNCTIONS = [netDevice, netCardText, netSize, netDeviceShapes, netRanks, netPortRoom, netLevel, netZoneInfo, netShapes, drawNetwork, ...ICON_FUNCTIONS, ...LAYOUT_FUNCTIONS, ...WIRE_FUNCTIONS];
 
 export const CONSTANTS = { NET_DEVICES, NET_CARD, NET_ROW, ...ICON_CONSTANTS, ...LAYOUT_CONSTANTS, ...WIRE_CONSTANTS };
 

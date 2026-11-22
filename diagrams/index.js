@@ -28,7 +28,6 @@
  * `tests/diagrams.test.mjs` draws every sample through the bundle as the page will and checks it is the same.
  */
 import * as draw from './draw.js';
-import * as axes from './kinds/axes.js';
 import * as bar from './kinds/bar.js';
 import * as block from './kinds/block.js';
 import * as circuit from './kinds/circuit.js';
@@ -43,20 +42,16 @@ import * as pert from './kinds/pert.js';
 import * as pid from './kinds/pid.js';
 import * as pie from './kinds/pie.js';
 import * as plot3d from './kinds/plot3d.js';
-import * as route from './kinds/route.js';
 import * as scatter from './kinds/scatter.js';
 import * as swimlane from './kinds/swimlane.js';
 import * as treeKind from './kinds/tree.js';
 import * as umlClass from './kinds/uml-class.js';
 import * as umlSequence from './kinds/uml-sequence.js';
-import * as wire from './kinds/wire.js';
 import * as workflow from './kinds/workflow.js';
-import * as layout from './layout.js';
-import * as sceneModule from './scene.js';
-import { SYMBOLS } from './symbols.js';
+import { svgOf } from './scene.js';
 
-/** Each kind's own file, in the order the test world shows them; `axes`, `route` and `wire` hold only what several kinds share. */
-const AREAS = [org, workflow, decision, swimlane, block, route, circuit, pid, wire, umlClass, umlSequence, erd, network, mindmap, treeKind, gantt, pert, axes, bar, lineKind, scatter, pie, plot3d];
+/** Each kind's own file, in the order the test world shows them. */
+const AREAS = [org, workflow, decision, swimlane, block, circuit, pid, umlClass, umlSequence, erd, network, mindmap, treeKind, gantt, pert, bar, lineKind, scatter, pie, plot3d];
 
 /** Every kind, in the order the test world shows them. */
 export const KINDS = AREAS.flatMap((area) => area.KINDS);
@@ -77,17 +72,5 @@ export function scene(name, input) {
 
 /** A diagram as one SVG element: its scene in the frame, under its title. */
 export function svg(name, input, title) {
-  return sceneModule.svgOf(draw.framed(scene(name, input), title));
-}
-
-/** Every function the library carries, from the base and every kind file. */
-export function functionsOf() {
-  const base = [sceneModule, layout, draw].flatMap((module) => Object.values(module).filter((value) => typeof value === 'function'));
-  return [...base, ...AREAS.flatMap((area) => area.FUNCTIONS)];
-}
-
-/** Every value the library carries: the base's, and each kind file's own. */
-export function constantsOf() {
-  const own = AREAS.reduce((all, area) => ({ ...all, ...(area.CONSTANTS ?? {}) }), {});
-  return { TONES: sceneModule.TONES, TYPE: sceneModule.TYPE, SYMBOLS, ...own, KINDS: KINDS.map(kindData) };
+  return svgOf(draw.framed(scene(name, input), title));
 }

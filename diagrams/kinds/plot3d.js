@@ -194,13 +194,6 @@ export function drawPlot3d(input) {
   return p3dFit(shapes, P3D_SIZE.margin);
 }
 
-export const FUNCTIONS = [
-  p3dDomain, p3dUnit, p3dCamera, p3dProject, p3dScale, p3dBox, p3dAt, p3dFloorAt, p3dRgb, p3dMix, p3dStops, p3dRamp, p3dColour, p3dRect, p3dPlateRect,
-  p3dEdges, p3dFit, p3dGrid, p3dCells, p3dDepth, p3dFacet, p3dSurface, p3dKnot, p3dSurfaceShapes, p3dWire, p3dLevels, p3dCross, p3dChain, p3dFollow,
-  p3dLevelRuns, p3dContours, p3dIndexLevels, p3dLevelPlaces, p3dInside, p3dClearOf, p3dLevelLabels, p3dTitle, p3dModel, p3dZTicks, p3dPanes, p3dAxisSpecs, p3dWords,
-  p3dAxis, p3dClear, p3dAxes, p3dScatter, p3dLegend, p3dNotes, drawPlot3d
-];
-
 export const CONSTANTS = { P3D_SIZE, P3D_VIEW, P3D_RAMP, P3D_VIEWS };
 
 /**

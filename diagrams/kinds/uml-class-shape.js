@@ -196,6 +196,4 @@ export function uclsFolder(item, frame) {
   ];
 }
 
-export const UCLS_SHAPE_FUNCTIONS = [uclsYes, uclsLines, uclsClip, uclsBare, uclsNamed, uclsKind, uclsMember, uclsRow, uclsRows, uclsOut, uclsShape, uclsPlain, uclsNode, uclsNote, uclsTemplate, uclsFaces, uclsFolder];
-
 export const UCLS_SHAPE_CONSTANTS = { UCLS_KINDS, UCLS_KIND_ALIASES, UCLS_PART, UCLS_WORDS };

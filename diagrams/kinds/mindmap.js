@@ -191,14 +191,6 @@ export function drawMind(input) {
   return mindScene([...(style === 'boxes' ? mindBoxed(map) : mindRadiant(map)), ...mindCrossLines(cross, at, style === 'boxes', marked)]);
 }
 
-export const FUNCTIONS = [
-  mindTree, mindDepths, mindLook, mindHeight, mindBands, mindSplit, mindPlan, mindStack, mindLayout, mindTones, mindLine,
-  mindCurve, mindRim, mindRoot, mindWords, mindTaper, mindBranch, mindLabel, mindMarker, mindCross, mindArch, mindArchCost, mindArchOf, mindCrossLines,
-  mindCentre, mindRadiant, mindBoxed, mindScene, drawMind
-];
-
-export const CONSTANTS = { MIND_SPACE, MIND_TAPER, MIND_MARKERS, MIND_SIZES };
-
 export const KINDS = [{
   name: 'mindmap', title: 'Mind map', area: 'hierarchies',
   about: 'a mind map: one central topic, its main branches radiating to both sides, each in its own colour, its ideas\' words on tapering branches; markers; cross-links round a side\'s edge or over the centre',

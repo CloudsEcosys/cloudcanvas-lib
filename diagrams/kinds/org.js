@@ -68,14 +68,6 @@ export function drawOrg(input) {
   return sceneOf([...shapes, ...(options.legend === false ? [] : orgLegend(orgUsed(ctx, items, dotted, frames), bottom + 30, wide))], TYPE.text);
 }
 
-export const FUNCTIONS = [
-  orgHead, orgUnits, orgSub, orgVacant, orgContext, orgFrames, orgRows, orgHeadBefore, orgMeasure, orgPlaceHead, orgPlaceStaff, orgPlace, orgReal,
-  orgDottedPairs, orgSamples, orgRuns, orgAlong, orgCrosses, orgKeep, orgCost, orgGaps, orgBeyond, orgRoutes, orgDotted, orgPlateAt, orgFrameShapes, orgKeyMark, orgLegend,
-  orgTone, orgBoxes, orgUsed, drawOrg
-];
-
-export const CONSTANTS = { ORG_SPACE, ORG_KEY };
-
 export const KINDS = [{
   name: 'org', title: 'Organizational chart', area: 'hierarchies',
   about: 'who reports to whom, top down: each item names the one it reports to; dotted lines, staff, shared and vacant positions, departments',

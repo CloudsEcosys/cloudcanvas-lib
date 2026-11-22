@@ -192,12 +192,3 @@ export function circRoute(wires, blocks, pins, dots = true) {
   const leads = new Map(wires.flatMap((w) => [[circNode(mesh, w.a.ex, w.a.ey), w.net], [circNode(mesh, w.b.ex, w.b.ey), w.net]]));
   return { lines, dots: dots ? circDots(mesh, occ, leads) : [] };
 }
-
-export const FUNCTIONS = [
-  circAxis, circMesh, circNode, circEdge, circMove, circBefore, circPush, circPop, circSearch, circRelax, circTrace, circMark,
-  circSimplify, circWire, circDegree, circDots, circRoute
-];
-
-export const CONSTANTS = { CIRC_ROUTE };
-
-export const KINDS = [];

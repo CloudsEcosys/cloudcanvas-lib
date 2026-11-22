@@ -176,7 +176,3 @@ export function wfPlaced(shapes) {
   const [x1, y1] = [Math.max(...spans.map((s) => s[2])), Math.max(...spans.map((s) => s[3]))];
   return { w: Math.ceil(x1 - x0 + TYPE.text), h: Math.ceil(y1 - y0 + TYPE.text), shapes: shifted(shapes, -x0, -y0) };
 }
-
-export const FUNCTIONS = [wfNodeShapes, wfFlatShapes, wfFlatName, wfXY, wfNoteShapes, wfMark, wfAside, wfExitAt, wfBolt, wfTriangle, wfLinkShapes, wfSaid, wfSpan, wfPlaced];
-
-export const CONSTANTS = {};

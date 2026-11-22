@@ -15,7 +15,6 @@
  */
 import { TYPE, textWidth, wrap } from '../scene.js';
 import { heldScene, label, layered, numberOf, sceneOf, shifted } from '../layout.js';
-import * as shared from './pert-pass.js';
 import { pertCriticalPath, pertPlate, pertRelation, pertRelWords, pertRound, pertSchedule, pertTidy, pertTight } from './pert-pass.js';
 
 /**
@@ -24,8 +23,6 @@ import { pertCriticalPath, pertPlate, pertRelation, pertRelWords, pertRound, per
  * or bottom a line leaves its start.
  */
 const PERT_SIZE = { least: 234, most: 300, band: 30, pad: 22, gap: 44, level: 110, clear: 16, slot: 14, port: 10 };
-
-export const CONSTANTS = { PERT_SIZE, ...shared.CONSTANTS };
 
 /** An activity's time: with all three estimates, tE = (O + 4M + P) / 6 and variance ((P − O) / 6)²; else its days, with none. */
 export function pertEstimate(item) {
@@ -263,11 +260,6 @@ export function pertDraw(input, pins) {
 export function drawPert(input) {
   return heldScene((pins) => pertDraw(input, pins), input.options.pins);
 }
-
-export const FUNCTIONS = [
-  ...shared.FUNCTIONS, pertEstimate, pertPass, pertThree, pertSize, pertCell, pertUnder, pertNode, pertColumns, pertGap, pertSides, pertArrive,
-  pertSlots, pertEntries, pertTracks, pertChannel, pertEdge, pertLines, pertCaption, pertDraw, drawPert
-];
 
 export const KINDS = [{
   name: 'pert', title: 'PERT chart', area: 'plans',

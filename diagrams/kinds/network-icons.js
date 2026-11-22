@@ -138,6 +138,4 @@ export function netPairShapes(outlines, at, tones, joined) {
   return { areas, plates };
 }
 
-export const FUNCTIONS = [netIcon, netIconPart, netArrow, netArc, netZoneKind, netZoneLook, netZoneTitleSpot, netZoneTitleAt, netZoneShapes, netPairShapes];
-
 export const CONSTANTS = { NET_ICONS, NET_ZONES, NET_ZONE_TONES };

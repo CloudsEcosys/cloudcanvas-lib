@@ -111,7 +111,3 @@ export function uclsSpan(s) {
   const left = s.anchor === 'end' ? s.x - w : s.anchor === 'middle' ? s.x - w / 2 : s.x;
   return { x0: left, x1: left + w, y0: s.y - (s.size ?? TYPE.text), y1: s.y + 4 };
 }
-
-export const UCLS_ENDS_FUNCTIONS = [uclsNav, uclsEnds, uclsUnit, uclsCross, uclsQualifier, uclsMark, uclsEndMarks, uclsGlyph, uclsJoin, uclsPlate, uclsSpan];
-
-export const UCLS_ENDS_CONSTANTS = { UCLS_ASSOCIATIONS };

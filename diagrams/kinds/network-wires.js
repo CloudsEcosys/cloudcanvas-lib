@@ -268,6 +268,4 @@ export function netLegend(routes, top, width, paired) {
   return out;
 }
 
-export const FUNCTIONS = [netMedium, netWidth, netVlan, netPlateText, netGroup, netEnds, netSteps, netBase, netBends, netRoute, netBolt, netWires, netPortLabels, netTextBox, netAlong, netSpots, netPlateBox, netPlate, netPlates, netKeySample, netLegend];
-
 export const CONSTANTS = { NET_MEDIA, NET_WIRE, NET_PORT, NET_PLATE };

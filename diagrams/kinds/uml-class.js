@@ -8,9 +8,9 @@
  */
 import { TYPE, midOf, textWidth } from '../scene.js';
 import { fieldOf, reachOf, sceneOf, shifted } from '../layout.js';
-import { UCLS_SHAPE_CONSTANTS, UCLS_SHAPE_FUNCTIONS, uclsFolder, uclsKind, uclsNode } from './uml-class-shape.js';
-import { UCLS_LAYOUT_CONSTANTS, UCLS_LAYOUT_FUNCTIONS, uclsBeside, uclsLayout, uclsQualSize, uclsRel, uclsWords } from './uml-class-layout.js';
-import { UCLS_ENDS_CONSTANTS, UCLS_ENDS_FUNCTIONS, uclsEndMarks, uclsEnds, uclsGlyph, uclsJoin, uclsPlate, uclsQualifier, uclsSpan } from './uml-class-ends.js';
+import { UCLS_SHAPE_CONSTANTS, uclsFolder, uclsKind, uclsNode } from './uml-class-shape.js';
+import { UCLS_LAYOUT_CONSTANTS, uclsBeside, uclsLayout, uclsQualSize, uclsRel, uclsWords } from './uml-class-layout.js';
+import { uclsEndMarks, uclsEnds, uclsGlyph, uclsJoin, uclsPlate, uclsQualifier, uclsSpan } from './uml-class-ends.js';
 
 const { UCLS_RELS, UCLS_SIZE } = UCLS_LAYOUT_CONSTANTS;
 const { UCLS_WORDS } = UCLS_SHAPE_CONSTANTS;
@@ -347,13 +347,6 @@ export function uclsFit(shapes) {
   const [x, y] = [Math.min(...lows.map((p) => p[0])), Math.min(...lows.map((p) => p[1]))];
   return sceneOf(shifted(shapes, UCLS_SIZE.pad - x, UCLS_SIZE.pad - y), 24);
 }
-
-export const FUNCTIONS = [
-  uclsDraw, uclsParts, uclsBox, uclsBounds, uclsStack, uclsPlace, uclsPart, uclsHolders, uclsJoined, uclsLinkRel, uclsPlan, uclsRisers, uclsCrossings, uclsOrders, uclsLanes, uclsGroups, uclsSlots, uclsHalf, uclsPack, uclsSpread, uclsDemand, uclsBusy, uclsPoints, uclsLine, uclsGenerals, uclsGeneral, uclsFrame, uclsLow, uclsFit,
-  ...UCLS_SHAPE_FUNCTIONS, ...UCLS_LAYOUT_FUNCTIONS, ...UCLS_ENDS_FUNCTIONS
-];
-
-export const CONSTANTS = { ...UCLS_SHAPE_CONSTANTS, ...UCLS_LAYOUT_CONSTANTS, ...UCLS_ENDS_CONSTANTS };
 
 export const KINDS = [{
   name: 'uml-class', title: 'UML class diagram', area: 'software',

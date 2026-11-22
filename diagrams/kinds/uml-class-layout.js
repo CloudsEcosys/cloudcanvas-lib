@@ -250,6 +250,4 @@ export function uclsBeside(lay, a, b) {
   return ![...lay.at].some(([id, box]) => id !== a && id !== b && lay.depth.get(id) === d && box.x > left && box.x < right);
 }
 
-export const UCLS_LAYOUT_FUNCTIONS = [uclsRel, uclsWords, uclsPackages, uclsParents, uclsCircles, uclsAdopt, uclsBetween, uclsOrder, uclsFace, uclsRoots, uclsQualSize, uclsNeed, uclsGaps, uclsTree, uclsBuses, uclsLayout, uclsBeside];
-
 export const UCLS_LAYOUT_CONSTANTS = { UCLS_RELS, UCLS_ALIASES, UCLS_SIZE };

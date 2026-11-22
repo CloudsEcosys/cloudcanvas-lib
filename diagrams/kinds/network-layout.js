@@ -327,6 +327,4 @@ export function netPull(at, joins, gap, level) {
   for (const box of at.values()) box.x -= left;
 }
 
-export const FUNCTIONS = [netUnits, netSpace, netPairBox, netDown, netOrder, netAdjacent, netEntries, netZoneFit, netZoneLayout, netZoneParts, netLayout, netReach, netSet, netPlaceZone, netTops, netPlace, netSettle, netInto, netObstacles, netRowItems, netTop, netFits, netBalance, netPull];
-
 export const CONSTANTS = { NET_SPACE, NET_PAIR };

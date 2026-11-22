@@ -8,8 +8,8 @@
 import { TYPE, textWidth, wrap } from '../scene.js';
 import { fieldOf, nodeSize, numberOf, sceneOf, shifted } from '../layout.js';
 import { uclsYes } from './uml-class-shape.js';
-import { USEQ_PARTS_CONSTANTS, USEQ_PARTS_FUNCTIONS, useqAcross, useqArrow, useqBar, useqBox, useqChip, useqCross, useqDot, useqEdge, useqGuard, useqHalf, useqNote, useqRef, useqSelf, useqTag, useqTagWidth, useqWords } from './uml-sequence-parts.js';
-import { USEQ_ROWS_FUNCTIONS, useqBars, useqBounds, useqColumns, useqGuardOn, useqNest, useqPlace, useqReach, useqRows, useqSizes } from './uml-sequence-rows.js';
+import { USEQ_PARTS_CONSTANTS, useqAcross, useqArrow, useqBar, useqBox, useqChip, useqCross, useqDot, useqEdge, useqGuard, useqHalf, useqNote, useqRef, useqSelf, useqTag, useqTagWidth, useqWords } from './uml-sequence-parts.js';
+import { useqBars, useqBounds, useqColumns, useqGuardOn, useqNest, useqPlace, useqReach, useqRows, useqSizes } from './uml-sequence-rows.js';
 
 const { USEQ_SIZE, USEQ_KEYWORDS } = USEQ_PARTS_CONSTANTS;
 
@@ -291,14 +291,6 @@ export function useqScene(lay) {
     over: [...boxes, ...lay.fragments.flatMap((f) => useqTags(f, lay)), ...said.flatMap((one) => one.words)]
   };
 }
-
-export const FUNCTIONS = [
-  useqDraw, useqName, useqType, useqOperator, useqKind, useqOutside, useqIds, useqBracket, useqRead, useqBoxed, useqEvents, useqTagText, useqCaption, useqOperands, useqFragments,
-  useqHeadKind, useqHead, useqCreated, useqLayout, useqTop, useqLifeline, useqSide, useqTip, useqMessage, useqGate, useqFrameOf, useqTags, useqScene,
-  ...USEQ_PARTS_FUNCTIONS, ...USEQ_ROWS_FUNCTIONS
-];
-
-export const CONSTANTS = { USEQ_TYPES, USEQ_HEADS, USEQ_OPERATORS, USEQ_KINDS, USEQ_OUTSIDE, ...USEQ_PARTS_CONSTANTS };
 
 export const KINDS = [{
   name: 'uml-sequence', title: 'UML sequence diagram', area: 'software',

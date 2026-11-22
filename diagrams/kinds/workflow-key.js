@@ -131,7 +131,3 @@ export function wfKey(items, links, parts, down) {
   const { grid, x, y } = wfKeySpot(entries, parts, down);
   return wfKeyShapes(entries, grid, x, y);
 }
-
-export const FUNCTIONS = [wfKeyOn, wfKeyEntries, wfKeyLine, wfKeyLook, wfKeyMark, wfKeyGrid, wfKeyShapes, wfKeyFit, wfKeySpot, wfKey];
-
-export const CONSTANTS = { WF_KEY, WF_LINES };

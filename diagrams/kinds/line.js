@@ -213,10 +213,6 @@ export function lineChartDraw(input) {
   return axesScene([...shapes, ...foot.shapes], frame.w, frame.h + foot.h);
 }
 
-export const FUNCTIONS = [lineChartLook, lineChartPoints, lineChartRuns, lineChartPath, lineChartDot, lineChartMarks, lineChartBand, lineChartHoles, lineChartHoleLabel, lineChartHoleShapes, lineChartTaken, lineChartRules, lineChartRuleShapes, lineChartSpot, lineChartNotes, lineChartAnchors, lineChartOwnNotes, lineChartDraw];
-
-export const CONSTANTS = { LINECHART_LOOK };
-
 export const KINDS = [{
   name: 'line', title: 'Line chart', area: 'charts',
   about: 'how values change along x (a number or a date): each item a point with x and y, one line per series; a point with no y is a gap in its line',

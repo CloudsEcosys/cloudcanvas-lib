@@ -151,6 +151,4 @@ export function useqAcross(s) {
   return [s.x, s.x + (s.w ?? 0)];
 }
 
-export const USEQ_PARTS_FUNCTIONS = [useqHalf, useqBox, useqIcon, useqBar, useqEdge, useqArrow, useqWords, useqSelf, useqCross, useqDot, useqTag, useqTagWidth, useqChip, useqGuard, useqNote, useqRef, useqAcross];
-
 export const USEQ_PARTS_CONSTANTS = { USEQ_ENDS, USEQ_SIZE, USEQ_KEYWORDS };

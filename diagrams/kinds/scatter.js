@@ -14,7 +14,6 @@ import { TYPE, textWidth } from '../scene.js';
 import { emptyScene } from '../draw.js';
 import { fieldOf, numberOf, ticks } from '../layout.js';
 import { AXES_LOOK, AXES_MARKS, axesAt, axesDated, axesErrorNote, axesFoot, axesFrame, axesHit, axesLineBoxes, axesLogBase, axesNotes, axesNumber, axesPlate, axesPlateBox, axesRoom, axesScene, axesSeries, axesTitle, axesValue, axesXY } from './axes.js';
-import * as fit from './scatter-fit.js';
 import { scatFit, scatFitNote, scatJitter, scatJitterShare, scatOutliers, scatPlain, scatTrend, scatTrendLine, scatWhiskers } from './scatter-fit.js';
 
 /** Sizes: the plot, a point's radius, the largest and least bubble, the share of the span left free each side. */
@@ -166,10 +165,6 @@ export function scatDraw(input) {
   const foot = axesFoot(axesNotes(options, own), 0, frame.h, Math.max(frame.w, axesRoom(input.title, shapes)));
   return axesScene([...shapes, ...foot.shapes], frame.w, frame.h + foot.h);
 }
-
-export const FUNCTIONS = [scatRadius, scatLook, scatPoints, scatReach, scatSizeKey, scatLegend, scatPlaced, scatDot, scatTries, scatSpot, scatNames, scatOwnNotes, scatDraw, ...fit.FUNCTIONS];
-
-export const CONSTANTS = { SCAT_LOOK, SCAT_NAMES, ...fit.CONSTANTS };
 
 export const KINDS = [{
   name: 'scatter', title: 'Scatter plot', area: 'charts',

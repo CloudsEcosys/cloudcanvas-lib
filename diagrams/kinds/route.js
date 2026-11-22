@@ -12,8 +12,6 @@ import { sceneOf } from '../layout.js';
 /** A plate as the renderer draws one: its words' margin and its height; the steps along a run a label tries, middle first. */
 const ROUTE_PLATE = { pad: 12, h: 22, tries: [0.5, 0.3, 0.7, 0.4, 0.6, 0.2, 0.8, 0.1, 0.9, 0, 1] };
 
-export const CONSTANTS = { ROUTE_PLATE };
-
 /** The size of the plate a line's words stand on. */
 export function routePlateSize(text) {
   return { w: textWidth(text, TYPE.small) + ROUTE_PLATE.pad, h: ROUTE_PLATE.h };
@@ -99,6 +97,3 @@ export function routeScene(shapes, margin) {
   const plates = shapes.filter((s) => s.t === 'plate').map(routePlateBox);
   return { ...scene, w: Math.ceil(Math.max(scene.w, ...plates.map((b) => b.x + b.w + margin))), h: Math.ceil(Math.max(scene.h, ...plates.map((b) => b.y + b.h + margin))) };
 }
-
-export const FUNCTIONS = [routePlateSize, routeClear, routeUpright, routeCrossings, routeTracks, routeSpots, routeLabel, routePlateBox, routeScene];
-export const KINDS = [];

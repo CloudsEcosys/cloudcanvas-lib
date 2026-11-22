@@ -283,13 +283,6 @@ export function drawPie(input) {
   return p3dFit(shapes, PIE_SIZE.margin);
 }
 
-export const FUNCTIONS = [
-  pieSort, pieMerged, pieParts, pieWedges, pieInside, pieRuns, pieHatch, pieOutline, pieHatched, pieHatchSwatch, piePercent, pieAmount, pieWords, piePush,
-  pieSpread, pieLabel, pieLabels, pieKey, pieHole, pieTotal, pieNames, pieNotes, pieNoteShapes, pieExploded, drawPie
-];
-
-export const CONSTANTS = { PIE_SIZE };
-
 export const KINDS = [{
   name: 'pie', title: 'Pie chart', area: 'charts',
   about: 'the parts of a whole: each item is a part, its wedge its share of the total, named with its percent or value; small parts merged into "Other"',

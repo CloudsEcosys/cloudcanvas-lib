@@ -186,10 +186,6 @@ export function treeDraw(input) {
   return sceneOf(turn ? treeTurn(shapes, turn, turn === 'up' ? size.h : size.w) : shapes, TYPE.text);
 }
 
-export const FUNCTIONS = [treeWords, treeLook, treePlate, treePlan, treeBox, treeEnds, treeMark, treeLines, treeFold, treeTurn, treeNode, treeMiddle, treePins, treeDraw];
-
-export const CONSTANTS = { TREE_SPACE, TREE_MORE };
-
 export const KINDS = [{
   name: 'tree', title: 'Tree diagram', area: 'hierarchies',
   about: 'a tree diagram (a hierarchy or a classification): each item under the one it belongs to, the words on each branch saying how; root, internal nodes and leaves apart; subtrees not shown summed up as "+n more"',

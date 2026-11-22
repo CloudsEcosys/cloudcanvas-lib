@@ -211,10 +211,3 @@ export function wfRoutes(ctx, links) {
   const around = links.filter((link) => !routed.some((route) => route.link === link)).sort((p, q) => span(p) - span(q));
   return [...routed, ...around.map((link) => ({ link, points: wfAround(ctx, ctx.nodes.get(link.from), ctx.nodes.get(link.to)) }))];
 }
-
-export const FUNCTIONS = [
-  wfFrame, wfBands, wfGap, wfFlatAt, wfAt, wfReal, wfOthers, wfSlot, wfClear, wfCrossings, wfLength, wfVertices, wfEnds, wfTrack, wfForward,
-  wfLane, wfLegOut, wfLegIn, wfAroundSide, wfAround, wfRoutes
-];
-
-export const CONSTANTS = { WF_SPACE };
