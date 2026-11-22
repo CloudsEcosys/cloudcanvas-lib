@@ -111,12 +111,14 @@ theme, tokens and primitives they read are the core's (`cloudcanvas/theme`, `clo
 | `cloudcanvas-lib/diagrams/formats` | where the members of a set go (`board`, `grid`, `chain`, catalogued in `FORMATS`) and what a drop there means (`dropOf`) | 1.3 KB |
 
 **Pins** (`cloudcanvas-lib/diagrams`). The pin is the top-left of the bounding box of everything drawn for the item
-(its shapes, not its words). Pins are exact in tree, decision, decision analysis, workflow and PERT when the page can
-hold them; in workflow and PERT a pin that would push content past the top or left edge is held as near as the page
-allows. A tree's "+n more" stub is not moved with its pinned item. In ERD a pin holds the box's y; the box stays in
-its column, and the column may shift. A workflow parallel bar holds the coordinate across its direction and follows
-the steps it joins along it (dir down: its y holds, its x follows; dir right: its x holds, its y follows). Network
-takes no pins yet. With pins a workflow or PERT diagram is drawn 1 to 4 times, without pins once.
+(its shapes, not its words). In tree, decision, decision analysis, workflow and PERT one pin is exact when the page
+can hold it; in workflow and PERT a pin that would push content past the top or left edge is held as near as the
+page allows. With several pins at once, most land exactly and a few may land short (about 1% of trials in
+workflow). A pinned workflow step can take its part over another part; the pin wins. A tree's "+n more" stub is not
+moved with its pinned item. In ERD a pin holds the box's y; the box stays in its column, and the column may shift.
+A workflow parallel bar holds the coordinate across its direction and follows the steps it joins along it (dir
+down: its y holds, its x follows; dir right: its x holds, its y follows). Network takes no pins yet. With pins a
+workflow or PERT diagram is drawn 1 to 4 times, without pins once.
 
 ## Bundles
 

@@ -13,11 +13,11 @@ package, are recorded in [the cloudcanvas CHANGELOG](https://github.com/CloudsEc
   `svg(name, input, title)`, the scene framed under its title as one SVG string) and `cloudcanvas-lib/diagrams/formats`
   (`board`, `grid`, `chain`, `dropOf`, `FORMATS`).
 - Pins: a diagram's `options.pins` (id → `{ x, y }`) holds an item where the person left it; the pin is the
-  top-left of everything drawn for the item. Exact in tree, decision, decision analysis, workflow and PERT when the
-  page can hold them; in workflow and PERT a pin that would push content past the top or left edge is held as near
-  as the page allows. A tree's "+n more" stub is not moved with its pinned item; in ERD the y holds, the box stays
-  in its column and the column may shift; a workflow parallel bar holds the coordinate across its direction and
-  follows the steps it joins along it; network takes none yet.
+  top-left of everything drawn for the item. In tree, decision, decision analysis, workflow and PERT one pin is exact
+  when the page can hold it; in workflow and PERT a pin that would push content past the top or left edge is held
+  as near as the page allows; several pins at once may land short. A tree's "+n more" stub is not moved with its pinned
+  item; in ERD the y holds, the box stays in its column and the column may shift; a workflow parallel bar holds the
+  coordinate across its direction and follows the steps it joins along it; network takes none yet.
 
 ### Fixed
 
