@@ -107,7 +107,7 @@ theme, tokens and primitives they read are the core's (`cloudcanvas/theme`, `clo
 | `cloudcanvas-lib/ui` | product-agnostic DOM controls: each `create<Name>(host, callbacks)` returns `{ update(model), destroy() }`, themed through `--cc-*` tokens | 79.0 KB |
 | `cloudcanvas-lib/ui/testing` | the kit's minimal Node document (`installDocument`, `makeNode`) for testing kit controls | 2.2 KB |
 | `cloudcanvas-lib/sandbox/testing` | the save format's internals for tests (`readDocument`, `LOADER_FUNCTIONS`, `NODE_KEYS`, `V1_NODES_KEY`) | - |
-| `cloudcanvas-lib/diagrams` | twenty kinds of diagram (org chart, workflow, decision tree, ERD, network, Gantt, PERT, charts...) as pure data: `KINDS` says what each reads, `scene(name, input)` lays one out, `svg(name, input, title)` draws it framed as one SVG string | 145.9 KB |
+| `cloudcanvas-lib/diagrams` | twenty kinds of diagram (org chart, workflow, decision tree, ERD, network, Gantt, PERT, charts...) as pure data: `KINDS` says what each reads, `scene(name, input)` lays one out, `svg(name, input, title)` draws it framed as one SVG string | 146.1 KB |
 | `cloudcanvas-lib/diagrams/formats` | where the members of a set go (`board`, `grid`, `chain`, catalogued in `FORMATS`) and what a drop there means (`dropOf`) | 1.3 KB |
 
 **Pins** (`cloudcanvas-lib/diagrams`). The pin is the top-left of the bounding box of everything drawn for the item

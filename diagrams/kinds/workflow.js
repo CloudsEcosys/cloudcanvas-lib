@@ -148,17 +148,19 @@ export function wfExtent(shapes) {
 }
 
 /**
- * How far a part moves across the flow: on past the parts before it (`at`); or, given the pins as the person left them
- * (`anchors`), so its first pinned step held across (a parallel-mode bar is not: it follows the steps it joins) stands at
- * its pin, though never so far back that the part crosses the page's edge.
+ * Where a part stands across the flow: `move`, how far it moves, on past the parts before it (`at`); or, given the pins
+ * as the person left them (`anchors`), so its first pinned step held across (a parallel-mode bar is not: it follows the
+ * steps it joins) stands at its pin, though never so far back that the part crosses the page's edge. `next` is where
+ * the part after it starts.
  */
 export function wfAcross(shapes, steps, { at, anchors, down }) {
-  const { x0, y0 } = wfExtent(shapes);
-  const lead = down ? x0 : y0;
+  const { x0, y0, x1, y1 } = wfExtent(shapes);
+  const [lead, far] = down ? [x0, x1] : [y0, y1];
   const held = [...steps].find(([id, own]) => !own.bar && Number.isFinite(anchors?.[id]?.x) && Number.isFinite(anchors?.[id]?.y));
-  if (!held) return at - lead;
+  if (!held) return { move: at - lead, next: at + (far - lead + WF_SPACE.gap) };
   const [id, own] = held;
-  return Math.max(-lead, down ? anchors[id].x - own.x0 : anchors[id].y - own.y0);
+  const move = Math.max(-lead, down ? anchors[id].x - own.x0 : anchors[id].y - own.y0);
+  return { move, next: far + move + WF_SPACE.gap };
 }
 
 /** A scene given room before it, `dx` to its left and `dy` above it. */
@@ -179,14 +181,13 @@ export function wfDraw(input, pins, anchors) {
   let at = 0;
   for (const part of wfParts(input.items, input.links)) {
     const { shapes, steps } = wfPart(part, input.links, down ? 'down' : 'right', pins);
-    const move = wfAcross(shapes, steps, { at, anchors, down });
+    const { move, next } = wfAcross(shapes, steps, { at, anchors, down });
     const [dx, dy] = down ? [move, 0] : [0, move];
     const placed = shifted(shapes, dx, dy);
-    const extent = wfExtent(placed);
     all.push(...placed);
-    parts.push(extent);
+    parts.push(wfExtent(placed));
     for (const [id, own] of steps) boxes.set(id, { x: own.x0 + dx, y: own.y0 + dy });
-    at = (down ? extent.x1 : extent.y1) + WF_SPACE.gap;
+    at = next;
   }
   const ids = new Set(input.items.filter((item) => wfStepOf(item).shape !== 'annotation').map((item) => item.id));
   const key = wfKeyOn(input.options.key) ? wfKey(input.items, input.links.filter((link) => ids.has(link.from) && ids.has(link.to)), parts, down) : [];
