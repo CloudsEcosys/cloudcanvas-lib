@@ -16,7 +16,7 @@ test('a drop on a board says which column the card is now in', () => {
   const { marks } = board([item('a', { stage: 'rough' })], { by: 'stage', columns: ['rough', 'trying', 'refined'] });
   assert.deepEqual(dropOf(marks, FORMATS.board.fields({ by: 'stage' }), { x: 610, y: 300 }), { stage: 'trying' }, 'the middle of the card is nearer the second column');
   assert.deepEqual(dropOf(marks, FORMATS.board.fields({ by: 'stage' }), { x: 700, y: 300 }), { stage: 'refined' });
-  assert.equal(dropOf([], FORMATS.stack.fields(), { x: 0, y: 0 }), null);
+  assert.equal(dropOf([], FORMATS.board.fields({ by: 'stage' }), { x: 0, y: 0 }), null);
 });
 
 test('a grid puts each item in the cell of its two values, and a full cell makes its row taller', () => {

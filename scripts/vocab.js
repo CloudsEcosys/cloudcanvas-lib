@@ -48,6 +48,7 @@ export const EXEMPT = Object.freeze([
   [/^tests\/fixtures\/sandbox\/[^/]+\.v1\.[a-z]+$/, 'v1 documents and a v1 export, as the v1 engine wrote them'],
   [/^plugins\/panel(-[a-z]+)?\.js$/, "the panel add-on's `pin` control (plans/panel-addon.md): an edge panel's own word, not the removed engine's"],
   [/^tests\/(unit\/addons-panel(-[a-z]+)?|browser\/panel)\.test\.js$/, 'the panel suites press and name the `pin` control'],
+  [/^tests\/unit\/diagrams-(circuit|pid|pins)\.test\.js$/, "a component's pin and a pinned box are the diagram library's own words, not the removed engine's"],
   [/^scripts\/vocab\.js$/, 'the gate: it has to spell the pattern'],
   [/^tests\/unit\/vocab\.test\.js$/, "the gate's own test: a probe for each alternative"]
 ]);
