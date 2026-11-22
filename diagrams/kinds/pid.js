@@ -15,13 +15,13 @@
 import { TYPE, textWidth, wrap } from '../scene.js';
 import { fieldOf, ranksOf } from '../layout.js';
 import { circEnd, circFit, circNets, circNudge, circPart, circPick, circRoute } from './circuit.js';
-import { PID_LINE_ALIASES, PID_LINES, pidIsInstrument, pidLineOf, pidLineShapes, pidMark, pidMarks, pidNumber } from './pid-lines.js';
+import { pidIsInstrument, pidLineOf, pidLineShapes } from './pid-lines.js';
 import {
-  PID_ACTUATORS, PID_BODIES, PID_FAILS, PID_INSTRUMENTS, PID_PINS, PID_SIZES, PID_TAPS, PID_VENTS, pidActuatorOf, pidBase, pidFailOf, pidInked,
-  pidLined, pidPiece, pidRow, pidSizeOf, pidStubs, pidSymbolOf, pidTapOf, pidTurned, pidUpright, pidVent
+  PID_INSTRUMENTS, pidActuatorOf, pidBase, pidFailOf, pidInked, pidLined, pidPiece, pidRow, pidSizeOf, pidStubs,
+  pidSymbolOf, pidTapOf, pidUpright, pidVent
 } from './pid-parts.js';
-import { pidAssign, pidBare, pidEndOf, pidEnds, pidJoin, pidNamed, pidOnLine, pidPins, pidTap, pidUse } from './pid-pins.js';
-import { PID_LETTERS, pidIsModifier, pidReadTag, pidRole, pidTag } from './pid-tag.js';
+import { pidBare, pidEndOf, pidJoin, pidNamed, pidOnLine, pidPins, pidTap, pidUse } from './pid-pins.js';
+import { pidTag } from './pid-tag.js';
 
 const PID_LAYOUT = { gap: 70, rise: 60, tier: 70, branch: 50, row: 170, spread: 50, caption: 130, reach: 60 };
 

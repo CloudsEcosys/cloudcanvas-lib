@@ -21,16 +21,10 @@ import { CIRCUIT_SYMBOLS } from '../symbols/circuit.js';
 import { TYPE } from '../scene.js';
 import { fieldOf, numberOf } from '../layout.js';
 import {
-  CIRC_DIRS, CIRC_FLAG, CIRC_GRID, CIRC_ROLES, CIRC_SIZES, circCells, circEnd, circEscape, circFacing, circFit, circFlag,
-  circFlagWords, circInk, circInkStep, circLabel, circLabels, circNets, circNudge, circOverlap, circPart, circPick,
-  circRole, circRotation, circTurn, circWords
+  CIRC_GRID, CIRC_SIZES, circCells, circEnd, circFit, circLabel, circLabels, circNets, circNudge, circPart, circPick,
+  circRole, circRotation, circTurn
 } from './circuit-parts.js';
-import {
-  CIRC_PLACE, CIRC_TURNS, CIRC_UNIT, circAcross, circAim, circAllowed, circAloneAt, circAuto, circBest, circBuild,
-  circChains, circClassOf, circDown, circEnter, circExtent, circFacingPin, circFeedback, circFlagged, circFlagOf, circFlagsAt,
-  circFlow, circHang, circHangAt, circHangKey, circOutward, circPiece, circPlan, circRailPin, circRailRow, circSettle, circSpineGroup,
-  circStack, circTurnAll, circTwo, circUnion, circWalk, circWants
-} from './circuit-place.js';
+import { circAuto, circFlagged, circFlagOf, circPlan } from './circuit-place.js';
 import { circRoute } from './wire.js';
 
 export { circEnd, circFit, circLabel, circNets, circNudge, circPart, circPick, circTurn } from './circuit-parts.js';

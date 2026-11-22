@@ -14,13 +14,10 @@
 import { TYPE, textWidth, wrap } from '../scene.js';
 import { label, numberOf } from '../layout.js';
 import {
-  P3D_RAMP, P3D_SIZE, P3D_VIEW, p3dAt, p3dBox, p3dCamera, p3dColour, p3dDomain, p3dEdges, p3dFit, p3dFloorAt, p3dMix, p3dPlateRect, p3dProject, p3dRamp,
-  p3dRect, p3dRgb, p3dScale, p3dStops, p3dUnit
+  P3D_RAMP, P3D_SIZE, P3D_VIEW, p3dAt, p3dBox, p3dCamera, p3dDomain, p3dEdges, p3dFit, p3dFloorAt, p3dRamp, p3dRect,
+  p3dScale, p3dUnit
 } from './plot3d-space.js';
-import {
-  p3dCells, p3dChain, p3dClearOf, p3dContours, p3dCross, p3dDepth, p3dFacet, p3dFollow, p3dGrid, p3dIndexLevels, p3dInside, p3dKnot, p3dLevelLabels, p3dLevelPlaces,
-  p3dLevelRuns, p3dLevels, p3dSurface, p3dSurfaceShapes, p3dWire
-} from './plot3d-grid.js';
+import { p3dContours, p3dLevelLabels, p3dLevels, p3dSurfaceShapes, p3dWire } from './plot3d-grid.js';
 
 /** The views there are. */
 const P3D_VIEWS = ['scatter', 'surface', 'wireframe'];

@@ -22,7 +22,8 @@
  * - Every function is a top-level `export function name(…) {…}`; it may call any function of `scene.js`,
  *   `layout.js`, `draw.js`, its own file and another kind's file by name, through imports. A helper two kinds need
  *   is imported from where it is, never copied.
- * - Names are unique across the whole library: give a file's helpers its kind's prefix (`wfLanes`, `axesTicks`).
+ * - Function names are unique across the whole library: give a file's helpers its kind's prefix (`wfFrame`,
+ *   `axesStep`). `KINDS` and `CONSTANTS` are each file's own.
  * - Nothing from outside the library: no other imports, no `Math.random`, no `Date.now`, no DOM. The same input
  *   always draws the same scene.
  */
@@ -56,10 +57,10 @@ const AREAS = [org, workflow, decision, swimlane, block, circuit, pid, umlClass,
 export const KINDS = AREAS.flatMap((area) => area.KINDS);
 
 /** Each kind's draw, by its function's name. */
-export const DRAWS = Object.fromEntries(KINDS.map((kind) => [kind.draw.name, kind.draw]));
+const DRAWS = Object.fromEntries(KINDS.map((kind) => [kind.draw.name, kind.draw]));
 
 /** A kind's data as the page keeps it: everything but its sample, its draw named instead of carried. */
-export const kindData = (kind) => ({
+const kindData = (kind) => ({
   name: kind.name, title: kind.title, area: kind.area, about: kind.about, standard: kind.standard ?? '', fields: kind.fields, linkFields: kind.linkFields ?? {},
   choices: kind.choices ?? {}, options: kind.options, draw: kind.draw.name
 });

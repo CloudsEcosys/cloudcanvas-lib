@@ -11,8 +11,10 @@
 import { TYPE, textWidth } from '../scene.js';
 import { fieldOf, nodeSize, ranksOf, shifted } from '../layout.js';
 import { routeClear, routeScene, routeTracks } from './route.js';
-import { BLK_PATH, blkChainEnds, blkChains, blkChainSize, blkChainXs, blkCross, blkEntry, blkIntoPath, blkOutOfPath, blkReturns, blkRoom, blkRow } from './block-path.js';
-import { BLK_WORDS, blkClear, blkEndShapes, blkSignBox, blkSigns, blkSpots, blkSumNames, blkWordAt, blkWords, blkWordSize } from './block-words.js';
+import {
+  blkChainEnds, blkChains, blkCross, blkEntry, blkIntoPath, blkOutOfPath, blkReturns, blkRoom
+} from './block-path.js';
+import { blkEndShapes, blkSignBox, blkSigns, blkSumNames, blkWords, blkWordSize } from './block-words.js';
 
 /** Sizes: a group's margin and name band, stacked blocks, spread runs, the runs above and beneath, the least gaps, a junction. */
 const BLK_SIZE = { pad: 18, head: 30, stack: 44, track: 12, over: 40, nest: 22, least: 76, clear: 6, sum: 40 };

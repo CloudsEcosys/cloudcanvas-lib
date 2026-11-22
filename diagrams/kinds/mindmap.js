@@ -12,7 +12,9 @@
  */
 import { TYPE, midOf, textWidth, wrap } from '../scene.js';
 import { childrenOf, fieldOf, sceneOf, shifted } from '../layout.js';
-import { MIND_MARKERS, MIND_SIZES, MIND_TAPER, mindArch, mindArchCost, mindArchOf, mindBranch, mindCross, mindCrossLines, mindCurve, mindLabel, mindMarker, mindRim, mindRoot, mindTaper, mindWords } from './mindmap-branch.js';
+import {
+  MIND_MARKERS, mindBranch, mindCrossLines, mindCurve, mindLabel, mindMarker, mindRim, mindWords
+} from './mindmap-branch.js';
 
 /** Spacing: centre to main branches, between deeper columns, between main branches, between ideas; branch widths. */
 const MIND_SPACE = { root: 76, level: 48, branch: 26, gap: 10, widths: [3.5, 2.5, 2] };

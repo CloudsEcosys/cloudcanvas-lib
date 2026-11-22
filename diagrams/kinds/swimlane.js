@@ -12,13 +12,9 @@ import { TYPE, textWidth, wrap } from '../scene.js';
 import { fieldOf, nodeSize, ranksOf } from '../layout.js';
 import { routeScene } from './route.js';
 import {
-  LANE_LOOK, LANE_STEPS, laneActivityShapes, laneArtifactShapes, laneAssocShapes, laneBands, laneEventShapes, laneFamily, laneFlowShapes, laneGatewayShapes,
-  laneMarker, laneMessageShapes, laneNodeShapes, laneRing, laneSlash, laneStep, laneTaskMarker
+  LANE_LOOK, LANE_STEPS, laneAssocShapes, laneBands, laneFamily, laneFlowShapes, laneNodeShapes, laneStep
 } from './swimlane-bpmn.js';
-import {
-  LANE_ROUTE, laneAssoc, laneChannel, laneEntries, laneEntryPorts, laneEntryVertices, laneGaps, laneLabels, laneLines, laneMeets, laneMessage, laneMessagePorts,
-  laneMessageRound, laneOthers, lanePorts, laneRoute, laneSide, laneTagAt, laneVertices
-} from './swimlane-route.js';
+import { LANE_ROUTE, laneGaps, laneLabels, laneLines } from './swimlane-route.js';
 
 /** Sizes: a lane's margin round its row, stacked steps, a black-box pool, the room between pools, between a step and what hangs under it. */
 const LANE_SIZE = { pad: 34, slot: 36, box: 64, pools: 44, hang: 26, tag: 112, note: 190 };

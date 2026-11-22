@@ -14,8 +14,10 @@
  */
 import { TYPE } from '../scene.js';
 import { sceneOf } from '../layout.js';
-import { ORG_SPACE, orgContext, orgFrames, orgHead, orgHeadBefore, orgMeasure, orgPlace, orgPlaceHead, orgPlaceStaff, orgReal, orgRows, orgSub, orgUnits, orgVacant } from './org-layout.js';
-import { ORG_KEY, orgAlong, orgCost, orgCrosses, orgDotted, orgDottedPairs, orgFrameShapes, orgGaps, orgBeyond, orgKeep, orgKeyMark, orgLegend, orgPlateAt, orgRoutes, orgRuns, orgSamples } from './org-lines.js';
+import {
+  ORG_SPACE, orgContext, orgFrames, orgMeasure, orgPlace, orgReal, orgSub, orgUnits, orgVacant
+} from './org-layout.js';
+import { orgDotted, orgDottedPairs, orgFrameShapes, orgKeep, orgLegend } from './org-lines.js';
 
 /** A position's tone: the top amber, one with anyone under it blue, the rest grey. */
 export function orgTone(ctx, id) {
