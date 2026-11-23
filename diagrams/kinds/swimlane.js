@@ -292,12 +292,12 @@ export const KINDS = [{
   options: { lanes: [], pools: [] },
   draw: drawSwimlane,
   sample: {
-    title: 'A task through the PDL',
+    title: 'A task through the log',
     items: [
-      { id: 'cast-richard', title: 'Richard' },
-      { id: 'cast-coord-a', title: 'Coordinator: sandbox', fields: { pool: 'Sandbox' } },
-      { id: 'cast-op-a', title: 'Operator: builder', fields: { pool: 'Sandbox' } },
-      { id: 'cast-op-b', title: 'Operator: tests', fields: { pool: 'Sandbox' } },
+      { id: 'cast-founder', title: 'Founder' },
+      { id: 'cast-coord-a', title: 'Team leader: sandbox', fields: { pool: 'Sandbox' } },
+      { id: 'cast-op-a', title: 'Engineer: builder', fields: { pool: 'Sandbox' } },
+      { id: 'cast-op-b', title: 'Engineer: tests', fields: { pool: 'Sandbox' } },
       { id: 'sl-open', title: 'Task opened', fields: { lane: 'cast-coord-a', step: 'start' } },
       { id: 'sl-brief', title: 'Write the brief', fields: { lane: 'cast-coord-a', task: 'user' } },
       { id: 'sl-split', title: 'Split the work', fields: { lane: 'cast-coord-a', step: 'parallel' } },
@@ -310,7 +310,7 @@ export const KINDS = [{
       { id: 'sl-fix', title: 'Fix what failed', fields: { lane: 'cast-op-a' } },
       { id: 'sl-review', title: 'Review the report', fields: { lane: 'cast-coord-a', task: 'user' } },
       { id: 'sl-ask', title: 'Ask for sign-off', fields: { lane: 'cast-coord-a', task: 'send' } },
-      { id: 'sl-note', title: 'Only Richard signs off', fields: { step: 'note' } },
+      { id: 'sl-note', title: 'Only Founder signs off', fields: { step: 'note' } },
       { id: 'sl-wait', title: 'Which comes first?', fields: { lane: 'cast-coord-a', step: 'event-based' } },
       { id: 'sl-signed', title: 'Signed off', fields: { lane: 'cast-coord-a', step: 'intermediate', trigger: 'message' } },
       { id: 'sl-late', title: 'Two days pass', fields: { lane: 'cast-coord-a', step: 'intermediate', trigger: 'timer' } },
@@ -331,14 +331,14 @@ export const KINDS = [{
       { from: 'sl-fix', to: 'sl-run', label: 'rerun' },
       { from: 'sl-review', to: 'sl-ask' },
       { from: 'sl-note', to: 'sl-ask' },
-      { from: 'sl-ask', to: 'cast-richard', label: 'report' },
+      { from: 'sl-ask', to: 'cast-founder', label: 'report' },
       { from: 'sl-ask', to: 'sl-wait' },
       { from: 'sl-wait', to: 'sl-signed' },
       { from: 'sl-wait', to: 'sl-late' },
-      { from: 'cast-richard', to: 'sl-signed', label: 'sign-off' },
+      { from: 'cast-founder', to: 'sl-signed', label: 'sign-off' },
       { from: 'sl-late', to: 'sl-ask', label: 'remind' },
       { from: 'sl-signed', to: 'sl-done' }
     ],
-    options: { lanes: ['cast-coord-a', 'cast-op-a', 'cast-op-b'], pools: ['cast-richard', 'Sandbox'] }
+    options: { lanes: ['cast-coord-a', 'cast-op-a', 'cast-op-b'], pools: ['cast-founder', 'Sandbox'] }
   }
 }];

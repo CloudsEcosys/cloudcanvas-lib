@@ -1,5 +1,5 @@
 /**
- * A diagram's scene, and the one renderer that draws every kind of diagram. Richard, 2026-11-20, in Prime
+ * A diagram's scene, and the one renderer that draws every kind of diagram.
  * Architecture: "It would be nice if we could have the tools/modules/components for all of the following: so,
  * Workflow Diagrams, Decision Trees, Swimlane Charts, … and 3D plots".
  *

@@ -131,8 +131,8 @@ test('the sample: every link drawn in its line symbol; a decision\'s words on it
 test('the sample names each operation in its symbol, the role under it (ISO 5807 4.1.4), and both loop-limit halves alike (3.2.2.6)', () => {
   const drawn = scene('workflow', bare);
   const words = (id) => { const box = shapesOf(drawn, id).find((s) => s.t === 'box' && s.title); return [box.title, box.sub]; };
-  assert.deepEqual(words('wf-build'), ['Build the change', 'Operator: builder']);
-  assert.deepEqual(words('wf-review'), ['Review the change', 'Operator: tests']);
+  assert.deepEqual(words('wf-build'), ['Build the change', 'Engineer: builder']);
+  assert.deepEqual(words('wf-review'), ['Review the change', 'Engineer: tests']);
   const halves = sample.items.filter((item) => ['loop', 'loop-end'].includes(item.fields.step));
   assert.equal(halves.length, 2);
   assert.equal(halves[0].title, halves[1].title, 'one name for the loop');

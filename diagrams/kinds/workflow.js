@@ -208,13 +208,13 @@ export function drawWorkflow(input) {
 /** The sample's steps: id, title, step, and any other fields. */
 const sampleItems = [
   ['wf-brief', 'Brief arrives', 'start'], ['wf-read', 'Read the brief', 'io'], ['wf-setup', 'Set up the worktree', 'preparation'],
-  ['wf-each', 'Task loop', 'loop', { note: 'until no task is left' }], ['wf-build', 'Build the change', 'process', { note: 'Operator: builder' }],
+  ['wf-each', 'Task loop', 'loop', { note: 'until no task is left' }], ['wf-build', 'Build the change', 'process', { note: 'Engineer: builder' }],
   ['wf-suite', 'Run the test suite', 'predefined'], ['wf-cache', 'Build cache', 'internal'], ['wf-more', '…', 'ellipsis'],
   ['wf-tests', 'Tests pass?', 'decision'], ['wf-logs', 'Failure logs', 'docs'], ['wf-keep', 'Kept for 30 days, then cleared', 'annotation', { on: 'wf-logs' }],
-  ['wf-review', 'Review the change', 'manual', { note: 'Operator: tests' }], ['wf-clean', 'Review clean?', 'decision'],
+  ['wf-review', 'Review the change', 'manual', { note: 'Engineer: tests' }], ['wf-clean', 'Review clean?', 'decision'],
   ['wf-next', 'Task loop', 'loop-end', { note: 'next task' }], ['wf-to-a', 'A', 'connector'], ['wf-from-a', 'A', 'connector'], ['wf-wait', 'Wait for CI', 'delay'],
   ['wf-board', 'CI board', 'display'], ['wf-sign', 'Type the sign-off', 'manual-input'], ['wf-card', 'Sign-off card', 'card'],
-  ['wf-split', 'Record and release', 'parallel'], ['wf-record', 'Record in the PDL', 'direct'], ['wf-history', 'Task history', 'data'],
+  ['wf-split', 'Record and release', 'parallel'], ['wf-record', 'Record in the log', 'direct'], ['wf-history', 'Task history', 'data'],
   ['wf-backup', 'Nightly backup', 'sequential'], ['wf-audit', 'Audit trail', 'paper-tape'], ['wf-notes', 'Release notes', 'doc'],
   ['wf-release', 'Release, page 2', 'offpage'], ['wf-done', 'Done', 'end']
 ].map(([id, title, step, more]) => ({ id, title, fields: { step, ...more } }));

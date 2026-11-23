@@ -5,7 +5,7 @@ All notable changes to `cloudcanvas-lib`. Versions follow semantic versioning; t
 surface, not the commit history. Releases before 0.7.0, when these files shipped inside the `cloudcanvas`
 package, are recorded in [the cloudcanvas CHANGELOG](https://github.com/CloudsEcosys/cloudcanvas/blob/main/CHANGELOG.md).
 
-## Unreleased
+## 0.8.0
 
 ### Added
 

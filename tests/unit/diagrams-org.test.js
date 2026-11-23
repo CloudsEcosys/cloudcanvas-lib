@@ -30,7 +30,7 @@ test('the kind declares its standard, fields, link fields and choices', () => {
   assert.ok(kind.linkFields.line);
   assert.deepEqual(kind.choices, { post: ['line', 'staff'], status: ['filled', 'vacant'], line: ['solid', 'dotted'] });
   assert.deepEqual(kind.options, { dir: 'down', legend: true });
-  const cast = ['cast-richard', 'cast-prime', 'cast-gov-a', 'cast-gov-b', 'cast-coord-a', 'cast-coord-b', 'cast-coord-c', 'cast-op-a', 'cast-op-b', 'cast-op-c'];
+  const cast = ['cast-founder', 'cast-chief', 'cast-gov-a', 'cast-gov-b', 'cast-coord-a', 'cast-coord-b', 'cast-coord-c', 'cast-op-a', 'cast-op-b', 'cast-op-c'];
   assert.deepEqual(sample.items.filter((item) => item.id.startsWith('cast-')).map((item) => item.id), cast, 'the shared cast cards are all there');
 });
 
@@ -50,30 +50,30 @@ test('every position is drawn once, standing for its card; no two overlap; solid
 
 test('a staff position stands to the side of its manager\'s line, above the reports, on a short level line from it', () => {
   const drawn = scene('org', sample);
-  const [prime, omni, gov] = ['cast-prime', 'org-omni', 'cast-gov-a'].map((id) => shapeOf(drawn, id));
-  const trunk = middle(prime)[0];
-  assert.ok(omni.x > trunk || omni.x + omni.w < trunk, 'clear of the trunk');
-  assert.ok(omni.y > prime.y + prime.h && omni.y + omni.h < gov.y, 'between the manager and the reports');
-  const tie = lines(drawn).find((line) => line.points.length === 2 && line.points.every(([, y]) => Math.abs(y - middle(omni)[1]) < 0.01));
-  assert.ok(tie && tie.points.some(([x]) => Math.abs(x - trunk) < 0.01) && tie.points.some(([x]) => Math.abs(x - omni.x) < 0.01), 'a level line from the trunk to its side');
+  const [chief, desk, gov] = ['cast-chief', 'org-desk', 'cast-gov-a'].map((id) => shapeOf(drawn, id));
+  const trunk = middle(chief)[0];
+  assert.ok(desk.x > trunk || desk.x + desk.w < trunk, 'clear of the trunk');
+  assert.ok(desk.y > chief.y + chief.h && desk.y + desk.h < gov.y, 'between the manager and the reports');
+  const tie = lines(drawn).find((line) => line.points.length === 2 && line.points.every(([, y]) => Math.abs(y - middle(desk)[1]) < 0.01));
+  assert.ok(tie && tie.points.some(([x]) => Math.abs(x - trunk) < 0.01) && tie.points.some(([x]) => Math.abs(x - desk.x) < 0.01), 'a level line from the trunk to its side');
 });
 
 test('a vacant position is a dashed box standing for its card, "vacant" over its name, and the key says what a dashed box is', () => {
   const drawn = scene('org', sample);
   const box = shapeOf(drawn, 'org-op-docs');
-  assert.deepEqual([box.t, box.dash, box.over, box.title], ['box', 'dashed', 'vacant', 'Operator: docs']);
+  assert.deepEqual([box.t, box.dash, box.over, box.title], ['box', 'dashed', 'vacant', 'Engineer: docs']);
   assert.ok(texts(drawn).some((s) => s.text === 'vacant post'), 'the key names it');
 });
 
 test('a shared position stands its holders side by side between a bar over and a bar under them; no line runs between them', () => {
   const drawn = scene('org', sample);
-  const [lib, graphics, coord, prime] = ['cast-gov-b', 'org-gov-c', 'cast-coord-c', 'cast-prime'].map((id) => shapeOf(drawn, id));
+  const [lib, graphics, coord, chief] = ['cast-gov-b', 'org-gov-c', 'cast-coord-c', 'cast-chief'].map((id) => shapeOf(drawn, id));
   assert.ok(Math.abs(middle(lib)[1] - middle(graphics)[1]) < 1 && graphics.x > lib.x + lib.w, 'side by side');
   const bars = lines(drawn).filter((line) => line.width === 3 && Math.abs(line.points[0][0] - middle(lib)[0]) < 0.01 && Math.abs(line.points[1][0] - middle(graphics)[0]) < 0.01);
   const [over, under] = [bars.find((bar) => bar.points[0][1] < lib.y && bar.points[0][1] < graphics.y), bars.find((bar) => bar.points[0][1] > lib.y + lib.h && bar.points[0][1] > graphics.y + graphics.h)];
   assert.ok(over && under, 'a bar over both and a bar under both');
   const fromAbove = lines(drawn).find((line) => line.points.at(-1)[1] === over.points[0][1] && line.points.some(([, y]) => y < over.points[0][1] - 1));
-  assert.ok(fromAbove && fromAbove.points[0][1] > prime.y + prime.h, 'the line from Prime\'s side ends on the bar over them');
+  assert.ok(fromAbove && fromAbove.points[0][1] > chief.y + chief.h, 'the line from Chief\'s side ends on the bar over them');
   const down = lines(drawn).find((line) => line.points[0][1] === under.points[0][1] && line.points.at(-1)[1] > under.points[0][1]);
   const into = lines(drawn).find((line) => Math.abs(line.points.at(-1)[1] - coord.y) < 0.01 && Math.abs(line.points.at(-1)[0] - middle(coord)[0]) < 0.01);
   assert.ok(down && into && down.points[0][0] === into.points.at(-1)[0], 'the line to their report leaves the bar under them');
@@ -108,8 +108,8 @@ test('a department frames its head and everything under it, named in its foot; a
   assert.ok(!overlap(demo, library), 'departments side by side do not overlap');
   const name = texts(drawn).find((s) => s.text === 'Demo');
   assert.ok(name && name.y > demo.y + demo.h - 20 && name.size === TYPE.title, 'its name in its foot, at title size');
-  assert.equal(shapeOf(drawn, 'cast-gov-a').sub, 'PRS gates\n5 people in all');
-  assert.equal(shapeOf(drawn, 'cast-gov-b').sub, 'PRS gates\n4 people in all');
+  assert.equal(shapeOf(drawn, 'cast-gov-a').sub, 'the gates\n5 people in all');
+  assert.equal(shapeOf(drawn, 'cast-gov-b').sub, 'the gates\n4 people in all');
 });
 
 test('the key names every line, box colour and mark the chart uses, and only those', () => {
@@ -125,8 +125,8 @@ test('dir \'right\' lays the chart out left to right, staff above or below the l
   for (const item of sample.items.filter((each) => each.fields?.parent && each.fields?.post !== 'staff')) {
     assert.ok(shapeOf(drawn, item.id).x >= shapeOf(drawn, item.fields.parent).x + shapeOf(drawn, item.fields.parent).w, `${item.id} is right of ${item.fields.parent}`);
   }
-  const [prime, omni] = [shapeOf(drawn, 'cast-prime'), shapeOf(drawn, 'org-omni')];
-  assert.ok(omni.x > prime.x + prime.w && (omni.y > middle(prime)[1] || omni.y + omni.h < middle(prime)[1]), 'staff stands off the line, past its manager');
+  const [chief, desk] = [shapeOf(drawn, 'cast-chief'), shapeOf(drawn, 'org-desk')];
+  assert.ok(desk.x > chief.x + chief.w && (desk.y > middle(chief)[1] || desk.y + desk.h < middle(chief)[1]), 'staff stands off the line, past its manager');
   const all = positions(drawn);
   for (const [k, a] of all.entries()) for (const b of all.slice(k + 1)) assert.ok(!overlap(a, b), `${a.ref} and ${b.ref} overlap`);
 });

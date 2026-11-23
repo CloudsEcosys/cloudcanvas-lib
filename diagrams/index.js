@@ -11,8 +11,8 @@
  *     fields: { parent: '…' },        the per-item fields it reads, each with a line on what it means
  *     linkFields: { rel: '…' },       the per-link fields it reads (a relation, a cardinality, a pin …)
  *     choices: { step: ['start', …] } every field (item or link) and option whose values are a fixed set, with the
- *                                     set: its symbols, part kinds, relation kinds, views. One place per kind, for Omni
- *                                     and an editor
+ *                                     set: its symbols, part kinds, relation kinds, views. One place per kind, for
+ *                                     an editor
  *     options: { dir: 'down' },       the diagram-wide options it takes, at their defaults
  *     draw: drawOrg,                  draw(input) → scene: input as `draw.js` describes, scene as `scene.js` does
  *     sample: { title, items, links, options }   one small, plausible example: the test world is built from it

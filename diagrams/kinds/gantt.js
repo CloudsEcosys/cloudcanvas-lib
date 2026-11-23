@@ -415,9 +415,9 @@ export const KINDS = [{
       { id: 'gt-signoff', title: 'Sign-off', fields: { group: 'gt-ship', after: 'gt-qa', milestone: true, baseStart: '2026-11-27' } },
       { id: 'gt-release', title: 'Release', fields: { group: 'gt-ship', after: 'gt-signoff', days: 2, owner: 'cast-op-a' } },
       { id: 'gt-freeze', title: 'Change freeze', fields: { group: 'gt-ship', after: 'gt-qa SS', days: 2 } },
-      { id: 'cast-coord-a', title: 'Coordinator: sandbox' },
-      { id: 'cast-op-a', title: 'Operator: builder' },
-      { id: 'cast-op-b', title: 'Operator: tests' }
+      { id: 'cast-coord-a', title: 'Team leader: sandbox' },
+      { id: 'cast-op-a', title: 'Engineer: builder' },
+      { id: 'cast-op-b', title: 'Engineer: tests' }
     ],
     links: [{ from: 'gt-release', to: 'gt-freeze', fields: { type: 'SF' } }],
     options: { today: '2026-11-18', off: ['2026-11-26'], wbs: true }

@@ -117,8 +117,8 @@ page allows. With several pins at once, most land exactly and a few may land sho
 workflow). A pinned workflow step can take its part over another part; the pin wins. A tree's "+n more" stub is not
 moved with its pinned item. In ERD a pin holds the box's y; the box stays in its column, and the column may shift.
 A workflow parallel bar holds the coordinate across its direction and follows the steps it joins along it (dir
-down: its y holds, its x follows; dir right: its x holds, its y follows). Network takes no pins yet. With pins a
-workflow or PERT diagram is drawn 1 to 4 times, without pins once.
+down: its y holds, its x follows; dir right: its x holds, its y follows). A pin on a workflow annotation is ignored.
+Network takes no pins yet. With pins a workflow or PERT diagram is drawn 1 to 4 times, without pins once.
 
 ## Bundles
 

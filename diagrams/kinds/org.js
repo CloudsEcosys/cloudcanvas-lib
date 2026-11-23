@@ -94,19 +94,19 @@ export const KINDS = [{
   sample: {
     title: 'How the work is held',
     items: [
-      { id: 'cast-richard', title: 'Richard', fields: { role: 'sign-off' } },
-      { id: 'cast-prime', title: 'Prime', fields: { parent: 'cast-richard', role: 'the system' } },
-      { id: 'org-omni', title: 'Omni', fields: { parent: 'cast-prime', role: 'relay, roles', post: 'staff' } },
-      { id: 'cast-gov-a', title: 'Governor: demo', fields: { parent: 'cast-prime', role: 'PRS gates', headcount: 5, dept: 'Demo' } },
-      { id: 'cast-gov-b', title: 'Governor: lib', fields: { parent: 'cast-prime', role: 'PRS gates', headcount: 4, dept: 'Library' } },
-      { id: 'org-gov-c', title: 'Governor: graphics', fields: { shares: 'cast-gov-b', role: 'PRS gates (shared)' } },
-      { id: 'cast-coord-a', title: 'Coordinator: sandbox', fields: { parent: 'cast-gov-a', role: 'roadmap, PDL' } },
-      { id: 'cast-coord-b', title: 'Coordinator: site', fields: { parent: 'cast-gov-a', role: 'roadmap, PDL' } },
-      { id: 'cast-coord-c', title: 'Coordinator: renderer', fields: { parent: 'cast-gov-b', role: 'roadmap, PDL' } },
-      { id: 'cast-op-a', title: 'Operator: builder', fields: { parent: 'cast-coord-a', role: 'the work' } },
-      { id: 'cast-op-b', title: 'Operator: tests', fields: { parent: 'cast-coord-a', role: 'the work' } },
-      { id: 'org-op-docs', title: 'Operator: docs', fields: { parent: 'cast-coord-b', role: 'the work', status: 'vacant' } },
-      { id: 'cast-op-c', title: 'Operator: shaders', fields: { parent: 'cast-coord-c', role: 'the work' } }
+      { id: 'cast-founder', title: 'Founder', fields: { role: 'sign-off' } },
+      { id: 'cast-chief', title: 'Chief', fields: { parent: 'cast-founder', role: 'the system' } },
+      { id: 'org-desk', title: 'Desk', fields: { parent: 'cast-chief', role: 'relay, roles', post: 'staff' } },
+      { id: 'cast-gov-a', title: 'Director: demo', fields: { parent: 'cast-chief', role: 'the gates', headcount: 5, dept: 'Demo' } },
+      { id: 'cast-gov-b', title: 'Director: lib', fields: { parent: 'cast-chief', role: 'the gates', headcount: 4, dept: 'Library' } },
+      { id: 'org-gov-c', title: 'Director: graphics', fields: { shares: 'cast-gov-b', role: 'the gates (shared)' } },
+      { id: 'cast-coord-a', title: 'Team leader: sandbox', fields: { parent: 'cast-gov-a', role: 'roadmap, log' } },
+      { id: 'cast-coord-b', title: 'Team leader: site', fields: { parent: 'cast-gov-a', role: 'roadmap, log' } },
+      { id: 'cast-coord-c', title: 'Team leader: renderer', fields: { parent: 'cast-gov-b', role: 'roadmap, log' } },
+      { id: 'cast-op-a', title: 'Engineer: builder', fields: { parent: 'cast-coord-a', role: 'the work' } },
+      { id: 'cast-op-b', title: 'Engineer: tests', fields: { parent: 'cast-coord-a', role: 'the work' } },
+      { id: 'org-op-docs', title: 'Engineer: docs', fields: { parent: 'cast-coord-b', role: 'the work', status: 'vacant' } },
+      { id: 'cast-op-c', title: 'Engineer: shaders', fields: { parent: 'cast-coord-c', role: 'the work' } }
     ],
     links: [{ from: 'cast-coord-c', to: 'cast-op-b', label: 'shader tests', fields: { line: 'dotted' } }],
     options: {}

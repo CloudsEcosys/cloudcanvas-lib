@@ -31,15 +31,15 @@ test('the lanes stand in their pool, named up its band behind a line; the other 
   const pool = areas.find((s) => s.title === 'Sandbox');
   assert.equal(pool.side, 'left');
   assert.deepEqual(lanes.map((lane) => lane.ref), sample.options.lanes);
-  assert.deepEqual(lanes.map((lane) => lane.title), ['Coordinator: sandbox', 'Operator: builder', 'Operator: tests']);
+  assert.deepEqual(lanes.map((lane) => lane.title), ['Team leader: sandbox', 'Engineer: builder', 'Engineer: tests']);
   for (const lane of lanes) assert.ok(lane.x === 44 && lane.y >= pool.y && lane.y + lane.h <= pool.y + pool.h && lane.x + lane.w === pool.w, lane.title);
   assert.ok(lines.some((s) => s.points[0][0] === 44 && s.points[1][0] === 44 && s.points[0][1] === pool.y), 'a line sets the pool\'s name off');
-  const richard = areas.find((s) => s.ref === 'cast-richard');
-  assert.ok(richard && richard.side === undefined && richard.y + richard.h < pool.y, 'Richard is a black-box pool above');
+  const founder = areas.find((s) => s.ref === 'cast-founder');
+  assert.ok(founder && founder.side === undefined && founder.y + founder.h < pool.y, 'Founder is a black-box pool above');
 });
 
 test('an item used only as a lane or a pool is not drawn as a step', () => {
-  for (const id of [...sample.options.lanes, 'cast-richard']) assert.equal(boxOf(id), undefined, id);
+  for (const id of [...sample.options.lanes, 'cast-founder']) assert.equal(boxOf(id), undefined, id);
 });
 
 test('events are circles: start a thin line, intermediate a double line, end a thick line, a trigger\'s marker inside', () => {
@@ -69,7 +69,7 @@ test('tasks are rounded boxes; a send task carries a filled envelope in its corn
 
 test('sequence flows are solid with a filled arrowhead, at right angles, through no step and no step\'s name', () => {
   const seq = lines.filter((s) => s.ends?.[1] === 'arrow');
-  const solid = sample.links.filter((link) => ![link.from, link.to].some((id) => ['cast-richard', 'sl-report', 'sl-note'].includes(id)));
+  const solid = sample.links.filter((link) => ![link.from, link.to].some((id) => ['cast-founder', 'sl-report', 'sl-note'].includes(id)));
   assert.equal(seq.length, solid.length);
   const names = drawn.shapes.filter((s) => s.t === 'text' && s.anchor === 'middle').map((s) => ({ x: s.x - 40, y: s.y - 12, w: 80, h: 14 }));
   for (const line of seq) {
@@ -91,11 +91,11 @@ test('a default flow carries a slash near its start; a gateway\'s flows leave by
 test('message flows run dashed between the pools, an open circle at the start, an open arrowhead at the end', () => {
   const msgs = lines.filter((s) => s.dash === 'dashed');
   assert.equal(msgs.length, 2);
-  const richard = areas.find((s) => s.ref === 'cast-richard');
+  const founder = areas.find((s) => s.ref === 'cast-founder');
   for (const line of msgs) {
     assert.deepEqual(line.ends, ['none', 'open']);
     assert.ok(polys.some((p) => p.closed && Math.hypot(p.points[0][0] - line.points[0][0], p.points[0][1] + 5 - line.points[0][1]) < 12), 'an open circle at its start');
-    assert.ok(line.points.some(([, y]) => Math.abs(y - (richard.y + richard.h)) < 11), 'it meets Richard\'s pool');
+    assert.ok(line.points.some(([, y]) => Math.abs(y - (founder.y + founder.h)) < 11), 'it meets Founder\'s pool');
   }
 });
 
