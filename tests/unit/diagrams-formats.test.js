@@ -1,7 +1,20 @@
 // The formats are pure: given items and options they say where everything goes, and a drop can be read back from the marks.
 import assert from 'node:assert/strict';
 import test from 'node:test';
-import { FORMATS, board, chain, dropOf, grid } from '../../diagrams/formats.js';
+import {
+  FORMATS,
+  board,
+  chain,
+  columns,
+  dropOf,
+  free,
+  grid,
+  groups,
+  spiral,
+  stack,
+  tree,
+  wall
+} from '../../diagrams/formats.js';
 
 const item = (id, fields = {}, h = 60) => ({ id, w: 260, h, fields });
 
@@ -36,6 +49,29 @@ test('a chain runs left to right by what leads to what, and a loop does not hang
   const x = Object.fromEntries(moves.map((move) => [move.id, move.x]));
   assert.ok(x.build < x.ship && x.ship < x.family, 'what leads comes first');
   assert.equal(moves.length, 4);
+});
+
+test('stack, wall, columns, groups, tree, spiral and free compute deterministic spatial layouts', () => {
+  const items = [
+    item('a', { rank: '2', group: 'alpha', parent: '' }, 60),
+    item('b', { rank: '1', group: 'beta', parent: 'a' }, 80),
+    item('c', { rank: '3', group: 'alpha', parent: 'a' }, 60)
+  ];
+  assert.deepEqual(stack(items, { order: 'rank' }).moves.map((m) => m.id), ['b', 'a', 'c']);
+  assert.ok(wall(items, { width: 550, gap: 16 }).moves[2].y > 0, 'wall wraps past width');
+  assert.equal(columns(items, { count: 2 }).moves[2].x, 0, 'third item lands in the shorter column');
+
+  const grouped = groups(items, { by: 'group', groups: ['alpha', 'beta'] });
+  assert.deepEqual(grouped.marks.map((m) => m.key), ['alpha', 'beta']);
+  assert.deepEqual(dropOf(grouped.marks, FORMATS.groups.fields({ by: 'group' }), { x: 100, y: 500 }), { group: 'beta' });
+
+  const hier = tree(items);
+  const byId = Object.fromEntries(hier.moves.map((m) => [m.id, m]));
+  assert.ok(byId.a.y === 0 && byId.b.y > 0 && byId.c.y === byId.b.y);
+
+  assert.deepEqual(spiral([]), { moves: [], marks: [], size: { w: 0, h: 0 } });
+  assert.ok(spiral(items).moves.every((m) => m.x >= 0 && m.y >= 0));
+  assert.deepEqual(free(items), { moves: [], marks: [], size: { w: 0, h: 0 } });
 });
 
 test('every format in the catalogue places every item it is given, or none', () => {

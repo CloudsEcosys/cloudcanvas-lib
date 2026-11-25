@@ -61,11 +61,15 @@
   },
   "diagrams": {
     "min": 408660,
-    "gzip": 149602
+    "gzip": 149589
   },
   "diagrams/formats": {
-    "min": 2858,
-    "gzip": 1378
+    "min": 5682,
+    "gzip": 2376
+  },
+  "world": {
+    "min": 476982,
+    "gzip": 173694
   },
   "drag": {
     "min": 4981,

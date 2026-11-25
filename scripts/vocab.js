@@ -27,7 +27,7 @@ export const VOCAB_PATTERN = /\b[pP]in(s|[A-Z]\w*)?\b|\bpin[A-Z]\w*|particle|clo
 
 /** The trees (and root modules) the gate reads, from the root. */
 export const SCANNED = Object.freeze([
-  'plugins', 'ui', 'archetypes', 'components', 'display', 'forms', 'sandbox', 'tests', 'scripts',
+  'plugins', 'ui', 'archetypes', 'components', 'display', 'forms', 'sandbox', 'world', 'tests', 'scripts',
   'index.js', 'defaults.js', 'styles.js', 'coerce.js'
 ]);
 

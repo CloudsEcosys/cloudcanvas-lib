@@ -38,7 +38,7 @@ const INTERNAL_ADDONS = Object.freeze([
 /** The kit, its groups, the UI kit, the defaults, the add-on CSS and the diagrams, ahead of the add-ons. */
 const KIT_ENTRIES = Object.freeze([
   'index', 'coerce', 'forms', 'display', 'components', 'archetypes', 'sandbox', 'sandbox/testing', 'ui', 'ui/testing', 'defaults', 'graphics',
-  'diagrams', 'diagrams/formats'
+  'diagrams', 'diagrams/formats', 'world'
 ]);
 
 /** Ceiling, gzip -9 bytes. */
@@ -156,10 +156,11 @@ test('sideEffects - the built defaults (dist/esm) keep their registrations; a bu
   assert.equal((await bundle(`import '${manifest.name}/dist/esm/drag.js';`)).length, 0, 'dist/esm/drag.js kept code');
 });
 
-test('sideEffects - the archetypes register by a call and import only the core: an unused import is 0 bytes', async () => {
-  const widgetDirs = ['./archetypes/', './components/', './display/', './forms/', './sandbox/'];
+test('sideEffects - the archetypes and world widgets register by a call: an unused import is 0 bytes', async () => {
+  const widgetDirs = ['./archetypes/', './components/', './display/', './forms/', './sandbox/', './world/'];
   assert.ok(!manifest.sideEffects.some((pattern) => widgetDirs.some((dir) => pattern.startsWith(dir))), 'a widget module declares an import side effect');
   assert.equal((await bundle(`import '${manifest.name}/archetypes';`)).length, 0, 'the archetypes kept code');
+  assert.equal((await bundle(`import '${manifest.name}/world';`)).length, 0, 'the world widgets kept code');
 });
 
 test('tooling - esbuild, which writes dist/, is pinned to the exact version the lockfile installs', () => {
