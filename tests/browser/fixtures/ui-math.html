@@ -1,0 +1,35 @@
+<!DOCTYPE html>
+<!-- Written by Richard Christopher, Copyright 2026 NeoTec, LLC -->
+<html lang="en">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <title>Maths in markdown, in a transcript that follows its end</title>
+  <style>
+    body { margin: 0; padding: 8px; background: #0f1117; font-family: sans-serif; color: #e2e8f0; }
+    #transcript-host { display: flex; flex-direction: column; height: 320px; max-width: 720px; }
+  </style>
+</head>
+<body>
+  <!--
+    A markdown view with no maths, then a transcript: a sticky scroll whose content is one markdown view with
+    `math: true` per message, as a chat lays one out. `window.say(source)` adds a message; nothing loads Temml
+    until a message holds maths. `window.transcript` is the sticky scroll.
+  -->
+  <section id="plain-host"></section>
+  <section id="transcript-host"></section>
+  <script type="module">
+    import * as ui from '../../../ui/index.js';
+
+    window.ui = ui;
+    ui.createMarkdownView(document.getElementById('plain-host')).update({ source: 'No maths here: **bold**, `code`, and $5 to spend.' });
+    const transcript = window.transcript = ui.createStickyScroll(document.getElementById('transcript-host'));
+    window.say = (source) => {
+      const message = document.createElement('article');
+      transcript.content.append(message);
+      ui.createMarkdownView(message, { math: true }).update({ source });
+    };
+    window.ready = true;
+  </script>
+</body>
+</html>

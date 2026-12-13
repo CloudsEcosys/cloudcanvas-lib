@@ -48,6 +48,9 @@ export { createComposer } from './composer.js';
 export { createVoiceDraft, VOICE_MAX_LENGTH, VOICE_MESSAGES } from './voice-draft.js';
 export { createVoiceInput, VOICE_LABELS } from './voice.js';
 export { renderMarkdown, createMarkdownView, toggleTaskLine, safeHref } from './markdown.js';
+export { renderMath, loadMath, MATH_STYLE_ID } from './math.js';
+export { createStickyScroll, STICKY_SCROLL_LABELS } from './sticky-scroll.js';
+export { createSpinner } from './spinner.js';
 
 export { createKanban, moveVerdict } from './kanban.js';
 export { createCalendar, CALENDAR_LABELS } from './calendar/calendar.js';

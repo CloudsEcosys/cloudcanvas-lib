@@ -1,8 +1,9 @@
 /**
  * Written by Richard Christopher, Copyright 2026 NeoTec, LLC
  *
- * Inline markdown: code spans, strong, emphasis, strike, links, autolinks and
- * (when the host resolves them) @mentions, written as DOM nodes.
+ * Inline markdown: code spans, strong, emphasis, strike, links, autolinks,
+ * (when the host resolves them) @mentions and (when the host turns it on)
+ * maths, written as DOM nodes.
  *
  * NO HTML IS EVER PARSED. Every character the source holds ends up in a text
  * node or an attribute set through the DOM, so `<script>` in a note is the
@@ -11,7 +12,14 @@
  *
  * LINEAR. A delimiter whose close was not found is remembered, so a line of a
  * thousand unmatched `**` costs one scan, not a thousand.
+ *
+ * MATHS, with `math` on: `$x$` and `\(x\)` inline, `$$x$$` and `\[x\]` as a block,
+ * through `./math.js`. A `$` opens before a non-space and closes after one, not
+ * before a digit, so "$5 and $10" stays money. `\$` is a dollar and never opens
+ * maths. The TeX between the delimiters is never read as markdown, and a code
+ * span is read before it. With `math` off nothing here changes.
  */
+import { renderMath } from './math.js';
 
 /** Schemes a link may use; anything else (javascript:, data:, file:, ...) is refused. */
 const SAFE_SCHEMES = /* @__PURE__ */ new Set(['http', 'https', 'mailto', 'tel']);
@@ -140,8 +148,51 @@ function readWrap(text, i, find) {
   return null;
 }
 
+/** Whether the character at `at` is escaped: an odd run of backslashes stands before it. */
+function isEscaped(text, at) {
+  let count = 0;
+  while (at - count > 0 && text[at - count - 1] === '\\') count += 1;
+  return count % 2 === 1;
+}
+
+/** A single-`$` span at `i`: it opens before a non-space, and closes after one, not before a digit. */
+function readDollar(text, i, find) {
+  if (/\s/.test(text[i + 1] ?? ' ')) return null;
+  let end = find('$', i + 1);
+  while (end !== -1 && isEscaped(text, end)) end = find('$', end + 1);
+  if (end === -1 || text[end + 1] === '$' || /\s/.test(text[end - 1]) || /\d/.test(text[end + 1] ?? '')) return null;
+  return { tex: text.slice(i + 1, end), display: false, next: end + 1 };
+}
+
+/** `$x$`, `$$x$$`, `\(x\)` or `\[x\]` at `i`, or null. */
+function readMath(text, i, find) {
+  if (text[i] === '\\') {
+    const close = { '(': '\\)', '[': '\\]' }[text[i + 1]];
+    const end = close ? find(close, i + 2) : -1;
+    return end > i + 2 ? { tex: text.slice(i + 2, end), display: close === '\\]', next: end + 2 } : null;
+  }
+  if (text[i + 1] !== '$') return readDollar(text, i, find);
+  const end = find('$$', i + 2);
+  return end > i + 2 && !isEscaped(text, end) ? { tex: text.slice(i + 2, end), display: true, next: end + 2 } : null;
+}
+
+/** Maths at `i`, when the host turned it on: an equation, or `\$` as the dollar it stands for. -1 for neither. */
+function mathAt(ctx, text, i, parent, find) {
+  if (!ctx.math || (text[i] !== '$' && text[i] !== '\\')) return -1;
+  if (text[i] === '\\' && text[i + 1] === '$') {
+    parent.append(ctx.doc.createTextNode('$'));
+    return i + 2;
+  }
+  const math = readMath(text, i, find);
+  if (!math) return -1;
+  parent.append(renderMath(math.tex, { display: math.display, doc: ctx.doc }));
+  return math.next;
+}
+
 /** One inline construct at `i`, appended to `parent`; returns the index after it, or -1 for plain text. */
 function construct(ctx, text, i, parent, depth, find) {
+  const math = mathAt(ctx, text, i, parent, find);
+  if (math !== -1) return math;
   const char = text[i];
   if (char === '\\' && i + 1 < text.length && /[\\`*_~[\]()@<>#!-]/.test(text[i + 1])) {
     parent.append(ctx.doc.createTextNode(text[i + 1]));
@@ -192,20 +243,22 @@ function formatted(ctx, text, i, parent, depth, find) {
   return wrap.next;
 }
 
-/** Characters that may open an inline construct. */
+/** Characters that may open an inline construct; with maths on, `$` as well. */
 const TRIGGERS = '\\`[<hH@*_~';
+const MATH_TRIGGERS = `${TRIGGERS}$`;
 
 /**
  * Append `text`'s inline markdown to `parent`.
  * @param {{doc: Document, mentions?: (handle: string) => ({label?: string, href?: string}|null),
- *   allowRelative?: boolean, externalTarget?: boolean}} ctx
+ *   allowRelative?: boolean, externalTarget?: boolean, math?: boolean}} ctx
  */
 export function appendInline(ctx, text, parent, depth = 0) {
   const find = finder(text);
+  const triggers = ctx.math ? MATH_TRIGGERS : TRIGGERS;
   let plain = '';
   let i = 0;
   while (i < text.length) {
-    const scratch = TRIGGERS.includes(text[i]) ? ctx.doc.createDocumentFragment() : null;
+    const scratch = triggers.includes(text[i]) ? ctx.doc.createDocumentFragment() : null;
     const next = scratch ? construct(ctx, text, i, scratch, depth, find) : -1;
     if (next === -1) {
       plain += text[i];

@@ -3,7 +3,8 @@
  *
  * Markdown, the safe subset: headings, paragraphs (a newline is a line break),
  * bullet, numbered and task lists (nested by indent), block quotes, fenced code,
- * rules, and the inline set in `./markdown-inline.js`.
+ * rules, the inline set in `./markdown-inline.js`, and with `math: true`
+ * display equations (`./math.js`).
  *
  *   host.append(renderMarkdown(note.body, { mentions: (handle) => people.get(handle) }));
  *   const view = createMarkdownView(host, { onTaskToggle: (line, done) => save(toggleTaskLine(body, line, done)) });
@@ -13,9 +14,16 @@
  * the source renders as the characters it is. Links pass `safeHref`. The input
  * is capped (`maxLength`, 100000 characters) and nesting is capped at six
  * levels, so hostile input costs bounded time and depth.
+ *
+ * DISPLAY MATHS, with `math: true`: `$$` or `\[` alone on a line opens an
+ * equation and `$$` or `\]` alone on a line closes it (an equation never closed
+ * runs to the end, as fenced code does, so a streamed one shows as it comes);
+ * a line that is one `$$x$$` or `\[x\]` is an equation too. Fenced code is read
+ * first, so its `$$` is code.
  */
 import { appendInline, safeHref } from './markdown-inline.js';
 import { createLife, documentOf, el } from './dom.js';
+import { renderMath } from './math.js';
 import { injectUiStyles } from './styles.js';
 
 export { safeHref };
@@ -28,9 +36,16 @@ const RULE = /^ {0,3}([-*_])(\s*\1){2,}\s*$/;
 const QUOTE = /^ {0,3}>\s?/;
 const ITEM = /^(\s*)([-*+]|\d{1,9}[.)])\s+(.*)$/;
 const TASK = /^\[([ xX])\]\s+(.*)$/;
+const MATH_FENCE = /^ {0,3}(\$\$|\\\[)\s*$/;
+const MATH_LINE = /^ {0,3}(?:\$\$((?:(?!\$\$).)+)\$\$|\\\[((?:(?!\\\]).)+)\\\])\s*$/;
+const MATH_CLOSE = { $$: /^ {0,3}\$\$\s*$/, '\\[': /^ {0,3}\\\]\s*$/ };
 
-function isBlockStart(line) {
-  return FENCE.test(line) || HEADING.test(line) || RULE.test(line) || QUOTE.test(line) || ITEM.test(line);
+function isMathStart(ctx, line) {
+  return ctx.math && (MATH_FENCE.test(line) || MATH_LINE.test(line));
+}
+
+function isBlockStart(ctx, line) {
+  return FENCE.test(line) || HEADING.test(line) || RULE.test(line) || QUOTE.test(line) || ITEM.test(line) || isMathStart(ctx, line);
 }
 
 function indentOf(line) {
@@ -50,6 +65,23 @@ function fenced(ctx, lines, i, parent) {
   return Math.min(end + 1, lines.length);
 }
 
+/** A display equation from line `i`: one line, or the lines between a fence and its close (or the end). */
+function mathBlock(ctx, lines, i, parent) {
+  const line = MATH_LINE.exec(lines[i]);
+  let tex = line ? line[1] ?? line[2] : '';
+  let next = i + 1;
+  if (!line) {
+    const close = MATH_CLOSE[MATH_FENCE.exec(lines[i])[1]];
+    while (next < lines.length && !close.test(lines[next])) next += 1;
+    tex = lines.slice(i + 1, next).join('\n');
+    next = Math.min(next + 1, lines.length);
+  }
+  const node = el(ctx.doc, 'div', { className: `${CLASS}-math` });
+  node.append(renderMath(tex.trim(), { display: true, doc: ctx.doc }));
+  parent.append(node);
+  return next;
+}
+
 function quote(ctx, lines, i, parent, depth, offset) {
   let end = i;
   while (end < lines.length && QUOTE.test(lines[end])) end += 1;
@@ -61,7 +93,7 @@ function quote(ctx, lines, i, parent, depth, offset) {
 
 function paragraph(ctx, lines, i, parent) {
   let end = i;
-  while (end < lines.length && lines[end].trim() !== '' && (end === i || !isBlockStart(lines[end]))) end += 1;
+  while (end < lines.length && lines[end].trim() !== '' && (end === i || !isBlockStart(ctx, lines[end]))) end += 1;
   const node = ctx.doc.createElement('p');
   lines.slice(i, end).forEach((line, index) => {
     if (index > 0) node.append(ctx.doc.createElement('br'));
@@ -110,7 +142,7 @@ function listItem(ctx, lines, start, end, depth, offset, base) {
     li.append(label);
     body.shift();
   }
-  if (body.length === 1 && !isBlockStart(body[0])) appendInline(ctx, body[0].trim(), li);
+  if (body.length === 1 && !isBlockStart(ctx, body[0])) appendInline(ctx, body[0].trim(), li);
   else if (body.length > 0) renderBlocks(ctx, body, li, depth + 1, offset + start + (task ? 1 : 0));
   return li;
 }
@@ -135,6 +167,7 @@ function list(ctx, lines, i, parent, depth, offset) {
 function block(ctx, lines, i, parent, depth, offset) {
   const line = lines[i];
   if (FENCE.test(line)) return fenced(ctx, lines, i, parent);
+  if (isMathStart(ctx, line)) return mathBlock(ctx, lines, i, parent);
   const heading = HEADING.exec(line);
   if (heading) {
     const level = Math.min(6, heading[1].length + ctx.headingOffset);
@@ -165,7 +198,7 @@ function renderBlocks(ctx, lines, parent, depth, offset) {
  * Render `source` as a fragment of safe DOM.
  * @param {string} source
  * @param {{doc?: Document, mentions?: Function, allowRelativeLinks?: boolean, externalTarget?: boolean,
- *   headingOffset?: number, maxLength?: number, tasks?: boolean}} [options]
+ *   headingOffset?: number, maxLength?: number, tasks?: boolean, math?: boolean}} [options]
  * @returns {DocumentFragment}
  */
 export function renderMarkdown(source, options = {}) {
@@ -173,7 +206,7 @@ export function renderMarkdown(source, options = {}) {
   const text = String(source ?? '').slice(0, options.maxLength ?? 100000).replace(/\r\n?/g, '\n');
   const ctx = { doc, mentions: options.mentions, allowRelative: options.allowRelativeLinks !== false,
     externalTarget: options.externalTarget, headingOffset: Math.max(0, options.headingOffset ?? 0),
-    tasks: options.tasks === true };
+    tasks: options.tasks === true, math: options.math === true };
   const fragment = doc.createDocumentFragment();
   renderBlocks(ctx, text.split('\n'), fragment, 0, 0);
   return fragment;

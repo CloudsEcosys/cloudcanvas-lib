@@ -2,8 +2,9 @@
  * Written by Richard Christopher, Copyright 2026 NeoTec, LLC
  *
  * The UI kit's control rules: buttons and fields, dialog, drawer, splitter,
- * results, status, toasts, composer, voice, markdown, breadcrumbs, badge,
- * tree, progress, chips, nav bar, empty state and combobox. Data, not code;
+ * results, status, toasts, composer, voice, markdown and its maths, breadcrumbs,
+ * badge, tree, progress, spinner, sticky scroll, chips, nav bar, empty state and
+ * combobox. Data, not code;
  * joined with the other chunks by `../styles.js` (a tab strip's rules are
  * `./tabs.js`). The live-region rule is the engine's own
  * (`LIVE_REGION_CSS`), so a region is hidden even where the canvas sheet is not
@@ -189,6 +190,13 @@ export const UI_CONTROLS_CSS = `${LIVE_REGION_CSS}/* ------------------ UI KIT: 
 .cloudcanvas-ui-markdown a { color: var(--cc-accent, #38bdf8); }
 .cloudcanvas-ui-markdown-task-item { list-style: none; }
 .cloudcanvas-ui-markdown-mention { color: var(--cc-accent, #38bdf8); font-weight: var(--cc-weight-medium, 500); }
+.cloudcanvas-ui-markdown-math { margin: 0 0 var(--cc-space-2, 8px); overflow-x: auto; }
+/* Maths is set in a font with a MATH table, the system's own: without one a matrix's brackets do not stretch and a sum is no larger than its terms. The stack names such fonts on Windows, macOS and Linux before the platform's math family. */
+math.cloudcanvas-ui-math { font-family: var(--cc-ui-font-math, "Latin Modern Math", "STIX Two Math", "Cambria Math", "Noto Sans Math", "DejaVu Math TeX Gyre", math); }
+/* Temml's sheet makes every <math> inline-flex and its block one display: block; Chromium lays maths out only as block math. A browser that does not know the value drops the line and Temml's block stands. */
+math.cloudcanvas-ui-math[display="block"] { display: block math; }
+/* TeX that could not be read keeps the page's ink and ground (the browser's own is a red box on pale yellow), marked by a line in the danger tone, as a danger button is. */
+math.cloudcanvas-ui-math merror { background: transparent; border: 0; text-decoration: underline wavy var(--cc-tone-danger, #f87171); }
 
 .cloudcanvas-ui-breadcrumbs { font-size: var(--cc-type-sm, 12px); color: var(--cc-text-muted, #94a3b8); }
 .cloudcanvas-ui-breadcrumbs-list { display: flex; flex-wrap: wrap; align-items: center; gap: var(--cc-space-1, 4px); margin: 0; padding: 0; list-style: none; }
@@ -309,6 +317,23 @@ export const UI_CONTROLS_CSS = `${LIVE_REGION_CSS}/* ------------------ UI KIT: 
 .cloudcanvas-ui-progress { display: grid; gap: var(--cc-space-1, 4px); }
 .cloudcanvas-ui-progress-label { font-size: var(--cc-type-sm, 12px); color: var(--cc-text-muted, #94a3b8); }
 .cloudcanvas-ui-progress-bar { width: 100%; height: 0.5rem; accent-color: var(--cc-accent, #38bdf8); }
+.cloudcanvas-ui-spinner { display: inline-flex; align-items: center; color: var(--cc-text-muted, #94a3b8); }
+.cloudcanvas-ui-spinner-ring { animation: cloudcanvas-ui-spin 0.85s linear infinite; }
+@keyframes cloudcanvas-ui-spin { to { transform: rotate(360deg); } }
+/* Slowed rather than stopped, as the widget kit's spinner is: a frozen ring says the opposite of "still working". */
+@media (prefers-reduced-motion: reduce) {
+  .cloudcanvas-ui-spinner-ring { animation-duration: 6s; }
+}
+.cloudcanvas-ui-sticky-scroll { position: relative; display: flex; flex-direction: column; flex: 1 1 auto; min-height: 0; }
+.cloudcanvas-ui-sticky-scroll-viewport { flex: 1 1 auto; min-height: 0; overflow-y: auto; overscroll-behavior: contain; }
+.cloudcanvas-ui-sticky-scroll-jump {
+  position: absolute;
+  right: var(--cc-space-4, 16px);
+  bottom: var(--cc-space-3, 12px);
+  z-index: var(--cc-z-ui-raised, 2);
+  border-radius: var(--cc-radius-pill, 9999px);
+  box-shadow: var(--cc-shadow-1, 0 4px 16px rgba(0, 0, 0, 0.4));
+}
 
 .cloudcanvas-ui-chips { display: flex; flex-wrap: wrap; gap: var(--cc-space-1, 4px); }
 .cloudcanvas-ui-chips-chip {

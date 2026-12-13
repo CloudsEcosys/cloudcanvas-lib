@@ -42,6 +42,13 @@ if (missing.length > 0) {
   throw new Error(`Test harness: happy-dom did not register required globals: ${missing.join(', ')}`);
 }
 
+// happy-dom has no `Document.compatMode`. A page with a doctype is in standards
+// mode ('CSS1Compat') in every browser, and Temml (`ui/vendor/temml.js`) will not
+// render in any other, so the test document says what a real page says.
+if (document.compatMode === undefined) {
+  Object.defineProperty(Object.getPrototypeOf(document), 'compatMode', { configurable: true, get: () => 'CSS1Compat' });
+}
+
 // Nothing but `cloudcanvas/defaults` registers on import. The suites deep-import
 // the add-ons and expect what an application importing the defaults gets - every
 // add-on named, the display types defined, the built-in actions registered - so
