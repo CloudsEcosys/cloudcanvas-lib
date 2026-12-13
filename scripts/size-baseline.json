@@ -44,8 +44,8 @@
     "gzip": 3643
   },
   "ui": {
-    "min": 299231,
-    "gzip": 80849
+    "min": 306334,
+    "gzip": 83469
   },
   "ui/testing": {
     "min": 5707,
@@ -222,5 +222,9 @@
   "+panel-window": {
     "min": 2663,
     "gzip": 1196
+  },
+  "+math-engine": {
+    "min": 228707,
+    "gzip": 73975
   }
 }

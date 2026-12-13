@@ -1,9 +1,9 @@
 /*!
- * CloudCanvas lib v0.8.0 - CloudCanvas plugins: every add-on, the UI kit and the widgets, one entry each
+ * CloudCanvas lib v0.8.1 - CloudCanvas plugins: every add-on, the UI kit and the widgets, one entry each
  * Written by Richard Christopher, Copyright 2026 NeoTec, LLC
  * MIT License. https://github.com/CloudsEcosys/cloudcanvas-lib#readme
  */
-import{a as E,b as R}from"./chunk-VH3JS3QZ.js";import{b as Se,c as Ce}from"./chunk-WYC7IKPJ.js";import{f as M}from"./chunk-PZGPRF6I.js";import{i as D}from"./chunk-32VFBOKD.js";import"./chunk-N4GCNQKE.js";import"./chunk-NWZF25P2.js";import{a as s,b as C,c as u,e as i,f as v,j as Oe,k as y,l as L,m as N,n as f}from"./chunk-IFZ7VDPW.js";import{c as ke,e as _,f as I}from"./chunk-CCIOTVGY.js";import{a as Ae,b as P}from"./chunk-5RA3M7S7.js";import"./chunk-2ARH3GCV.js";import{blit as rc}from"cloudcanvas";import{blit as kt}from"cloudcanvas";var Re=`
+import{a as E,b as R}from"./chunk-EGZJEHCM.js";import{b as Se,c as Ce}from"./chunk-POPO63OZ.js";import{f as M}from"./chunk-TCAZZNKE.js";import{i as D}from"./chunk-XPOJZSJ3.js";import"./chunk-EUXSZCOC.js";import"./chunk-R35XMYHZ.js";import{a as s,b as C,c as u,e as i,f as v,j as Oe,k as y,l as L,m as N,n as f}from"./chunk-YE4EKJSD.js";import{c as ke,e as _,f as I}from"./chunk-FHJBTSBX.js";import{a as Ae,b as P}from"./chunk-QWUJDWHP.js";import"./chunk-3QKPFG2P.js";import{blit as rc}from"cloudcanvas";import{blit as kt}from"cloudcanvas";var Re=`
 /* ------------------ FOUNDATION ------------------ */
 
 .cloudcanvas-component {

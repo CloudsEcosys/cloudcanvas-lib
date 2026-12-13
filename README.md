@@ -104,7 +104,7 @@ theme, tokens and primitives they read are the core's (`cloudcanvas/theme`, `clo
 
 | Subpath | What | gz |
 |---|---|---|
-| `cloudcanvas-lib/ui` | product-agnostic DOM controls: each `create<Name>(host, callbacks)` returns `{ update(model), destroy() }`, themed through `--cc-*` tokens; markdown, with maths (`renderMath`, MathML by the vendored [Temml](https://temml.org), MIT) loaded on the first equation | 79.0 KB |
+| `cloudcanvas-lib/ui` | product-agnostic DOM controls: each `create<Name>(host, callbacks)` returns `{ update(model), destroy() }`, themed through `--cc-*` tokens; markdown, with maths (`renderMath`, MathML by the vendored [Temml](https://temml.org), MIT) loaded on the first equation (+72.2 KB) | 81.5 KB |
 | `cloudcanvas-lib/ui/testing` | the kit's minimal Node document (`installDocument`, `makeNode`) for testing kit controls | 2.2 KB |
 | `cloudcanvas-lib/sandbox/testing` | the save format's internals for tests (`readDocument`, `LOADER_FUNCTIONS`, `NODE_KEYS`, `V1_NODES_KEY`) | - |
 | `cloudcanvas-lib/diagrams` | twenty kinds of diagram (org chart, workflow, decision tree, ERD, network, Gantt, PERT, charts...) as pure data: `KINDS` says what each reads, `scene(name, input)` lays one out, `svg(name, input, title)` draws it framed as one SVG string | 146.1 KB |
