@@ -5,6 +5,25 @@ All notable changes to `cloudcanvas-lib`. Versions follow semantic versioning; t
 surface, not the commit history. Releases before 0.7.0, when these files shipped inside the `cloudcanvas`
 package, are recorded in [the cloudcanvas CHANGELOG](https://github.com/CloudsEcosys/cloudcanvas/blob/main/CHANGELOG.md).
 
+## 0.8.1
+
+### Added
+
+- Maths in the UI kit (`cloudcanvas-lib/ui`): `renderMath(tex, { display })` returns a MathML `<math>` element, built
+  through the DOM by [Temml](https://temml.org) 0.14.1 (MIT, vendored verbatim under `ui/vendor/` with its licence;
+  the package keeps no runtime dependency). Temml, its sheet and its font load by `import()` on the first equation
+  (`loadMath()` loads them ahead of time), so a page without maths loads none of them; until then the `<math>` holds
+  the TeX as text. TeX Temml refuses shows its source in an `<merror>`. Each equation carries its TeX as `alttext`. Temml's sheet styles every `<math>` in the document, takes the kit
+  sheet's nonce, and needs `data:` fonts and images where a CSP names `font-src` or `img-src`.
+- `renderMarkdown` and `createMarkdownView` take `math: true`: `$x$` and `\(x\)` inline, and `$$` or `\[` alone on a
+  line (to `$$` or `\]`), a line that is one `$$x$$` or `\[x\]`, or `$$x$$` inside a line, as a display equation. `\$` is a dollar, a code
+  span or fenced block keeps its dollars, and "$5 and $10" stays text. Without `math` nothing changes.
+- `createStickyScroll(host, { onStickChange, thresholdPx })`: a scrolling region that follows its content down until
+  the reader scrolls up, with a jump-to-bottom button (`STICKY_SCROLL_LABELS`), and `createSpinner(host)`: an
+  indeterminate busy indicator, a `role="status"` region named by its label.
+- Bundles: `dist/cloudcanvas-temml.esm.js` (the maths engine the single-file UI kit loads beside itself) and its
+  `dist/esm/math-engine-*.js` chunk; neither is part of any other bundle.
+
 ## 0.8.0
 
 ### Added

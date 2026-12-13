@@ -23,6 +23,10 @@
  *
  *   - `cloudcanvas-lib.esm.js`   the kit (`.`) as one module, core external.
  *   - `cloudcanvas-ui.esm.js`    the UI kit (`./ui`) as one module, core external.
+ *   - `cloudcanvas-temml.esm.js` the UI kit's maths engine (`ui/math-engine.js`:
+ *                           Temml, its sheet and font), which the UI kit
+ *                           module loads beside itself by `import()` on the
+ *                           first equation; never part of the kit module.
  *   - `cloudcanvas.board.iife.js` the board runtime an exported static site loads
  *                           from `file://`, self-contained (core included): a plain
  *                           non-module `<script src>` is the *only* form that
@@ -88,10 +92,32 @@ const SHARED = {
   metafile: true
 };
 
+/**
+ * `ui/math.js` loads the maths engine by `import()`. A bundle that does not
+ * split would inline it; the single-file UI kit instead imports it from its own
+ * artifact beside it, so a page without maths never downloads Temml.
+ */
+const mathEngineApart = {
+  name: 'math-engine-apart',
+  setup(build) {
+    build.onResolve({ filter: /^\.\/math-engine\.js$/ }, (args) => (
+      args.kind === 'dynamic-import' ? { path: './cloudcanvas-temml.esm.js', external: true } : undefined
+    ));
+  }
+};
+
 /** The single-file artifacts, in report order. */
 const TARGETS = [
   { outfile: 'dist/cloudcanvas-lib.esm.js', entry: 'index.js', format: 'esm', minify: false, external: CORE_EXTERNAL },
-  { outfile: 'dist/cloudcanvas-ui.esm.js', entry: 'ui/index.js', format: 'esm', minify: false, external: CORE_EXTERNAL },
+  {
+    outfile: 'dist/cloudcanvas-ui.esm.js',
+    entry: 'ui/index.js',
+    format: 'esm',
+    minify: false,
+    external: CORE_EXTERNAL,
+    plugins: [mathEngineApart]
+  },
+  { outfile: 'dist/cloudcanvas-temml.esm.js', entry: 'ui/math-engine.js', format: 'esm', minify: true },
   // The board runtime an exported static site loads from file:// (`sandbox/export-static.js`): core included.
   {
     outfile: 'dist/cloudcanvas.board.iife.js',
