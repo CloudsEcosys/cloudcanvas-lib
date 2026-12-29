@@ -1,5 +1,5 @@
 /*!
- * CloudCanvas lib v0.8.0 - CloudCanvas plugins: every add-on, the UI kit and the widgets, one entry each
+ * CloudCanvas lib v0.8.1 - CloudCanvas plugins: every add-on, the UI kit and the widgets, one entry each
  * Written by Richard Christopher, Copyright 2026 NeoTec, LLC
  * MIT License. https://github.com/CloudsEcosys/cloudcanvas-lib#readme
  */
@@ -457,6 +457,13 @@ var UI_CONTROLS_CSS = `${LIVE_REGION_CSS}/* ------------------ UI KIT: CONTROLS 
 .cloudcanvas-ui-markdown a { color: var(--cc-accent, #38bdf8); }
 .cloudcanvas-ui-markdown-task-item { list-style: none; }
 .cloudcanvas-ui-markdown-mention { color: var(--cc-accent, #38bdf8); font-weight: var(--cc-weight-medium, 500); }
+.cloudcanvas-ui-markdown-math { margin: 0 0 var(--cc-space-2, 8px); overflow-x: auto; }
+/* Maths is set in a font with a MATH table, the system's own: without one a matrix's brackets do not stretch and a sum is no larger than its terms. The stack names such fonts on Windows, macOS and Linux before the platform's math family. */
+math.cloudcanvas-ui-math { font-family: var(--cc-ui-font-math, "Latin Modern Math", "STIX Two Math", "Cambria Math", "Noto Sans Math", "DejaVu Math TeX Gyre", math); }
+/* Temml's sheet makes every <math> inline-flex and its block one display: block; Chromium lays maths out only as block math. A browser that does not know the value drops the line and Temml's block stands. */
+math.cloudcanvas-ui-math[display="block"] { display: block math; }
+/* TeX that could not be read keeps the page's ink and ground (the browser's own is a red box on pale yellow), marked by a line in the danger tone, as a danger button is. */
+math.cloudcanvas-ui-math merror { background: transparent; border: 0; text-decoration: underline wavy var(--cc-tone-danger, #f87171); }
 
 .cloudcanvas-ui-breadcrumbs { font-size: var(--cc-type-sm, 12px); color: var(--cc-text-muted, #94a3b8); }
 .cloudcanvas-ui-breadcrumbs-list { display: flex; flex-wrap: wrap; align-items: center; gap: var(--cc-space-1, 4px); margin: 0; padding: 0; list-style: none; }
@@ -577,6 +584,23 @@ var UI_CONTROLS_CSS = `${LIVE_REGION_CSS}/* ------------------ UI KIT: CONTROLS 
 .cloudcanvas-ui-progress { display: grid; gap: var(--cc-space-1, 4px); }
 .cloudcanvas-ui-progress-label { font-size: var(--cc-type-sm, 12px); color: var(--cc-text-muted, #94a3b8); }
 .cloudcanvas-ui-progress-bar { width: 100%; height: 0.5rem; accent-color: var(--cc-accent, #38bdf8); }
+.cloudcanvas-ui-spinner { display: inline-flex; align-items: center; color: var(--cc-text-muted, #94a3b8); }
+.cloudcanvas-ui-spinner-ring { animation: cloudcanvas-ui-spin 0.85s linear infinite; }
+@keyframes cloudcanvas-ui-spin { to { transform: rotate(360deg); } }
+/* Slowed rather than stopped, as the widget kit's spinner is: a frozen ring says the opposite of "still working". */
+@media (prefers-reduced-motion: reduce) {
+  .cloudcanvas-ui-spinner-ring { animation-duration: 6s; }
+}
+.cloudcanvas-ui-sticky-scroll { position: relative; display: flex; flex-direction: column; flex: 1 1 auto; min-height: 0; }
+.cloudcanvas-ui-sticky-scroll-viewport { flex: 1 1 auto; min-height: 0; overflow-y: auto; overscroll-behavior: contain; }
+.cloudcanvas-ui-sticky-scroll-jump {
+  position: absolute;
+  right: var(--cc-space-4, 16px);
+  bottom: var(--cc-space-3, 12px);
+  z-index: var(--cc-z-ui-raised, 2);
+  border-radius: var(--cc-radius-pill, 9999px);
+  box-shadow: var(--cc-shadow-1, 0 4px 16px rgba(0, 0, 0, 0.4));
+}
 
 .cloudcanvas-ui-chips { display: flex; flex-wrap: wrap; gap: var(--cc-space-1, 4px); }
 .cloudcanvas-ui-chips-chip {
@@ -1956,20 +1980,23 @@ var UI_TAB_LAYERS_CSS = `
 // ui/styles.js
 var UI_STYLE_ID = "cloudcanvas-ui-styles";
 var UI_CSS = `${UI_CONTROLS_CSS}${UI_FORMS_CSS}${UI_OVERLAYS_CSS}${UI_VIEWS_CSS}${UI_CALENDAR_CSS}${UI_GRAPH_CSS}${UI_TIMELINE_CSS}${UI_CONTEXT_CSS}${UI_MENU_CSS}${UI_TABS_CSS}${UI_TAB_LAYERS_CSS}`;
-function injectUiStyles(doc = globalThis.document, { nonce } = {}) {
+function injectSheet(doc, id, css, { nonce } = {}) {
   if (!doc?.createElement || !doc.head) return null;
-  const existing = doc.getElementById(UI_STYLE_ID);
+  const existing = doc.getElementById(id);
   if (existing) return existing;
   const style = doc.createElement("style");
-  style.id = UI_STYLE_ID;
+  style.id = id;
   if (nonce) style.setAttribute("nonce", String(nonce));
-  style.textContent = UI_CSS;
+  style.textContent = css;
   doc.head.append(style);
   return style;
 }
+function injectUiStyles(doc = globalThis.document, { nonce } = {}) {
+  return injectSheet(doc, UI_STYLE_ID, UI_CSS, { nonce });
+}
 
 // ui/tokens.js
-var C = /* @__PURE__ */ Object.freeze({ COLOR: "color", SIZE: "size", SHADOW: "shadow", Z_INDEX: "z-index" });
+var C = /* @__PURE__ */ Object.freeze({ COLOR: "color", SIZE: "size", SHADOW: "shadow", TYPE: "type", Z_INDEX: "z-index" });
 var UI_TOKENS = /* @__PURE__ */ Object.freeze({
   /* ---- colour ---- */
   "--cc-ui-surface": { category: C.COLOR, purpose: "Surface of dialogs, toasts and sticky timeline chrome" },
@@ -2018,7 +2045,9 @@ var UI_TOKENS = /* @__PURE__ */ Object.freeze({
   "--cc-z-ui-popover": { category: C.Z_INDEX, purpose: "Popovers: above a dialog that is not modal and the toasts, below a menu opened from one" },
   "--cc-z-ui-menu": { category: C.Z_INDEX, purpose: "Menus: the top floating layer, above the context windows, toasts and dialogs one may be opened over" },
   "--cc-z-ui-raised": { category: C.Z_INDEX, purpose: "Parts raised inside a UI view: sticky labels, a card being dragged" },
-  "--cc-z-ui-sticky": { category: C.Z_INDEX, purpose: "Sticky headers inside a UI view, above raised parts (the timeline axis)" }
+  "--cc-z-ui-sticky": { category: C.Z_INDEX, purpose: "Sticky headers inside a UI view, above raised parts (the timeline axis)" },
+  /* ---- type ---- */
+  "--cc-ui-font-math": { category: C.TYPE, purpose: "Font stack for maths: a font with an OpenType MATH table stretches brackets and sets large operators" }
 });
 
 // ui/drag.js
@@ -5440,6 +5469,60 @@ function createComposer(host, options = {}) {
   return api;
 }
 
+// ui/math.js
+var MATHML_NS = "http://www.w3.org/1998/Math/MathML";
+var CLASS27 = "cloudcanvas-ui-math";
+var MATH_STYLE_ID = "cloudcanvas-ui-math-styles";
+var engine = null;
+var loading = null;
+function loadMath() {
+  loading ??= import("./cloudcanvas-temml.esm.js").then((loaded) => {
+    engine = loaded;
+    return true;
+  }, (error) => {
+    loading = null;
+    (globalThis.reportError ?? console.error)(error);
+    return false;
+  });
+  return loading;
+}
+function mathNode(doc, tag, text2) {
+  const node = doc.createElementNS(MATHML_NS, tag);
+  node.append(doc.createTextNode(text2));
+  return node;
+}
+function fill(math, tex, display) {
+  const doc = math.ownerDocument;
+  const kit = injectUiStyles(doc);
+  injectSheet(doc, MATH_STYLE_ID, engine.TEMML_SHEET, { nonce: kit?.nonce || kit?.getAttribute("nonce") });
+  try {
+    engine.temml.render(tex, math, { displayMode: display, throwOnError: true });
+  } catch (error) {
+    if (!(error instanceof engine.temml.ParseError)) (globalThis.reportError ?? console.error)(error);
+    const failed = doc.createElementNS(MATHML_NS, "merror");
+    failed.append(mathNode(doc, "mtext", tex));
+    math.replaceChildren(failed);
+  }
+}
+function renderMath(tex, { display = false, doc = globalThis.document } = {}) {
+  const source = String(tex ?? "");
+  const block2 = display === true;
+  const math = doc.createElementNS(MATHML_NS, "math");
+  math.setAttribute("class", block2 ? `${CLASS27} tml-display` : CLASS27);
+  if (block2) math.setAttribute("display", "block");
+  math.setAttribute("alttext", source);
+  injectUiStyles(doc);
+  if (engine) {
+    fill(math, source, block2);
+    return math;
+  }
+  math.append(mathNode(doc, "mtext", source));
+  loadMath().then((loaded) => {
+    if (loaded) fill(math, source, block2);
+  });
+  return math;
+}
+
 // ui/markdown-inline.js
 var SAFE_SCHEMES = /* @__PURE__ */ new Set(["http", "https", "mailto", "tel"]);
 var SCHEME = /^([a-z][a-z0-9+.-]*):/i;
@@ -5549,7 +5632,42 @@ function readWrap(text2, i, find) {
   }
   return null;
 }
+function isEscaped(text2, at) {
+  let count = 0;
+  while (at - count > 0 && text2[at - count - 1] === "\\") count += 1;
+  return count % 2 === 1;
+}
+function readDollar(text2, i, find) {
+  if (/\s/.test(text2[i + 1] ?? " ")) return null;
+  let end3 = find("$", i + 1);
+  while (end3 !== -1 && isEscaped(text2, end3)) end3 = find("$", end3 + 1);
+  if (end3 === -1 || text2[end3 + 1] === "$" || /\s/.test(text2[end3 - 1]) || /\d/.test(text2[end3 + 1] ?? "")) return null;
+  return { tex: text2.slice(i + 1, end3), display: false, next: end3 + 1 };
+}
+function readMath(text2, i, find) {
+  if (text2[i] === "\\") {
+    const close3 = { "(": "\\)", "[": "\\]" }[text2[i + 1]];
+    const end4 = close3 ? find(close3, i + 2) : -1;
+    return end4 > i + 2 ? { tex: text2.slice(i + 2, end4), display: close3 === "\\]", next: end4 + 2 } : null;
+  }
+  if (text2[i + 1] !== "$") return readDollar(text2, i, find);
+  const end3 = find("$$", i + 2);
+  return end3 > i + 2 && !isEscaped(text2, end3) ? { tex: text2.slice(i + 2, end3), display: true, next: end3 + 2 } : null;
+}
+function mathAt(ctx, text2, i, parent, find) {
+  if (!ctx.math || text2[i] !== "$" && text2[i] !== "\\") return -1;
+  if (text2[i] === "\\" && text2[i + 1] === "$") {
+    parent.append(ctx.doc.createTextNode("$"));
+    return i + 2;
+  }
+  const math = readMath(text2, i, find);
+  if (!math) return -1;
+  parent.append(renderMath(math.tex, { display: math.display, doc: ctx.doc }));
+  return math.next;
+}
 function construct(ctx, text2, i, parent, depth, find) {
+  const math = mathAt(ctx, text2, i, parent, find);
+  if (math !== -1) return math;
   const char = text2[i];
   if (char === "\\" && i + 1 < text2.length && /[\\`*_~[\]()@<>#!-]/.test(text2[i + 1])) {
     parent.append(ctx.doc.createTextNode(text2[i + 1]));
@@ -5599,12 +5717,14 @@ function formatted(ctx, text2, i, parent, depth, find) {
   return wrap.next;
 }
 var TRIGGERS = "\\`[<hH@*_~";
+var MATH_TRIGGERS = `${TRIGGERS}$`;
 function appendInline(ctx, text2, parent, depth = 0) {
   const find = finder(text2);
+  const triggers = ctx.math ? MATH_TRIGGERS : TRIGGERS;
   let plain = "";
   let i = 0;
   while (i < text2.length) {
-    const scratch = TRIGGERS.includes(text2[i]) ? ctx.doc.createDocumentFragment() : null;
+    const scratch = triggers.includes(text2[i]) ? ctx.doc.createDocumentFragment() : null;
     const next = scratch ? construct(ctx, text2, i, scratch, depth, find) : -1;
     if (next === -1) {
       plain += text2[i];
@@ -5620,7 +5740,7 @@ function appendInline(ctx, text2, parent, depth = 0) {
 }
 
 // ui/markdown.js
-var CLASS27 = "cloudcanvas-ui-markdown";
+var CLASS28 = "cloudcanvas-ui-markdown";
 var MAX_DEPTH = 6;
 var FENCE = /^ {0,3}(`{3,}|~{3,})\s*([\w+-]*)\s*$/;
 var HEADING = /^ {0,3}(#{1,6})\s+(.*?)\s*#*\s*$/;
@@ -5628,8 +5748,14 @@ var RULE = /^ {0,3}([-*_])(\s*\1){2,}\s*$/;
 var QUOTE = /^ {0,3}>\s?/;
 var ITEM = /^(\s*)([-*+]|\d{1,9}[.)])\s+(.*)$/;
 var TASK = /^\[([ xX])\]\s+(.*)$/;
-function isBlockStart(line) {
-  return FENCE.test(line) || HEADING.test(line) || RULE.test(line) || QUOTE.test(line) || ITEM.test(line);
+var MATH_FENCE = /^ {0,3}(\$\$|\\\[)\s*$/;
+var MATH_LINE = /^ {0,3}(?:\$\$((?:(?!\$\$).)+)\$\$|\\\[((?:(?!\\\]).)+)\\\])\s*$/;
+var MATH_CLOSE = { $$: /^ {0,3}\$\$\s*$/, "\\[": /^ {0,3}\\\]\s*$/ };
+function isMathStart(ctx, line) {
+  return ctx.math && (MATH_FENCE.test(line) || MATH_LINE.test(line));
+}
+function isBlockStart(ctx, line) {
+  return FENCE.test(line) || HEADING.test(line) || RULE.test(line) || QUOTE.test(line) || ITEM.test(line) || isMathStart(ctx, line);
 }
 function indentOf(line) {
   return line.length - line.trimStart().length;
@@ -5646,6 +5772,21 @@ function fenced(ctx, lines, i, parent) {
   parent.append(pre);
   return Math.min(end3 + 1, lines.length);
 }
+function mathBlock(ctx, lines, i, parent) {
+  const line = MATH_LINE.exec(lines[i]);
+  let tex = line ? line[1] ?? line[2] : "";
+  let next = i + 1;
+  if (!line) {
+    const close3 = MATH_CLOSE[MATH_FENCE.exec(lines[i])[1]];
+    while (next < lines.length && !close3.test(lines[next])) next += 1;
+    tex = lines.slice(i + 1, next).join("\n");
+    next = Math.min(next + 1, lines.length);
+  }
+  const node = el(ctx.doc, "div", { className: `${CLASS28}-math` });
+  node.append(renderMath(tex.trim(), { display: true, doc: ctx.doc }));
+  parent.append(node);
+  return next;
+}
 function quote(ctx, lines, i, parent, depth, offset) {
   let end3 = i;
   while (end3 < lines.length && QUOTE.test(lines[end3])) end3 += 1;
@@ -5656,7 +5797,7 @@ function quote(ctx, lines, i, parent, depth, offset) {
 }
 function paragraph(ctx, lines, i, parent) {
   let end3 = i;
-  while (end3 < lines.length && lines[end3].trim() !== "" && (end3 === i || !isBlockStart(lines[end3]))) end3 += 1;
+  while (end3 < lines.length && lines[end3].trim() !== "" && (end3 === i || !isBlockStart(ctx, lines[end3]))) end3 += 1;
   const node = ctx.doc.createElement("p");
   lines.slice(i, end3).forEach((line, index) => {
     if (index > 0) node.append(ctx.doc.createElement("br"));
@@ -5692,7 +5833,7 @@ function taskBox(ctx, checked, line) {
   const box = ctx.doc.createElement("input");
   box.type = "checkbox";
   box.checked = checked;
-  box.className = `${CLASS27}-task`;
+  box.className = `${CLASS28}-task`;
   box.setAttribute("data-line", String(line));
   box.disabled = !ctx.tasks;
   return box;
@@ -5703,14 +5844,14 @@ function listItem(ctx, lines, start3, end3, depth, offset, base) {
   const task = TASK.exec(first);
   const body = [task ? task[2] : first, ...lines.slice(start3 + 1, end3).map((line) => line.slice(Math.min(indentOf(line), base + 2)))];
   if (task) {
-    li.className = `${CLASS27}-task-item`;
+    li.className = `${CLASS28}-task-item`;
     const label = ctx.doc.createElement("label");
     label.append(taskBox(ctx, task[1] !== " ", offset + start3), ctx.doc.createTextNode(" "));
     appendInline(ctx, body[0], label);
     li.append(label);
     body.shift();
   }
-  if (body.length === 1 && !isBlockStart(body[0])) appendInline(ctx, body[0].trim(), li);
+  if (body.length === 1 && !isBlockStart(ctx, body[0])) appendInline(ctx, body[0].trim(), li);
   else if (body.length > 0) renderBlocks(ctx, body, li, depth + 1, offset + start3 + (task ? 1 : 0));
   return li;
 }
@@ -5733,6 +5874,7 @@ function list(ctx, lines, i, parent, depth, offset) {
 function block(ctx, lines, i, parent, depth, offset) {
   const line = lines[i];
   if (FENCE.test(line)) return fenced(ctx, lines, i, parent);
+  if (isMathStart(ctx, line)) return mathBlock(ctx, lines, i, parent);
   const heading = HEADING.exec(line);
   if (heading) {
     const level = Math.min(6, heading[1].length + ctx.headingOffset);
@@ -5772,7 +5914,8 @@ function renderMarkdown(source, options = {}) {
     allowRelative: options.allowRelativeLinks !== false,
     externalTarget: options.externalTarget,
     headingOffset: Math.max(0, options.headingOffset ?? 0),
-    tasks: options.tasks === true
+    tasks: options.tasks === true,
+    math: options.math === true
   };
   const fragment = doc.createDocumentFragment();
   renderBlocks(ctx, text2.split("\n"), fragment, 0, 0);
@@ -5789,11 +5932,11 @@ function createMarkdownView(host, options = {}) {
   const doc = documentOf(host);
   injectUiStyles(doc);
   const life = createLife();
-  const root = el(doc, "div", { className: CLASS27 });
+  const root = el(doc, "div", { className: CLASS28 });
   host.append(root);
   let source = null;
   life.on(root, "change", (event) => {
-    const box = event.target.closest?.(`.${CLASS27}-task`);
+    const box = event.target.closest?.(`.${CLASS28}-task`);
     if (box) options.onTaskToggle?.(Number(box.getAttribute("data-line")), box.checked);
   });
   return {
@@ -5801,6 +5944,130 @@ function createMarkdownView(host, options = {}) {
       if (life.dead || model.source === source) return;
       source = model.source ?? "";
       root.replaceChildren(renderMarkdown(source, { ...options, doc, tasks: typeof options.onTaskToggle === "function" }));
+    },
+    destroy() {
+      if (life.destroy()) root.remove();
+    }
+  };
+}
+
+// ui/sticky-scroll.js
+var CLASS29 = "cloudcanvas-ui-sticky-scroll";
+var DEFAULT_THRESHOLD = 48;
+var STICKY_SCROLL_LABELS = /* @__PURE__ */ Object.freeze({ jump: "Jump to bottom" });
+function atBottom(viewport, threshold) {
+  return viewport.scrollHeight - viewport.scrollTop - viewport.clientHeight <= threshold;
+}
+function follow(life, nodes, state, options) {
+  const { viewport, jump } = nodes;
+  const threshold = options.thresholdPx ?? DEFAULT_THRESHOLD;
+  const sync = () => {
+    jump.hidden = !state.showJump || state.stuck;
+  };
+  const setStuck = (stuck) => {
+    if (state.stuck !== stuck) {
+      state.stuck = stuck;
+      options.onStickChange?.(stuck);
+    }
+    sync();
+  };
+  const stickToBottom = () => {
+    viewport.scrollTop = viewport.scrollHeight;
+    state.top = viewport.scrollTop;
+    setStuck(true);
+  };
+  const notifyGrowth = () => {
+    if (state.autoStick && state.stuck) stickToBottom();
+    else setStuck(atBottom(viewport, threshold));
+  };
+  life.on(viewport, "scroll", () => {
+    const top = viewport.scrollTop;
+    if (atBottom(viewport, threshold)) setStuck(true);
+    else if (top < state.top) setStuck(false);
+    state.top = top;
+  }, { passive: true });
+  if (typeof ResizeObserver === "function") {
+    const observer = new ResizeObserver(() => notifyGrowth());
+    observer.observe(nodes.content);
+    life.add(() => observer.disconnect());
+  }
+  return { sync, stickToBottom, notifyGrowth };
+}
+function createStickyScroll(host, options = {}) {
+  const doc = documentOf(host);
+  injectUiStyles(doc);
+  const life = createLife();
+  const root = el(doc, "div", { className: CLASS29 });
+  const viewport = el(doc, "div", { className: `${CLASS29}-viewport`, attrs: { tabindex: "0" } });
+  const content = el(doc, "div", { className: `${CLASS29}-content` });
+  const jump = button(doc, { label: STICKY_SCROLL_LABELS.jump, className: `${CLASS29}-jump` });
+  jump.hidden = true;
+  viewport.append(content);
+  root.append(viewport, jump);
+  host.append(root);
+  const state = { stuck: true, autoStick: true, showJump: true, top: 0 };
+  const actions = follow(life, { viewport, content, jump }, state, options);
+  life.on(jump, "click", () => actions.stickToBottom());
+  return {
+    root,
+    content,
+    isAtBottom: () => state.stuck,
+    stickToBottom() {
+      if (!life.dead) actions.stickToBottom();
+    },
+    notifyGrowth() {
+      if (!life.dead) actions.notifyGrowth();
+    },
+    update(model = {}) {
+      if (life.dead) return;
+      if (model.autoStick !== void 0) state.autoStick = Boolean(model.autoStick);
+      if (model.showJumpButton !== void 0) state.showJump = Boolean(model.showJumpButton);
+      if (model.jumpLabel) writeText(jump.firstChild, model.jumpLabel);
+      actions.sync();
+    },
+    destroy() {
+      if (life.destroy()) root.remove();
+    }
+  };
+}
+
+// ui/spinner.js
+var CLASS30 = "cloudcanvas-ui-spinner";
+var DEFAULT_SIZE = 16;
+var DEFAULT_LABEL = "Loading";
+function ring(doc) {
+  const node = svg(doc, "svg", {
+    class: `${CLASS30}-ring`,
+    width: DEFAULT_SIZE,
+    height: DEFAULT_SIZE,
+    viewBox: "0 0 24 24",
+    fill: "none",
+    "aria-hidden": "true"
+  });
+  node.append(
+    svg(doc, "circle", { cx: 12, cy: 12, r: 9, stroke: "currentColor", "stroke-opacity": 0.22, "stroke-width": 2.5 }),
+    svg(doc, "path", { d: "M21 12a9 9 0 0 0-9-9", stroke: "currentColor", "stroke-width": 2.5, "stroke-linecap": "round" })
+  );
+  return node;
+}
+function createSpinner(host) {
+  const doc = documentOf(host);
+  injectUiStyles(doc);
+  const life = createLife();
+  const root = el(doc, "span", { className: CLASS30, attrs: { role: "status" } });
+  const face = ring(doc);
+  const label = el(doc, "span", { className: SR_ONLY_CLASS });
+  const labelText = textNode(doc, label, DEFAULT_LABEL);
+  root.append(face, label);
+  host.append(root);
+  return {
+    update(model = {}) {
+      if (life.dead) return;
+      const size = String(Number(model.size) > 0 ? Number(model.size) : DEFAULT_SIZE);
+      face.setAttribute("width", size);
+      face.setAttribute("height", size);
+      writeText(labelText, String(model.label ?? "").trim() || DEFAULT_LABEL);
+      root.hidden = model.hidden === true;
     },
     destroy() {
       if (life.destroy()) root.remove();
@@ -5965,14 +6232,14 @@ function bindBoardKeys(board) {
 }
 
 // ui/kanban.js
-var CLASS28 = "cloudcanvas-ui-kanban";
+var CLASS31 = "cloudcanvas-ui-kanban";
 function cardNode(doc) {
-  const item = el(doc, "li", { className: `${CLASS28}-item` });
-  const card = el(doc, "button", { className: `${CLASS28}-card`, attrs: { type: "button", tabindex: "-1" } });
+  const item = el(doc, "li", { className: `${CLASS31}-item` });
+  const card = el(doc, "button", { className: `${CLASS31}-card`, attrs: { type: "button", tabindex: "-1" } });
   card.append(
-    el(doc, "span", { className: `${CLASS28}-title` }),
-    el(doc, "span", { className: `${CLASS28}-detail` }),
-    el(doc, "span", { className: `${CLASS28}-meta` })
+    el(doc, "span", { className: `${CLASS31}-title` }),
+    el(doc, "span", { className: `${CLASS31}-detail` }),
+    el(doc, "span", { className: `${CLASS31}-meta` })
   );
   item.append(card);
   return item;
@@ -6003,10 +6270,10 @@ function writeCard(item, card, column, selectedId) {
   markSelected(button2, card.id === selectedId);
 }
 function columnNode(doc, column) {
-  const section = el(doc, "section", { className: `${CLASS28}-column` });
-  const heading = el(doc, "h3", { className: `${CLASS28}-heading`, attrs: { id: uniqueId(CLASS28) } });
-  heading.append(el(doc, "span", { className: `${CLASS28}-label` }), el(doc, "span", { className: `${CLASS28}-count` }));
-  const list2 = el(doc, "ul", { className: `${CLASS28}-cards`, attrs: { role: "list" } });
+  const section = el(doc, "section", { className: `${CLASS31}-column` });
+  const heading = el(doc, "h3", { className: `${CLASS31}-heading`, attrs: { id: uniqueId(CLASS31) } });
+  heading.append(el(doc, "span", { className: `${CLASS31}-label` }), el(doc, "span", { className: `${CLASS31}-count` }));
+  const list2 = el(doc, "ul", { className: `${CLASS31}-cards`, attrs: { role: "list" } });
   section.setAttribute("aria-labelledby", heading.id);
   section.append(heading, list2);
   section.setAttribute("data-column-id", column.id);
@@ -6016,7 +6283,7 @@ function headingLabel(doc, heading, itemId) {
   const tag = itemId === null ? "span" : "button";
   let label = heading.firstChild;
   if (label.localName !== tag) {
-    label = el(doc, tag, { className: `${CLASS28}-label`, attrs: { type: itemId === null ? null : "button" } });
+    label = el(doc, tag, { className: `${CLASS31}-label`, attrs: { type: itemId === null ? null : "button" } });
     heading.firstChild.replaceWith(label);
   }
   if (itemId !== null) label.setAttribute("data-ui-id", itemId);
@@ -6045,7 +6312,7 @@ function normalize(model) {
   return { ...model, selectedId: model.selectedId ?? null, columns };
 }
 function restoreFocus2(board, held) {
-  const stays = held?.matches(`button.${CLASS28}-label`) === true && board.root.contains(held);
+  const stays = held?.matches(`button.${CLASS31}-label`) === true && board.root.contains(held);
   focusCard(board, board.state.focusId, { move: held !== null && !stays });
   if (stays) keepFocus(board.root, held);
 }
@@ -6065,9 +6332,9 @@ function render4(board, model) {
 }
 function dropAt(board, point, draggedId) {
   const hit = board.doc.elementFromPoint?.(point.x, point.y);
-  const section = hit?.closest?.(`.${CLASS28}-column`);
+  const section = hit?.closest?.(`.${CLASS31}-column`);
   if (!section || !board.lane.contains(section)) return null;
-  const cards = Array.from(section.querySelectorAll(`.${CLASS28}-card`)).filter((card) => card.getAttribute("data-ui-id") !== draggedId);
+  const cards = Array.from(section.querySelectorAll(`.${CLASS31}-card`)).filter((card) => card.getAttribute("data-ui-id") !== draggedId);
   const index = cards.findIndex((card) => {
     const box = card.getBoundingClientRect();
     return point.y < box.top + box.height / 2;
@@ -6085,7 +6352,7 @@ function clearDropMarks(board) {
 }
 function bindPointer(board) {
   trackDrag(board.life, board.lane, {
-    selector: `.${CLASS28}-card`,
+    selector: `.${CLASS31}-card`,
     onStart(card, point) {
       board.drag = { id: card.getAttribute("data-ui-id"), from: card.getAttribute("data-column-id"), origin: point, card };
       card.closest("li").classList.add("is-dragging");
@@ -6116,8 +6383,8 @@ function createKanban(host, callbacks = {}) {
   const doc = documentOf(host);
   injectUiStyles(doc);
   const life = createLife();
-  const root = el(doc, "div", { className: CLASS28, attrs: { role: "group", [CONTROL_ATTR]: true } });
-  const lane = el(doc, "div", { className: `${CLASS28}-lane` });
+  const root = el(doc, "div", { className: CLASS31, attrs: { role: "group", [CONTROL_ATTR]: true } });
+  const lane = el(doc, "div", { className: `${CLASS31}-lane` });
   root.append(lane);
   host.append(root);
   const board = {
@@ -6996,7 +7263,7 @@ function focusDay(cal, date) {
   cal.focusAfter = { day: true };
   cal.render();
 }
-function follow(cal, date) {
+function follow2(cal, date) {
   const visible = viewDays(cal.state.view, cal.state.anchor, cal.state.weekStartsOn).some((day) => sameDay(day, date));
   cal.focusAfter = { eventId: cal.state.pending.id };
   if (visible) {
@@ -7044,7 +7311,7 @@ function grabKey(cal, event) {
   else if (event.key === "Escape" || event.key === "Tab") finishGrab(cal, false);
   else if (Object.hasOwn(moves, event.key)) {
     pending.times = shiftTimes(pending.times, moves[event.key]);
-    follow(cal, pending.times.start);
+    follow2(cal, pending.times.start);
     cal.say(describeEvent({ ...eventById(cal, pending.id), ...pending.times }, cal.format));
   } else return;
   if (event.key !== "Tab") event.preventDefault();
@@ -7614,7 +7881,7 @@ function endCreate(tl, point) {
   tl.render();
 }
 function bindCreate(tl) {
-  const follow3 = (point) => {
+  const follow4 = (point) => {
     if (tl.state.creating) drawBand(tl, tl.state.creating, point);
   };
   trackDrag(tl.life, tl.sheet, {
@@ -7628,8 +7895,8 @@ function bindCreate(tl) {
       tl.paint();
     },
     onMove(point) {
-      follow3(point);
-      tl.edge.follow(point, follow3);
+      follow4(point);
+      tl.edge.follow(point, follow4);
     },
     onEnd(point) {
       tl.edge.stop();
@@ -8106,7 +8373,7 @@ function dragTo(tl, point) {
   tl.render();
 }
 function bindMove2(tl) {
-  const follow3 = (point) => dragTo(tl, point);
+  const follow4 = (point) => dragTo(tl, point);
   trackDrag(tl.life, tl.sheet, {
     selector: `${BAR}[data-movable]`,
     canStart: () => !tl.state.pending,
@@ -8115,8 +8382,8 @@ function bindMove2(tl) {
       Object.assign(tl.state.pending, { originX: point.x, originScroll: tl.sheet.scrollLeft });
     },
     onMove(point) {
-      follow3(point);
-      if (tl.state.pending) tl.edge.follow(point, follow3);
+      follow4(point);
+      if (tl.state.pending) tl.edge.follow(point, follow4);
     },
     onEnd(point) {
       tl.edge.stop();
@@ -9427,7 +9694,7 @@ function bindNodeDrag(g) {
 }
 var middle2 = (a, b) => ({ x: (a.x + b.x) / 2, y: (a.y + b.y) / 2 });
 var apart2 = (a, b) => Math.hypot(a.x - b.x, a.y - b.y);
-function follow2(g, gesture, pointers) {
+function follow3(g, gesture, pointers) {
   const points = [...pointers.values()];
   const rect = g.viewport.getBoundingClientRect();
   if (points.length === 1) {
@@ -9476,7 +9743,7 @@ function bindPan(g) {
     if (!gesture.moved) return;
     for (const id of pointers.keys()) capture(g, id);
     g.viewport.classList.add("is-panning");
-    follow2(g, gesture, pointers);
+    follow3(g, gesture, pointers);
   });
   const end3 = (event) => {
     if (!pointers.delete(event.pointerId)) return;
@@ -10040,8 +10307,10 @@ export {
   GRAPH_LABELS,
   ICON_CLASS,
   ICON_NAMES,
+  MATH_STYLE_ID,
   SR_ONLY_CLASS,
   STATUS_LABELS,
+  STICKY_SCROLL_LABELS,
   TIMELINE_LABELS,
   TIMELINE_SCALES,
   TOUCH_DRAG_DELAY_MS,
@@ -10082,8 +10351,10 @@ export {
   createProgress,
   createResults,
   createSelect,
+  createSpinner,
   createSplitter,
   createStatus,
+  createStickyScroll,
   createSwitch,
   createTabs,
   createTimeline,
@@ -10106,6 +10377,7 @@ export {
   itemIdOf,
   keepFocus,
   layoutGraph,
+  loadMath,
   minutesOfDay,
   monthGrid,
   moveVerdict,
@@ -10113,6 +10385,7 @@ export {
   placeChildren,
   reconcileKeyedList,
   renderMarkdown,
+  renderMath,
   rowCache,
   safeHref,
   sameDay,

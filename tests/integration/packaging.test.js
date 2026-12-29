@@ -111,6 +111,17 @@ test('gpu - the backends load by import() only: in no static chunk, each its own
   }
 });
 
+test('maths - Temml loads by import() only: in its own file beside the UI kit and its own chunk of dist/esm, in no other', () => {
+  const marker = "doesn't work in quirks mode";
+  const holders = distScripts().filter((file) => fs.readFileSync(path.join(ROOT, 'dist', file), 'utf8').includes(marker));
+  assert.deepEqual(holders, ['cloudcanvas-temml.esm.js', holders.find((file) => /^esm\/math-engine-[A-Z0-9]+\.js$/.test(file))]);
+  const kit = fs.readFileSync(path.join(ROOT, 'dist/cloudcanvas-ui.esm.js'), 'utf8');
+  assert.match(kit, /import\("\.\/cloudcanvas-temml\.esm\.js"\)/, 'the single-file kit loads the engine from beside itself');
+  for (const file of holders) {
+    assert.match(fs.readFileSync(path.join(ROOT, 'dist', file), 'utf8'), /Copyright \(c\) 2020 Ron Kok/, `${file} keeps Temml's notice`);
+  }
+});
+
 /** Strings only the core's own code carries: its frame budget literal and its plane attribute. */
 const CORE_MARKERS = Object.freeze(['16.67', 'data-blit-plane']);
 

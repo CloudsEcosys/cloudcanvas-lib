@@ -40,8 +40,16 @@ const TEST_SEAMS = Object.freeze(['cloudcanvas/testing', 'cloudcanvas/style-gate
 /** What tests and scripts may also import: the devDependencies. */
 const TOOLING = Object.freeze(Object.keys(MANIFEST.devDependencies).filter((name) => name !== CORE_MANIFEST.name));
 
+/**
+ * Third-party code kept verbatim (Temml): its comments name modules it never
+ * imports (`import('./temml')` in a type note), so it is not read for
+ * specifiers; it is held to importing nothing at all instead.
+ */
+const VENDOR = 'ui/vendor';
+
 /** Every specifier in a module: static `from`, bare `import '...'` and `import('...')`; templates skipped. */
 function specifiersOf(file) {
+  if (isInside(VENDOR, file)) return [];
   const source = readFileSync(file, 'utf8');
   const pattern = /(?:\bfrom\s+|\bimport\s*\(\s*|\bimport\s+)(['"])([^'"\s]+)\1/g;
   return [...source.matchAll(pattern)].map((match) => match[2]).filter((spec) => !spec.includes('${'));
@@ -118,6 +126,14 @@ test('boundary - a shipped module imports the core (no test seam), a published e
     return !inHalf([...ENGINE, ...WIDGETS], target) || !existsSync(target);
   };
   assert.deepEqual(offendersIn(SHIPPED, outside), []);
+});
+
+test('boundary - vendored third-party code imports nothing', () => {
+  const vendored = SHIPPED.filter((file) => isInside(VENDOR, file));
+  assert.ok(vendored.length > 0, 'the scan found no vendored file');
+  for (const file of vendored) {
+    assert.doesNotMatch(readFileSync(file, 'utf8'), /^[ \t]*(import\b|export\b[^;\n]*\bfrom\b)/m, path.relative(ROOT, file));
+  }
 });
 
 test('boundary - the test seams are real core entries, and tests use them', () => {

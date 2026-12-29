@@ -2,11 +2,11 @@
  * Written by Richard Christopher, Copyright 2026 NeoTec, LLC
  *
  * The markdown subset: what it renders, what it refuses (raw HTML, unsafe
- * links), task toggling, and bounded cost on hostile input.
+ * links), task toggling, maths when asked for, and bounded cost on hostile input.
  */
 import test from 'node:test';
 import assert from 'node:assert/strict';
-import { createMarkdownView, renderMarkdown, safeHref, toggleTaskLine } from '../../ui/index.js';
+import { createMarkdownView, loadMath, renderMarkdown, safeHref, toggleTaskLine } from '../../ui/index.js';
 import { assertSame, mount } from '../helpers/ui.js';
 
 function html(source, options) {
@@ -102,4 +102,42 @@ test('hostile input costs bounded time and depth', () => {
   const deep = html(`${'> '.repeat(50)}deep`);
   assert.ok(deep.querySelectorAll('blockquote').length <= 7);
   assert.match(deep.textContent, /deep/);
+});
+
+/** The text a paragraph holds outside its equations and code. */
+const prose = (node) => [...node.childNodes].filter((child) => child.nodeType === 3).map((child) => child.data).join('');
+
+test('maths with math: true - $x$ and \\(x\\) inline, $$ and \\[ blocks; \\$, code and money stay text; off, nothing changes', async () => {
+  await loadMath();
+  const source = 'Cost $5 and $10; inline $x^2$, \\(a+b\\), an escaped \\$ and `$y$`.\n\n$$\n\\int_0^1 x\\,dx\n$$\n\n'
+    + '\\[x + y = z\\]\n\n$$\\sum_{k=1}^{n} k$$\n\n```\n$$ not maths $$\n```';
+  const box = html(source, { math: true });
+  const paragraph = box.querySelector('p');
+  assert.deepEqual([...paragraph.querySelectorAll('math')].map((math) => math.getAttribute('alttext')), ['x^2', 'a+b']);
+  assert.equal(prose(paragraph), 'Cost $5 and $10; inline , , an escaped $ and .');
+  assert.equal(paragraph.querySelector('code').textContent, '$y$');
+  const blocks = [...box.querySelectorAll('.cloudcanvas-ui-markdown-math > math[display="block"]')];
+  assert.deepEqual(blocks.map((math) => math.getAttribute('alttext')), ['\\int_0^1 x\\,dx', 'x + y = z', '\\sum_{k=1}^{n} k']);
+  assert.equal(blocks[0].querySelector('math > mrow > msubsup > mo').textContent, '∫');
+  assert.equal(box.querySelector('pre code').textContent, '$$ not maths $$');
+  const off = html(source);
+  assert.equal(off.querySelectorAll('math, .cloudcanvas-ui-markdown-math').length, 0);
+  assert.equal(prose(off.querySelector('p')), 'Cost $5 and $10; inline $x^2$, (a+b), an escaped \\$ and .', 'as it was before maths');
+});
+
+test('maths: an unclosed $$ runs to the end, a fence ends a paragraph, $$x$$ inside a line is a block, lists hold maths', async () => {
+  await loadMath();
+  const streamed = html('Then\n$$\n\\frac{1}{2}', { math: true });
+  assert.equal(streamed.querySelector('p').textContent, 'Then');
+  assert.equal(streamed.querySelector('math').getAttribute('alttext'), '\\frac{1}{2}');
+  const mixed = html('So $$a=b$$ holds\n\n- $c$ and \\(d\\)\n- $ not $ maths', { math: true });
+  assert.equal(mixed.querySelector('p math').getAttribute('display'), 'block');
+  assert.deepEqual([...mixed.querySelectorAll('li math')].map((math) => math.getAttribute('alttext')), ['c', 'd']);
+  assert.equal(mixed.querySelectorAll('li')[1].textContent, '$ not $ maths', 'a $ beside a space opens and closes nothing');
+});
+
+test('maths: hostile delimiters cost bounded time', () => {
+  const started = performance.now();
+  html(`${'$'.repeat(20000)}\n${'\\('.repeat(5000)}\n${'$a '.repeat(5000)}\n${'\\$'.repeat(5000)}\n$$\n${'x\n'.repeat(5000)}`, { math: true });
+  assert.ok(performance.now() - started < 1500, `took ${performance.now() - started}ms`);
 });

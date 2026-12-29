@@ -29,20 +29,33 @@ export const UI_STYLE_ID = 'cloudcanvas-ui-styles';
 export const UI_CSS = `${UI_CONTROLS_CSS}${UI_FORMS_CSS}${UI_OVERLAYS_CSS}${UI_VIEWS_CSS}${UI_CALENDAR_CSS}${UI_GRAPH_CSS}${UI_TIMELINE_CSS}${UI_CONTEXT_CSS}${UI_MENU_CSS}${UI_TABS_CSS}${UI_TAB_LAYERS_CSS}`;
 
 /**
- * Put the kit sheet in `doc` once. An existing element is returned untouched:
- * rewriting a live `<style>` invalidates every rule already matched.
+ * Put the sheet `css` in `doc` once, as the `<style>` with `id`. An existing
+ * element is returned untouched: rewriting a live `<style>` invalidates every
+ * rule already matched. The one path every kit sheet takes into a document.
+ * @param {Document} doc
+ * @param {string} id
+ * @param {string} css
+ * @param {{nonce?: string}} [options] a CSP nonce for the style element
+ * @returns {HTMLStyleElement|null} null without a document
+ */
+export function injectSheet(doc, id, css, { nonce } = {}) {
+  if (!doc?.createElement || !doc.head) return null;
+  const existing = doc.getElementById(id);
+  if (existing) return existing;
+  const style = doc.createElement('style');
+  style.id = id;
+  if (nonce) style.setAttribute('nonce', String(nonce));
+  style.textContent = css;
+  doc.head.append(style);
+  return style;
+}
+
+/**
+ * Put the kit sheet in `doc` once (`injectSheet`).
  * @param {Document} [doc]
  * @param {{nonce?: string}} [options] a CSP nonce for the style element
  * @returns {HTMLStyleElement|null} null without a document
  */
 export function injectUiStyles(doc = globalThis.document, { nonce } = {}) {
-  if (!doc?.createElement || !doc.head) return null;
-  const existing = doc.getElementById(UI_STYLE_ID);
-  if (existing) return existing;
-  const style = doc.createElement('style');
-  style.id = UI_STYLE_ID;
-  if (nonce) style.setAttribute('nonce', String(nonce));
-  style.textContent = UI_CSS;
-  doc.head.append(style);
-  return style;
+  return injectSheet(doc, UI_STYLE_ID, UI_CSS, { nonce });
 }

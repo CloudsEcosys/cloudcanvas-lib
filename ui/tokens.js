@@ -15,7 +15,7 @@
  * test holds them to it). Written out rather than imported: importing the
  * engine catalogue module would pull its whole token table into this entry.
  */
-const C = /* @__PURE__ */ Object.freeze({ COLOR: 'color', SIZE: 'size', SHADOW: 'shadow', Z_INDEX: 'z-index' });
+const C = /* @__PURE__ */ Object.freeze({ COLOR: 'color', SIZE: 'size', SHADOW: 'shadow', TYPE: 'type', Z_INDEX: 'z-index' });
 
 export const UI_TOKENS = /* @__PURE__ */ Object.freeze({
   /* ---- colour ---- */
@@ -66,5 +66,8 @@ export const UI_TOKENS = /* @__PURE__ */ Object.freeze({
   '--cc-z-ui-popover': { category: C.Z_INDEX, purpose: 'Popovers: above a dialog that is not modal and the toasts, below a menu opened from one' },
   '--cc-z-ui-menu': { category: C.Z_INDEX, purpose: 'Menus: the top floating layer, above the context windows, toasts and dialogs one may be opened over' },
   '--cc-z-ui-raised': { category: C.Z_INDEX, purpose: 'Parts raised inside a UI view: sticky labels, a card being dragged' },
-  '--cc-z-ui-sticky': { category: C.Z_INDEX, purpose: 'Sticky headers inside a UI view, above raised parts (the timeline axis)' }
+  '--cc-z-ui-sticky': { category: C.Z_INDEX, purpose: 'Sticky headers inside a UI view, above raised parts (the timeline axis)' },
+
+  /* ---- type ---- */
+  '--cc-ui-font-math': { category: C.TYPE, purpose: 'Font stack for maths: a font with an OpenType MATH table stretches brackets and sets large operators' }
 });

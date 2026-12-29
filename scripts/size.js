@@ -20,7 +20,7 @@
  *            kit, the defaults, the add-on CSS, every add-on) with all its
  *            exports kept - what that import costs on its own, the core code it
  *            reaches included.
- *   +<file>  each file an add-on loads by `import()` only, on its own.
+ *   +<file>  each file an add-on or the UI kit loads by `import()` only, on its own.
  *
  *   node scripts/size.js            print the table
  *   node scripts/size.js --check    exit 1 if any row grew past the baseline, has
@@ -76,13 +76,13 @@ menu(blit('#app'), { items: [{ id: 'hello', label: 'Hello', action: () => {} }] 
 
 /** Files loaded by `import()` only: a row counts what a page loads up front, so these stay out of it and are
  * measured as rows of their own. */
-const ON_DEMAND = /* @__PURE__ */ Object.freeze(['./gpu-webgl2.js', './gpu-webgpu.js', './panel-window.js']);
+const ON_DEMAND = /* @__PURE__ */ Object.freeze(['./gpu-webgl2.js', './gpu-webgpu.js', './panel-window.js', './math-engine.js']);
 
 /** Leaves each on-demand file out of a bundle that reaches it. */
 const onDemandExternal = {
   name: 'on-demand-external',
   setup(build) {
-    build.onResolve({ filter: /^\.\/(gpu-web(gl2|gpu)|panel-window)\.js$/ }, (args) => (
+    build.onResolve({ filter: /^\.\/(gpu-web(gl2|gpu)|panel-window|math-engine)\.js$/ }, (args) => (
       ON_DEMAND.includes(args.path) && args.kind === 'dynamic-import' ? { path: args.path, external: true } : undefined
     ));
   }
@@ -96,7 +96,8 @@ const ROWS = [
   ...publicEntries().map(({ name, file }) => ({ name, entryPoints: [path.join(ROOT, file)] })),
   { name: '+webgl2', entryPoints: [path.join(ROOT, 'plugins/gpu-webgl2.js')] },
   { name: '+webgpu', entryPoints: [path.join(ROOT, 'plugins/gpu-webgpu.js')] },
-  { name: '+panel-window', entryPoints: [path.join(ROOT, 'plugins/panel-window.js')] }
+  { name: '+panel-window', entryPoints: [path.join(ROOT, 'plugins/panel-window.js')] },
+  { name: '+math-engine', entryPoints: [path.join(ROOT, 'ui/math-engine.js')] }
 ];
 
 async function measureRow(row) {
