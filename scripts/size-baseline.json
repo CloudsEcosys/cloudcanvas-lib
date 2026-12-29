@@ -1,43 +1,43 @@
 {
   "minimal+drag": {
-    "min": 24470,
-    "gzip": 9480
+    "min": 25404,
+    "gzip": 9815
   },
   "minimal+pan": {
-    "min": 25151,
-    "gzip": 9684
+    "min": 26085,
+    "gzip": 10032
   },
   "minimal+menu": {
-    "min": 32554,
-    "gzip": 12021
+    "min": 33488,
+    "gzip": 12362
   },
   "index": {
-    "min": 64548,
-    "gzip": 19950
+    "min": 65480,
+    "gzip": 20305
   },
   "coerce": {
     "min": 139,
     "gzip": 132
   },
   "forms": {
-    "min": 54039,
-    "gzip": 16380
+    "min": 54973,
+    "gzip": 16714
   },
   "display": {
-    "min": 54198,
-    "gzip": 17120
+    "min": 55132,
+    "gzip": 17453
   },
   "components": {
-    "min": 88519,
-    "gzip": 27528
+    "min": 89454,
+    "gzip": 27854
   },
   "archetypes": {
-    "min": 23192,
-    "gzip": 8967
+    "min": 24128,
+    "gzip": 9301
   },
   "sandbox": {
-    "min": 135799,
-    "gzip": 46745
+    "min": 136733,
+    "gzip": 47082
   },
   "sandbox/testing": {
     "min": 9485,
@@ -52,8 +52,8 @@
     "gzip": 2239
   },
   "defaults": {
-    "min": 131646,
-    "gzip": 45030
+    "min": 132581,
+    "gzip": 45376
   },
   "graphics": {
     "min": 29684,
@@ -68,8 +68,8 @@
     "gzip": 2376
   },
   "world": {
-    "min": 476982,
-    "gzip": 173694
+    "min": 477920,
+    "gzip": 174044
   },
   "voxels": {
     "min": 19372,
@@ -89,7 +89,7 @@
   },
   "focus": {
     "min": 3308,
-    "gzip": 1483
+    "gzip": 1482
   },
   "physics": {
     "min": 2127,
@@ -105,7 +105,7 @@
   },
   "cursors": {
     "min": 10723,
-    "gzip": 4467
+    "gzip": 4465
   },
   "pan": {
     "min": 6760,
@@ -113,7 +113,7 @@
   },
   "keyboard": {
     "min": 5361,
-    "gzip": 2415
+    "gzip": 2414
   },
   "menu": {
     "min": 13140,
@@ -124,20 +124,20 @@
     "gzip": 1298
   },
   "observe": {
-    "min": 20886,
-    "gzip": 8231
+    "min": 21820,
+    "gzip": 8587
   },
   "motion": {
-    "min": 7118,
-    "gzip": 2900
+    "min": 7394,
+    "gzip": 2975
   },
   "types": {
-    "min": 37006,
-    "gzip": 13683
+    "min": 37940,
+    "gzip": 14025
   },
   "widget": {
-    "min": 23565,
-    "gzip": 9109
+    "min": 24499,
+    "gzip": 9456
   },
   "keyed-list": {
     "min": 1182,
@@ -156,20 +156,20 @@
     "gzip": 490
   },
   "place": {
-    "min": 23324,
-    "gzip": 9132
+    "min": 24258,
+    "gzip": 9492
   },
   "history": {
-    "min": 22064,
-    "gzip": 8582
+    "min": 22998,
+    "gzip": 8918
   },
   "reactions": {
-    "min": 34541,
-    "gzip": 12569
+    "min": 35475,
+    "gzip": 12911
   },
   "lazy": {
-    "min": 1499,
-    "gzip": 741
+    "min": 1492,
+    "gzip": 737
   },
   "offload": {
     "min": 3212,
@@ -177,11 +177,11 @@
   },
   "gpu": {
     "min": 16264,
-    "gzip": 6831
+    "gzip": 6829
   },
   "orbit": {
     "min": 2544,
-    "gzip": 1294
+    "gzip": 1296
   },
   "mesh": {
     "min": 2638,
@@ -201,7 +201,7 @@
   },
   "video": {
     "min": 3076,
-    "gzip": 1644
+    "gzip": 1643
   },
   "own-canvas": {
     "min": 2698,
@@ -216,8 +216,8 @@
     "gzip": 1125
   },
   "panel": {
-    "min": 71691,
-    "gzip": 24336
+    "min": 72625,
+    "gzip": 24686
   },
   "+webgl2": {
     "min": 9734,
@@ -229,7 +229,7 @@
   },
   "+panel-window": {
     "min": 2663,
-    "gzip": 1196
+    "gzip": 1195
   },
   "+math-engine": {
     "min": 228707,

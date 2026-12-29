@@ -12,7 +12,7 @@ reaches it only by package specifier (`cloudcanvas`, `cloudcanvas/kernel`, ...),
 npm install cloudcanvas cloudcanvas-lib
 ```
 
-`cloudcanvas` is a peer dependency (`>=0.7.0 <0.8.0`): one copy of the core per page, however many plugins it
+`cloudcanvas` is a peer dependency (`>=0.8.0 <0.9.0`): one copy of the core per page, however many plugins it
 imports. Coming from 0.6, the plugin subpaths move from `cloudcanvas/<name>` to `cloudcanvas-lib/<name>` and
 `cloudcanvas-lib` becomes `cloudcanvas-lib` ([CHANGELOG.md](CHANGELOG.md)).
 
@@ -71,21 +71,21 @@ gzipped: what importing that subpath alone costs, the core code it reaches inclu
 | `cloudcanvas-lib/keyboard` | the root as one tab stop; arrows pan, rove, Enter/Space act | 2.4 KB |
 | `cloudcanvas-lib/menu` | the root's right-click menu: items by value or a registry, flyouts | 4.7 KB |
 | `cloudcanvas-lib/announce` | a polite live region for focus, edits and root changes | 1.3 KB |
-| `cloudcanvas-lib/observe` | markup added later becomes blits | 8.0 KB |
-| `cloudcanvas-lib/motion` | an easing camera: `view()` flies, reduced motion respected | 2.8 KB |
-| `cloudcanvas-lib/types` | display widgets: `card`, `media`, `vector-pointer`, `raw` | 13.4 KB |
-| `cloudcanvas-lib/widget` | `widget({name, html, keys, bind, render})`: a type that renders its contents | 8.9 KB |
+| `cloudcanvas-lib/observe` | markup added later becomes blits | 8.4 KB |
+| `cloudcanvas-lib/motion` | an easing camera: `view()` flies, reduced motion respected | 2.9 KB |
+| `cloudcanvas-lib/types` | display widgets: `card`, `media`, `vector-pointer`, `raw` | 13.7 KB |
+| `cloudcanvas-lib/widget` | `widget({name, html, keys, bind, render})`: a type that renders its contents | 9.2 KB |
 | `cloudcanvas-lib/keyed-list` | the one keyed list reconciler the add-ons and widgets render lists with | 0.6 KB |
 | `cloudcanvas-lib/style` | whitelisted per-blit appearance overrides | 1.6 KB |
 | `cloudcanvas-lib/layout` | `layout: row \| column \| grid \| free`, `gap`, scope wells sized to children | 4.1 KB |
 | `cloudcanvas-lib/edit` | the edit lock: renders defer while a field has the caret | 0.5 KB |
-| `cloudcanvas-lib/place` | free-spot search, `move` (reparent in place), `hit` | 8.9 KB |
-| `cloudcanvas-lib/history` | `go` / `back` / `forward` / `reset` over promoted views, `breadcrumb` | 8.4 KB |
-| `cloudcanvas-lib/reactions` | "when A emits X, run action Y on B", saved with the board | 12.3 KB |
+| `cloudcanvas-lib/place` | free-spot search, `move` (reparent in place), `hit` | 9.3 KB |
+| `cloudcanvas-lib/history` | `go` / `back` / `forward` / `reset` over promoted views, `breadcrumb` | 8.7 KB |
+| `cloudcanvas-lib/reactions` | "when A emits X, run action Y on B", saved with the board | 12.6 KB |
 | `cloudcanvas-lib/lazy` | children loaded on demand from a provider | 0.7 KB |
 | `cloudcanvas-lib/offload` | off-screen blits parked out of the DOM, state kept | 1.5 KB |
-| `cloudcanvas-lib/gpu` | blits drawn on the GPU (WebGPU, else WebGL2), elements kept as hit proxies; the backend loads on demand (WebGL2 +3.8 KB, WebGPU +4.7 KB); `punch` opens an `over` canvas for DOM blits | 6.5 KB |
-| `cloudcanvas-lib/orbit` | Alt + drag turns the camera in 3D, Alt + wheel moves the viewer | 1.0 KB |
+| `cloudcanvas-lib/gpu` | blits drawn on the GPU (WebGPU, else WebGL2), elements kept as hit proxies; the backend loads on demand (WebGL2 +3.8 KB, WebGPU +4.7 KB); `punch` opens an `over` canvas for DOM blits | 6.7 KB |
+| `cloudcanvas-lib/orbit` | Alt + drag turns the camera in 3D, Alt + wheel moves the viewer; an eye pivot looks around; `middle` sets the middle button to orbit, pan or nothing | 1.3 KB |
 | `cloudcanvas-lib/mesh` | lit box, plane and sphere on the GPU, fitted to the blit, turned by `rotate` | 1.3 KB |
 | `cloudcanvas-lib/svg-path` | SVG path data filled and stroked as GPU triangles, sharp at any zoom; an inline `<svg>` without a GPU | 8.5 KB |
 | `cloudcanvas-lib/sprites` | sheets, frames and animations: one texture per sheet, the CSS background as fallback | 2.5 KB |
@@ -94,8 +94,8 @@ gzipped: what importing that subpath alone costs, the core code it reaches inclu
 | `cloudcanvas-lib/own-canvas` | `ownCanvas(b, draw)`: a blit you draw with Canvas2D | 1.3 KB |
 | `cloudcanvas-lib/xml` | `fromXml(parent, source)`: blits from XML, checked whole before anything is built | 1.7 KB |
 | `cloudcanvas-lib/html-canvas` | a blit's live HTML drawn by the GPU, where the browser has HTML-in-Canvas (behind a flag today) | 1.1 KB |
-| `cloudcanvas-lib/panel` | regions over a host that float, attach to an edge, open as a modal, fill the host, fold away and share a frame as tabs | 23.8 KB |
-| `cloudcanvas-lib/defaults` | every DOM add-on named at once, for markup-first pages (the GPU and content add-ons are imported on their own) | 44.0 KB |
+| `cloudcanvas-lib/panel` | regions over a host that float, attach to an edge, open as a modal, fill the host, fold away and share a frame as tabs | 24.1 KB |
+| `cloudcanvas-lib/defaults` | every DOM add-on named at once, for markup-first pages (the GPU and content add-ons are imported on their own) | 44.3 KB |
 
 `cloudcanvas-lib/graphics` (the board's CSS, or every add-on's at once, 7.0 KB) holds the add-ons' CSS chunks; the
 theme, tokens and primitives they read are the core's (`cloudcanvas/theme`, `cloudcanvas/tokens`, `cloudcanvas/primitives`).
@@ -108,7 +108,9 @@ theme, tokens and primitives they read are the core's (`cloudcanvas/theme`, `clo
 | `cloudcanvas-lib/ui/testing` | the kit's minimal Node document (`installDocument`, `makeNode`) for testing kit controls | 2.2 KB |
 | `cloudcanvas-lib/sandbox/testing` | the save format's internals for tests (`readDocument`, `LOADER_FUNCTIONS`, `NODE_KEYS`, `V1_NODES_KEY`) | - |
 | `cloudcanvas-lib/diagrams` | twenty kinds of diagram (org chart, workflow, decision tree, ERD, network, Gantt, PERT, charts...) as pure data: `KINDS` says what each reads, `scene(name, input)` lays one out, `svg(name, input, title)` draws it framed as one SVG string | 146.1 KB |
-| `cloudcanvas-lib/diagrams/formats` | where the members of a set go (`board`, `grid`, `chain`, catalogued in `FORMATS`) and what a drop there means (`dropOf`) | 1.3 KB |
+| `cloudcanvas-lib/diagrams/formats` | where the members of a set go (`stack`, `wall`, `columns`, `board`, `groups`, `grid`, `chain`, `tree`, `spiral`, `free`, catalogued in `FORMATS`) and what a drop there means (`dropOf`) | 2.3 KB |
+| `cloudcanvas-lib/world` | board widgets from plain data: slotted cards, sections, tables with totals, any diagram, a dataset laid out by a format, a parametric 3D scene and an integration card; `registerWorldWidgets()` defines them all | 170.0 KB |
+| `cloudcanvas-lib/voxels` | a layered block world on the GPU, of a set size or endless ([below](#voxels)) | 7.7 KB |
 
 **Pins** (`cloudcanvas-lib/diagrams`). The pin is the top-left of the bounding box of everything drawn for the item
 (its shapes, not its words). In tree, decision, decision analysis, workflow and PERT one pin is exact when the page

@@ -1,9 +1,9 @@
 /*!
- * CloudCanvas lib v0.8.1 - CloudCanvas plugins: every add-on, the UI kit and the widgets, one entry each
+ * CloudCanvas lib v0.9.0 - CloudCanvas plugins: every add-on, the UI kit and the widgets, one entry each
  * Written by Richard Christopher, Copyright 2026 NeoTec, LLC
  * MIT License. https://github.com/CloudsEcosys/cloudcanvas-lib#readme
  */
-import{c as ut}from"./chunk-5442QRAF.js";import{a as Pt,b as kt,c as Rt,d as jt,e as zt,f as Lt,g as Dt,h as Wt,i as Yt,j as Ft,k as G,l as k}from"./chunk-K7GVGUTO.js";import{c as it}from"./chunk-PSN2K32C.js";import{b as pt}from"./chunk-A2FRJ23E.js";import{a as dt,b as lt}from"./chunk-G3ZUEXOH.js";import"./chunk-EUXSZCOC.js";import"./chunk-R35XMYHZ.js";import{a as x,b as A,d as st,e as b,f as S,k as C,l as at,m as P}from"./chunk-YE4EKJSD.js";import"./chunk-FHJBTSBX.js";import"./chunk-3QKPFG2P.js";function g(t){if(Array.isArray(t))return t;if(typeof t!="string"||!t.trim().startsWith("["))return[];try{let e=JSON.parse(t);return Array.isArray(e)?e:[]}catch{return[]}}function N(t){if(t&&typeof t=="object"&&!Array.isArray(t))return t;if(typeof t!="string"||!t.trim().startsWith("{"))return{};try{let e=JSON.parse(t);return e&&typeof e=="object"&&!Array.isArray(e)?e:{}}catch{return{}}}var B="cloudcanvas-world-styles",ft=`
+import{c as ut}from"./chunk-V5VIJP7I.js";import{a as Pt,b as kt,c as Rt,d as jt,e as zt,f as Lt,g as Dt,h as Wt,i as Yt,j as Ft,k as G,l as k}from"./chunk-6EYMLJHE.js";import{c as it}from"./chunk-PQVF22O3.js";import{b as pt}from"./chunk-YQSZMLTK.js";import{a as dt,b as lt}from"./chunk-H4CVKLSO.js";import"./chunk-E3WKQDGY.js";import"./chunk-CVMXFXCO.js";import{a as x,b as A,d as st,e as b,f as S,k as C,l as at,m as P}from"./chunk-DGFLAAYS.js";import"./chunk-XYN4YC7A.js";import"./chunk-OLDSGKGY.js";function g(t){if(Array.isArray(t))return t;if(typeof t!="string"||!t.trim().startsWith("["))return[];try{let e=JSON.parse(t);return Array.isArray(e)?e:[]}catch{return[]}}function N(t){if(t&&typeof t=="object"&&!Array.isArray(t))return t;if(typeof t!="string"||!t.trim().startsWith("{"))return{};try{let e=JSON.parse(t);return e&&typeof e=="object"&&!Array.isArray(e)?e:{}}catch{return{}}}var B="cloudcanvas-world-styles",ft=`
 .cloudcanvas-card-slots {
   display: flex;
   flex-direction: column;

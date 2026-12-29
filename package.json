@@ -1,6 +1,6 @@
 {
   "name": "cloudcanvas-lib",
-  "version": "0.8.1",
+  "version": "0.9.0",
   "description": "CloudCanvas plugins: every add-on, the UI kit and the widgets, one entry each",
   "type": "module",
   "main": "index.js",
@@ -116,12 +116,12 @@
     "node": ">=20"
   },
   "peerDependencies": {
-    "cloudcanvas": ">=0.7.0 <0.8.0"
+    "cloudcanvas": ">=0.8.0 <0.9.0"
   },
   "devDependencies": {
     "@happy-dom/global-registrator": "20.12.0",
     "axe-core": "^4.14.0",
-    "cloudcanvas": "git+https://github.com/CloudsEcosys/cloudcanvas.git#0.7.1",
+    "cloudcanvas": "git+https://github.com/CloudsEcosys/cloudcanvas.git#0.8.0",
     "esbuild": "0.28.2",
     "happy-dom": "20.12.0",
     "playwright": "1.62.1"

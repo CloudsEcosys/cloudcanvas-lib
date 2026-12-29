@@ -5,6 +5,23 @@ All notable changes to `cloudcanvas-lib`. Versions follow semantic versioning; t
 surface, not the commit history. Releases before 0.7.0, when these files shipped inside the `cloudcanvas`
 package, are recorded in [the cloudcanvas CHANGELOG](https://github.com/CloudsEcosys/cloudcanvas/blob/main/CHANGELOG.md).
 
+## 0.9.0
+
+Needs `cloudcanvas` 0.8.0: the peer range is now `>=0.8.0 <0.9.0`.
+
+### Added
+
+- `cloudcanvas-lib/voxels`: a layered block world drawn as lit meshes on a `gpu` root, with `mountVoxels(b, options)`
+  or the `voxels` trait to draw and edit it. `createVoxelWorld` makes one of a set size; `createChunkWorld` makes an
+  endless one from the caller's seeded generator, streamed around the view within a time budget. It holds no content
+  of its own: types and blocks are the caller's.
+- `cloudcanvas-lib/world`: board widgets from plain data (`cc-slotted`, `section`, `table`, `diagram`, `world-recipe`,
+  `scene3d`, `integration`). Importing it registers nothing; `registerWorldWidgets()` or each `register<Name>()` does.
+- Formats `stack`, `wall`, `columns`, `groups`, `tree`, `spiral` and `free`, beside `board`, `grid` and `chain`.
+- `orbit` looks around when the camera's `pivot` is `'eye'`: across turns the board under the viewer without limit,
+  along tilts it from flat toward the horizon. `middle` says what a middle-button drag does: `'orbit'` (the default, as
+  before), `'pan'` or `'none'`.
+
 ## 0.8.1
 
 ### Added
