@@ -120,6 +120,38 @@ A workflow parallel bar holds the coordinate across its direction and follows th
 down: its y holds, its x follows; dir right: its x holds, its y follows). A pin on a workflow annotation is ignored.
 Network takes no pins yet. With pins a workflow or PERT diagram is drawn 1 to 4 times, without pins once.
 
+## Voxels
+
+`cloudcanvas-lib/voxels` is a layered block world on the board's own 3D plane. Level `n` is the canvas plane raised
+`n` cells; each level is a square grid of blocks of named types. The blocks draw as lit meshes on a `gpu` root's
+`gpu` port, so the root's camera pans, zooms, tilts (orbit) and turns them like everything else, and the GPU
+sorts depth. No outside engine, and no content of its own: types and blocks are the caller's.
+
+```js
+import { createVoxelWorld, setBlock, mountVoxels, voxelData, voxelWorldFrom } from 'cloudcanvas-lib/voxels';
+
+const world = createVoxelWorld({ size: 32, levels: 12, types: { stone: { color: '#7d8794' }, water: { color: '#3d8fd1', alpha: 0.7 } } });
+setBlock(world, 0, 4, 4, 'stone');
+const b = app.blit({ x: 0, y: 0, w: 640, h: 640, port: 'gpu' });
+const view = mountVoxels(b, { world, level: 2, others: 'faded', onChange: (edit) => save(edit), onView: (state) => show(state) });
+view.step(1); view.rotate(1); view.setType('water'); view.place(3, 5, 5); view.remove(3, 5, 5);
+save(voxelData(view.world)); view.load(voxelWorldFrom(saved));
+```
+
+- **World** (`world.js`): `createVoxelWorld({size, levels, types})`, `setBlock(world, level, x, y, type | null)`
+  (returns `{changed, previous}`), `blockAt`, `setVoxelType`, `blocksOf`; the plain form `voxelData(world)` /
+  `voxelWorldFrom(data)` is `{size, levels, types, blocks: [[level, x, y, type], ...]}`.
+- **View** (`mount.js`): `mountVoxels(b, {world, level, others, turn, type, edit, vary, color, onChange, onView})`.
+  A click places the current type on the active level, a right-click or Shift + click empties the cell; Alt,
+  Ctrl and Meta presses are the board's. `others` draws the levels above the active one `faded`, `hidden` or
+  `shown`. The controller: `step`, `setLevel`, `setOthers`, `rotate` (quarter turns), `setType`, `place`,
+  `remove`, `load`, `redraw`, `destroy`. The `voxels` trait does the same from a spec and sends `cc-voxels`
+  events; `voxelsOf(el)` is its controller.
+- **Geometry** (`geometry.js`): `voxelMeshParts` and `levelPlaneParts` (the parts `gpuContent` draws: only
+  faces nothing hides, one mesh per type and tone), `voxelFaces`, `turnCell` / `unturnCell`.
+- **Picking** (`pick.js`): `unprojectAt(camera, sx, sy, hostRect, z)` (the camera's `unproject`, on a plane
+  raised `z` px) and `cellUnder`.
+
 ## Bundles
 
 `npm run build:dist` writes `dist/`: `esm/<entry>.js` for every entry above (shared code in `esm/chunk-*.js`, the

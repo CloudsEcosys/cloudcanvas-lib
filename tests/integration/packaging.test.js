@@ -38,7 +38,7 @@ const INTERNAL_ADDONS = Object.freeze([
 /** The kit, its groups, the UI kit, the defaults, the add-on CSS and the diagrams, ahead of the add-ons. */
 const KIT_ENTRIES = Object.freeze([
   'index', 'coerce', 'forms', 'display', 'components', 'archetypes', 'sandbox', 'sandbox/testing', 'ui', 'ui/testing', 'defaults', 'graphics',
-  'diagrams', 'diagrams/formats', 'world'
+  'diagrams', 'diagrams/formats', 'world', 'voxels'
 ]);
 
 /** Ceiling, gzip -9 bytes. */
