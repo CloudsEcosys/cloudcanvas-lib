@@ -12,7 +12,7 @@ import { runFrame } from 'cloudcanvas/testing';
 import { pan } from '../../plugins/pan.js';
 import { MENU_CLASS, menu } from '../../plugins/menu.js';
 import {
-  ORBIT_LIMIT, ORBIT_PERSPECTIVE, PERSPECTIVE_RANGE, dollyBy, isOrbitPress, level, orbit, orbitBy
+  ORBIT_LIMIT, ORBIT_PERSPECTIVE, PERSPECTIVE_RANGE, dollyBy, isOrbitPress, level, orbit, orbitBy, pressAction
 } from '../../plugins/orbit.js';
 import { Camera } from 'cloudcanvas/kernel';
 import { coreScene, move, press, release } from '../helpers/core-scene.js';
@@ -94,4 +94,25 @@ test('orbit - an orbit press still closes an open menu: the menu hears presses i
   press(host, 100, 100, { altKey: true });
   assert.equal(panel.hidden, true, 'the orbit press left the menu up');
   release(100, 100);
+});
+
+test('orbit - an eye pivot looks around without limit across; the middle button orbits, pans or is left alone', (t) => {
+  const camera = Object.assign(new Camera({ perspective: 1000 }), { pivot: 'eye', rotateZ: 0 });
+  orbitBy(camera, 400, -40);
+  assert.deepEqual([camera.rotateZ, camera.rotateX, camera.rotateY], [100, 10, 0], 'across turns the board, along tilts it');
+  orbitBy(camera, 400, 10000);
+  assert.deepEqual([camera.rotateZ, camera.rotateX], [-160, 0], 'the turn wraps past a half turn; the tilt stops flat');
+  assert.deepEqual(['orbit', 'pan', 'none', 'fly'].map((middle) => pressAction({ button: 1 }, middle)), ['orbit', 'pan', null, null]);
+
+  const { app, host, root } = coreScene(t);
+  app.set({ pan: true, orbit: { middle: 'pan' } });
+  Object.assign(root.camera, { perspective: 1000, rotateX: 40 });
+  const rect = host.getBoundingClientRect();
+  const grabbed = root.camera.unproject(200, 200, rect);
+  press(host, 200, 200, { button: 1 });
+  move(260, 230);
+  release(260, 230);
+  const at = root.camera.project(grabbed.x, grabbed.y, rect);
+  assert.equal(root.camera.rotateX, 40, 'a middle drag that pans turns nothing');
+  assert.ok(Math.hypot(at.x - 260, at.y - 230) < 1e-6, 'the grabbed point stays under the pointer');
 });
