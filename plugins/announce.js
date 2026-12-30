@@ -17,12 +17,8 @@
 import { LIVE_REGION_CSS } from './css/announce.js';
 import { injectAddonCss, listen, requireRootOf, titleOf } from './trait.js';
 
-/** Class of the live region; the canvas stylesheet hides it visually. */
+/** Both the canvas and UI kit sheets carry this class, including under a CSP that forbids style attributes. */
 export const LIVE_REGION_CLASS = 'cloudcanvas-live-region';
-
-/** The visually-hidden rules, inline: the floor under a missing stylesheet or a flattening reset. */
-const HIDDEN_STYLE = 'position:absolute;width:1px;height:1px;padding:0;'
-  + 'overflow:hidden;clip-path:inset(50%);white-space:nowrap;border:0;';
 
 /** Toggled onto a repeat so the region's text changes: a live region announces changes only. */
 const NBSP = ' ';
@@ -35,7 +31,6 @@ export function createLiveRegion(host) {
   region.setAttribute('role', 'status');
   region.setAttribute('aria-live', 'polite');
   region.setAttribute('aria-atomic', 'true');
-  region.setAttribute('style', HIDDEN_STYLE);
   host.appendChild(region);
   return region;
 }

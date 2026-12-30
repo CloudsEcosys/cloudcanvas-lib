@@ -16,8 +16,8 @@ import {
   MIND_MARKERS, mindBranch, mindCrossLines, mindCurve, mindLabel, mindMarker, mindRim, mindWords
 } from './mindmap-branch.js';
 
-/** Spacing: centre to main branches, between deeper columns, between main branches, between ideas; branch widths. */
-const MIND_SPACE = { root: 76, level: 48, branch: 26, gap: 10, widths: [3.5, 2.5, 2] };
+import { MIND_SPACE, mindLayout, mindTones } from '../../ui/graph/geometry.js';
+export { mindHeight, mindBands, mindSplit, mindPlan, mindStack, mindLayout, mindTones } from '../../ui/graph/geometry.js';
 
 /** The tree a mind map draws: its centre, its main branches in order, and each idea's own ideas, each idea once. */
 export function mindTree(items, links) {
@@ -54,84 +54,6 @@ export function mindLook(item, depth, style) {
   if (depth === 0) return { w: Math.round(Math.max(170, wide * 1.42 + 28)), h: Math.round(Math.max(84, block * 1.42 + 28)), shape: 'ellipse', title: text, marker };
   if (depth === 1) return { w: Math.round(wide + 34), h: Math.round(block + 26), shape: 'round', title: text, marker };
   return { w: Math.round(wide + 30), h: Math.round(block + 14), shape: 'pill', title: text, marker };
-}
-
-/** The height of ideas stacked one over another, `gap` apart. */
-export function mindHeight(ids, bands, gap) {
-  return ids.reduce((sum, id) => sum + bands.get(id), 0) + gap * Math.max(0, ids.length - 1);
-}
-
-/** How tall each idea's part of the map is: its own box, or its ideas stacked, whichever is taller. */
-export function mindBands(tree, looks, centre) {
-  const bands = new Map();
-  const band = (id) => {
-    const own = tree.get(id) ?? [];
-    own.forEach(band);
-    bands.set(id, Math.max(looks.get(id).h, mindHeight(own, bands, MIND_SPACE.gap)));
-  };
-  (tree.get(centre) ?? []).forEach(band);
-  return bands;
-}
-
-/** How many main branches go right (the first ones, clockwise from the top right) so both sides stand about as tall. */
-export function mindSplit(mains, bands) {
-  const total = mains.reduce((sum, id) => sum + bands.get(id), 0);
-  let [best, right, run] = [Infinity, 0, 0];
-  for (let k = 0; k <= mains.length; k += 1) {
-    const off = Math.abs(2 * run - total);
-    if (off <= best) [best, right] = [off, k];
-    run += k < mains.length ? bands.get(mains[k]) : 0;
-  }
-  return right;
-}
-
-/** One side's plan: its main branches top to bottom, each column's inner edge out from the centre, its height and reach. */
-export function mindPlan(ids, tree, looks, bands) {
-  const widths = [0];
-  const visit = (id, depth) => {
-    widths[depth] = Math.max(widths[depth] ?? 0, looks.get(id).w);
-    (tree.get(id) ?? []).forEach((kid) => visit(kid, depth + 1));
-  };
-  ids.forEach((id) => visit(id, 1));
-  const offsets = [0, MIND_SPACE.root];
-  for (let d = 1; d < widths.length - 1; d += 1) offsets.push(offsets[d] + widths[d] + MIND_SPACE.level);
-  const reach = ids.length ? offsets[widths.length - 1] + widths.at(-1) : 0;
-  return { ids, offsets, reach, height: mindHeight(ids, bands, MIND_SPACE.branch) };
-}
-
-/** Ideas stacked down one side from `top`, each centred in its band, its own ideas stacked in the column further out. */
-export function mindStack(ids, top, depth, side) {
-  let y = top;
-  for (const id of ids) {
-    const [look, band, own] = [side.looks.get(id), side.bands.get(id), side.tree.get(id) ?? []];
-    const inner = side.edge + side.sign * side.offsets[depth];
-    side.at.set(id, { x: side.sign > 0 ? inner : inner - look.w, y: y + (band - look.h) / 2, w: look.w, h: look.h, depth, sign: side.sign });
-    mindStack(own, y + (band - mindHeight(own, side.bands, MIND_SPACE.gap)) / 2, depth + 1, side);
-    y += band + (depth === 1 ? MIND_SPACE.branch : MIND_SPACE.gap);
-  }
-}
-
-/** Every idea's box: the centre in the middle, the main branches split to its right and left, both sides centred on it. */
-export function mindLayout(centre, mains, tree, looks) {
-  const bands = mindBands(tree, looks, centre);
-  const k = mindSplit(mains, bands);
-  const right = mindPlan(mains.slice(0, k), tree, looks, bands);
-  const left = mindPlan(mains.slice(k).reverse(), tree, looks, bands);
-  const root = looks.get(centre);
-  const tall = Math.max(root.h, right.height, left.height);
-  const at = new Map([[centre, { x: left.reach, y: (tall - root.h) / 2, w: root.w, h: root.h, depth: 0, sign: 0 }]]);
-  for (const [plan, sign, edge] of [[right, 1, left.reach + root.w], [left, -1, left.reach]]) {
-    mindStack(plan.ids, (tall - plan.height) / 2, 1, { tree, looks, bands, at, sign, edge, offsets: plan.offsets });
-  }
-  return at;
-}
-
-/** Each idea's tone: its main branch's place in the order (a series number), carried to every idea under it. */
-export function mindTones(mains, tree) {
-  const tones = new Map();
-  const paint = (id, tone) => [tones.set(id, tone), ...(tree.get(id) ?? []).map((kid) => paint(kid, tone))];
-  mains.forEach((id, k) => paint(id, k));
-  return tones;
 }
 
 /** The branch into an idea: a smooth curve from its parent's outer side (or the centre's rim) to its own inner side. */

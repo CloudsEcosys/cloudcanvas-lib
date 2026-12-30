@@ -5,6 +5,30 @@ All notable changes to `cloudcanvas-lib`. Versions follow semantic versioning; t
 surface, not the commit history. Releases before 0.7.0, when these files shipped inside the `cloudcanvas`
 package, are recorded in [the cloudcanvas CHANGELOG](https://github.com/CloudsEcosys/cloudcanvas/blob/main/CHANGELOG.md).
 
+## Unreleased
+
+### Added
+
+- `cloudcanvas-lib/ui/base` for controls without the graph, and `cloudcanvas-lib/ui/graph` for
+  loading the graph when needed. The original `cloudcanvas-lib/ui` remains synchronous.
+- A matching static split with one shared module. The size report distinguishes the first
+  transfer from the cost of adding the graph, without counting shared bytes twice.
+- `createGraph` now accepts organic, radial, tree and network layouts, with optional
+  topic styles, a selection toolbar, keyboard editing and touch controls. Select and
+  arrange several topics together; layout undo and redo do not touch records.
+  Structural changes stay with the host through explicit callbacks. Omitting the
+  layout retains the original left-to-right graph and drop behavior.
+- The interactive graph and static mind maps share branch geometry. Large maps
+  draw visible topics while keeping the full tree reachable by keyboard.
+- `createScopePicker` in `cloudcanvas-lib/ui`: a controlled searchable hierarchy, paged path, recents,
+  removable filters, optional grouping and sorting controls, a desktop popover and a phone sheet.
+- `createResults` supports optional `picked` IDs, group headings and counts. Multi-selection remains
+  independent of the keyboard highlight.
+
+### Fixed
+
+- Live regions use the shared stylesheet rather than a style attribute forbidden by strict content policies.
+
 ## 0.9.0
 
 Needs `cloudcanvas` 0.8.0: the peer range is now `>=0.8.0 <0.9.0`.

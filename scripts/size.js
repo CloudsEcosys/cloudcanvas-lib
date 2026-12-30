@@ -6,7 +6,7 @@
  * entry is bundled in memory with the same esbuild options `scripts/build.js`
  * ships with, then measured minified and gzip -9.
  *
- Every row bundles the core
+ * Every public-entry row bundles the core
  * (`cloudcanvas`, from `node_modules`) it reaches, so a row is what a page pays
  * for that import; the core's own rows are the `cloudcanvas` package's.
  *
@@ -21,6 +21,8 @@
  *            exports kept - what that import costs on its own, the core code it
  *            reaches included.
  *   +<file>  each file an add-on or the UI kit loads by `import()` only, on its own.
+ *   Transfer totals use the actual stable-name split, core external. Each file
+ *   is compressed independently; bytes shared by the entries count only once.
  *
  *   node scripts/size.js            print the table
  *   node scripts/size.js --check    exit 1 if any row grew past the baseline, has
@@ -36,8 +38,11 @@ import { fileURLToPath } from 'node:url';
 import zlib from 'node:zlib';
 import * as esbuild from 'esbuild';
 import { ROOT, publicEntries } from './entries.js';
+import { buildUiPair } from './build.js';
 
 const BASELINE = path.join(ROOT, 'scripts/size-baseline.json');
+// The last unsplit UI ceiling. Missing public rows still fail --check.
+const COLD_CEILING = Object.freeze({ min: 306334, gzip: 83469 });
 
 /** Mirrors `scripts/build.js`; minified and held in memory. */
 const SHARED = {
@@ -115,6 +120,35 @@ async function measureRow(row) {
   };
 }
 
+/** All three files are mandatory; buildUiPair proves their static import edges. */
+export function uiTransfers({ base, shared, graph }) {
+  const cost = ({ bytes }) => {
+    if (!(bytes instanceof Uint8Array) || !bytes.length) throw new Error('Empty UI artifact');
+    return { min: bytes.length, gzip: zlib.gzipSync(bytes, { level: 9 }).length };
+  };
+  const common = cost(shared), cold = cost(base), extra = cost(graph);
+  const total = (name, ...parts) => ({
+    name,
+    min: parts.reduce((sum, file) => sum + file.min, 0),
+    gzip: parts.reduce((sum, file) => sum + file.gzip, 0)
+  });
+  return [
+    total('shared', common),
+    total('cold', common, cold),
+    total('graph alone', common, extra),
+    total('+graph', extra),
+    total('combined', common, cold, extra)
+  ];
+}
+
+function printTransfers(rows) {
+  console.log('\nUI split transfer (bytes; core external, maths deferred)');
+  console.log('entry                  min        gzip');
+  for (const { name, min, gzip } of rows) {
+    console.log(name.padEnd(14) + String(min).padStart(12) + String(gzip).padStart(12));
+  }
+}
+
 function kib(bytes) {
   return `${(bytes / 1024).toFixed(1)} KiB`;
 }
@@ -151,15 +185,19 @@ function writeBaseline(rows) {
 export function sizeProblems(rows, baseline) {
   const problems = [];
   for (const row of rows) {
-    const base = baseline[row.name];
+    let base = baseline[row.name];
     if (!base) {
       problems.push(`${row.name}: no baseline row`);
-      continue;
+      if (row.name !== 'ui/base' && row.name !== 'ui/graph') continue;
+      base = COLD_CEILING;
     }
     for (const metric of ['min', 'gzip']) {
-      if (row[metric] > base[metric]) {
-        problems.push(`${row.name} ${metric}: ${base[metric]} -> ${row[metric]} (+${row[metric] - base[metric]} B)`);
-      }
+      const limit = row.name === 'ui/base' ? Math.min(base[metric], COLD_CEILING[metric]) : base[metric];
+      const actual = row[metric];
+      if (![base[metric], actual].every((n) => Number.isSafeInteger(n) && n > 0))
+        problems.push(`${row.name} ${metric}: invalid byte count`);
+      else if (actual > limit)
+        problems.push(`${row.name} ${metric}: ${limit} -> ${actual} (+${actual - limit} B)`);
     }
   }
   const measured = new Set(rows.map(({ name }) => name));
@@ -169,8 +207,10 @@ export function sizeProblems(rows, baseline) {
   return problems;
 }
 
-function check(rows) {
+function check(rows, transfers) {
   const problems = sizeProblems(rows, readBaseline());
+  const cold = transfers.find(({ name }) => name === 'cold');
+  problems.push(...sizeProblems([cold], { cold: COLD_CEILING }));
   if (problems.length === 0) {
     console.log('\nSize check passed: no row grew; the baseline names every entry and no other.');
     return;
@@ -186,7 +226,9 @@ async function main() {
   for (const row of ROWS) rows.push(await measureRow(row));
 
   printTable(rows);
-  if (flag === '--check') check(rows);
+  const transfers = uiTransfers(await buildUiPair());
+  printTransfers(transfers);
+  if (flag === '--check') check(rows, transfers);
   else if (flag === '--update') writeBaseline(rows);
   else if (flag !== undefined) throw new Error(`Unknown flag ${flag}; expected --check or --update`);
 }

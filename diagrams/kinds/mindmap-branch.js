@@ -5,6 +5,8 @@
  * the edge of the map between ideas on one side, over (or under) the centre between the two sides.
  */
 import { TYPE, textWidth, wrap } from '../scene.js';
+import { mindCurve, mindRim, mindTaper } from '../../ui/graph/geometry.js';
+export { mindCurve, mindRim, mindTaper };
 
 /**
  * Branch widths by depth (where it leaves, where its words start, where they end); how far in from the centre's rim
@@ -22,23 +24,6 @@ const MIND_MARKERS = {
   done: { mark: '✓', tone: 'green' }, question: { mark: '?', tone: 'violet' }, star: { mark: '★', tone: 'amber' }, warning: { mark: '!', tone: 'red' }
 };
 
-/** Points along a smooth curve from one point to another, leaving and arriving level. */
-export function mindCurve([x0, y0], [x1, y1]) {
-  const mid = (x0 + x1) / 2;
-  const at = (t) => {
-    const [a, b, c, d] = [(1 - t) ** 3, 3 * (1 - t) ** 2 * t, 3 * (1 - t) * t ** 2, t ** 3];
-    return [Math.round((a * x0 + (b + c) * mid + d * x1) * 10) / 10, Math.round(((a + b) * y0 + (c + d) * y1) * 10) / 10];
-  };
-  return Array.from({ length: 17 }, (_, k) => at(k / 16));
-}
-
-/** Where a main branch leaves the centre: on the ellipse's rim, on its side, a little toward the branch's height. */
-export function mindRim(root, [, ty], sign) {
-  const [cx, cy, a, b] = [root.x + root.w / 2, root.y + root.h / 2, root.w / 2, root.h / 2];
-  const dy = Math.max(-b * 0.6, Math.min(b * 0.6, (ty - cy) * 0.3));
-  return [cx + sign * a * Math.sqrt(1 - (dy / b) ** 2), cy + dy];
-}
-
 /** Where a main branch starts: under the centre's rim, far enough in that both corners of its thick end stay under it. */
 export function mindRoot(root, [, y], sign) {
   const [cx, cy, a, b] = [root.x + root.w / 2, root.y + root.h / 2, root.w / 2, root.h / 2];
@@ -53,21 +38,6 @@ export function mindWords(title, depth, marker) {
   const room = MIND_MARKERS[marker] ? MIND_TAPER.room : 0;
   const wide = Math.max(...lines.map((line) => textWidth(line, size)));
   return { w: Math.round(wide + 18 + room), h: Math.round(lines.length * size * TYPE.line + 8), shape: 'words', title: lines.join('\n'), size, room, marker };
-}
-
-/** A filled outline around a run of points, as wide at each point as `widthAt(k)` says. */
-export function mindTaper(points, widthAt) {
-  const normal = (k) => {
-    const [a, b] = [points[Math.max(0, k - 1)], points[Math.min(points.length - 1, k + 1)]];
-    const l = Math.hypot(b[0] - a[0], b[1] - a[1]) || 1;
-    return [-(b[1] - a[1]) / l, (b[0] - a[0]) / l];
-  };
-  const side = (sign) => points.map(([x, y], k) => {
-    const [nx, ny] = normal(k);
-    const half = (sign * widthAt(k)) / 2;
-    return [Math.round((x + nx * half) * 10) / 10, Math.round((y + ny * half) * 10) / 10];
-  });
-  return [...side(1), ...side(-1).reverse()];
 }
 
 /** The branch into an idea: from its parent's line end (or from under the centre's rim), curving to run on under its words, tapering. */

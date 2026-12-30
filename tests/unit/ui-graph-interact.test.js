@@ -24,6 +24,21 @@ import { createGraph } from '../../ui/index.js';
 const viewportOf = (host) => host.querySelector('.cloudcanvas-ui-graph-viewport');
 const reports = (log, name) => log.filter(([called]) => called === name);
 
+test('double presses cannot cross topics, disclosure controls or sessions', t => {
+  const opened = [];
+  const model = { ...MAP, layout: 'organic' };
+  const { node, control } = graphOf(t, model, { organicEditing: true, onOpen: id => opened.push(id) });
+  const press = (face, detail) => face.dispatchEvent(new MouseEvent('click', { bubbles: true, detail }));
+  press(node('copy'), 1); press(node('art'), 2);
+  press(node('art').querySelector('.cloudcanvas-ui-graph-toggle'), 1); press(node('art'), 2);
+  press(node('copy'), 1);
+  control.update({ ...model, selectedId: 'copy', sessionKey: 'fresh' });
+  press(node('copy'), 2);
+  assert.deepEqual(opened, []);
+  press(node('copy'), 1); press(node('copy'), 2);
+  assert.deepEqual(opened, ['copy']);
+});
+
 /** The view as the world's transform says it: `{x, y, k}`. */
 function viewOf(host) {
   const transform = host.querySelector('.cloudcanvas-ui-graph-world').style.getPropertyValue('transform');

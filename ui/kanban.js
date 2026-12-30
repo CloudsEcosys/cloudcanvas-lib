@@ -14,6 +14,10 @@
  * the target column's cards without the moved one - and the board shows the
  * model it is given, so a refused or failed move simply stays put. `canMove`
  * returning a string refuses with that reason, shown and announced.
+ * With `reorder: false`, the host sorts each column: only changes of column
+ * are proposed. The index on a cross-column move remains a hint, not a rank.
+ * `scrollable: true` keeps headings in view and scrolls each list separately,
+ * up to the column height set by --kanban-height (default 70dvh).
  *
  * KEYBOARD. One tab stop; arrows rove between cards, Enter opens one. Space
  * picks a card up: arrows then move it (Left/Right between columns, Up/Down
@@ -37,7 +41,7 @@ import { CONTROL_ATTR } from '../plugins/trait.js';
 import { reconcileKeyedList } from '../plugins/keyed-list.js';
 import { createLife, documentOf, el, itemIdOf, itemNodeOf, markSelected, uniqueId, uniqueItems } from './dom.js';
 import { trackDrag } from './drag.js';
-import { bindBoardKeys, cardNodes, focusCard, placeOf } from './kanban-keys.js';
+import { AUTO_ORDER, bindBoardKeys, cardNodes, focusCard, placeOf } from './kanban-keys.js';
 import { keepFocus } from './render.js';
 import { injectUiStyles } from './styles.js';
 
@@ -134,12 +138,11 @@ function normalize(model) {
 }
 
 /**
- * Leave focus right after a redraw. A heading that held it and is still a
- * control keeps it; any other focus the board had goes to the card with the
- * tab stop. Focus outside the board is not the board's.
+ * The host may add controls alongside the card button or below the heading.
+ * Preserve their focus across a keyed update; don't rove away from an editor.
  */
 function restoreFocus(board, held) {
-  const stays = held?.matches(`button.${CLASS}-label`) === true && board.root.contains(held);
+  const stays = held !== null && !held.matches(`.${CLASS}-card`) && board.root.contains(held);
   focusCard(board, board.state.focusId, { move: held !== null && !stays });
   if (stays) keepFocus(board.root, held);
 }
@@ -148,6 +151,8 @@ function render(board, model) {
   const columns = model.columns;
   board.model = model;
   board.root.setAttribute('aria-label', String(model.label ?? 'Board'));
+  if (model.scrollable === true) board.root.setAttribute('data-scrollable', '');
+  else board.root.removeAttribute('data-scrollable');
   const held = board.root.contains(board.doc.activeElement) ? board.doc.activeElement : null;
   reconcileKeyedList(board.lane, columns, {
     key: (column) => column.id, create: (column) => columnNode(board.doc, column),
@@ -173,8 +178,9 @@ function dropAt(board, point, draggedId) {
 }
 
 /** `true` when the move is allowed, otherwise the refusal text. */
-export function moveVerdict(canMove, cardId, fromId, toId) {
-  if (fromId === toId || typeof canMove !== 'function') return true;
+export function moveVerdict(canMove, cardId, fromId, toId, reorder = true) {
+  if (fromId === toId) return reorder === false ? AUTO_ORDER : true;
+  if (typeof canMove !== 'function') return true;
   const verdict = canMove(cardId, fromId, toId);
   if (verdict === true || verdict === undefined) return true;
   return typeof verdict === 'string' && verdict.trim() ? verdict : 'This move is not allowed.';
@@ -184,28 +190,48 @@ function clearDropMarks(board) {
   for (const node of board.lane.querySelectorAll('.is-drop-target, .is-refused')) node.classList.remove('is-drop-target', 'is-refused');
 }
 
+/** Lift the real item past the list's clip, without closing its gap or cloning host controls. */
+function lift(board, item) {
+  if (!board.model.scrollable) return null;
+  const { top, left, width, height } = item.getBoundingClientRect();
+  const gap = el(board.doc, 'li', { attrs: { 'aria-hidden': 'true' } });
+  gap.style.height = `${height}px`;
+  item.before(gap);
+  item.style.setProperty('--kanban-drag-top', `${top}px`);
+  item.style.setProperty('--kanban-drag-left', `${left}px`);
+  item.style.setProperty('--kanban-drag-width', `${width}px`);
+  return () => {
+    gap.remove();
+    for (const part of ['top', 'left', 'width']) item.style.removeProperty('--kanban-drag-' + part);
+  };
+}
+
 function bindPointer(board) {
   trackDrag(board.life, board.lane, {
     selector: `.${CLASS}-card`,
+    canStart: () => !board.state.grab,
     onStart(card, point) {
-      board.drag = { id: card.getAttribute('data-ui-id'), from: card.getAttribute('data-column-id'), origin: point, card };
-      card.closest('li').classList.add('is-dragging');
+      const item = card.closest('li');
+      board.drag = { id: card.getAttribute('data-ui-id'), from: card.getAttribute('data-column-id'), origin: point, item, release: lift(board, item) };
+      item.classList.add('is-dragging');
+      if (board.model.reorder === false) board.say(AUTO_ORDER);
     },
     onMove(point) {
       const drag = board.drag;
-      drag.card.closest('li')?.style.setProperty('transform', `translate(${point.x - drag.origin.x}px, ${point.y - drag.origin.y}px)`);
+      drag.item.style.setProperty('transform', `translate(${point.x - drag.origin.x}px, ${point.y - drag.origin.y}px)`);
       const lane = board.lane.getBoundingClientRect();
       if (point.x > lane.right - 32) board.lane.scrollLeft += 12;
       else if (point.x < lane.left + 32) board.lane.scrollLeft -= 12;
       clearDropMarks(board);
       const target = dropAt(board, point, drag.id);
-      if (target) target.section.classList.add(moveVerdict(board.callbacks.canMove, drag.id, drag.from, target.columnId) === true ? 'is-drop-target' : 'is-refused');
+      if (target) target.section.classList.add(board.verdict(drag.id, drag.from, target.columnId) === true ? 'is-drop-target' : 'is-refused');
     },
     onEnd(point) {
       const drag = board.drag;
       board.drag = null;
-      drag.card.closest('li')?.classList.remove('is-dragging');
-      drag.card.closest('li')?.style.removeProperty('transform');
+      drag.release?.();
+      drag.item.classList.remove('is-dragging');
+      drag.item.style.removeProperty('transform');
       clearDropMarks(board);
       const target = point ? dropAt(board, point, drag.id) : null;
       if (target) board.commit(drag.id, drag.from, target.columnId, target.index);
@@ -219,7 +245,8 @@ function bindPointer(board) {
  * @param {{onMove?: (cardId: string, columnId: string, index: number) => void,
  *   onActivate?: (cardId: string) => void,
  *   canMove?: (cardId: string, fromColumnId: string, toColumnId: string) => boolean|string}} [callbacks]
- * @returns {{update(model: {label?: string, selectedId?: string|null, columns?: Array<{id: string, label?: string, itemId?: string,
+ * @returns {{update(model: {label?: string, selectedId?: string|null, reorder?: boolean, scrollable?: boolean,
+ *   columns?: Array<{id: string, label?: string, itemId?: string,
  *   cards?: Array<{id: string, title?: string, detail?: string, time?: {iso: string, text: string, title?: string}, meta?: string, tone?: string}>}>}): void, destroy(): void}}
  */
 export function createKanban(host, callbacks = {}) {
@@ -232,11 +259,12 @@ export function createKanban(host, callbacks = {}) {
   root.append(lane);
   host.append(root);
   const board = { doc, life, root, lane, callbacks, model: { selectedId: null, columns: [] }, state: { focusId: null, grab: null },
-    drag: null, region: createLiveRegion(root), moveVerdict };
+    drag: null, region: createLiveRegion(root) };
   board.say = (text) => say(board.region, text);
   board.render = () => render(board, board.model);
+  board.verdict = (id, from, to) => moveVerdict(callbacks.canMove, id, from, to, board.model.reorder);
   board.commit = (cardId, from, to, index) => {
-    const verdict = moveVerdict(callbacks.canMove, cardId, from, to);
+    const verdict = board.verdict(cardId, from, to);
     if (verdict !== true) { board.say(verdict); board.render(); return false; }
     const here = placeOf(board, cardId);
     if (here && here.columnId === to && here.index === index) { board.render(); return false; }

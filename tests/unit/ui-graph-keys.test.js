@@ -21,6 +21,21 @@ import { MAP, graphOf } from './ui-graph-fixture.js';
 const focused = () => document.activeElement?.getAttribute?.('data-ui-id') ?? null;
 const press = (name, options) => key(document.activeElement, name, options);
 
+test('Open takes plain Enter once, never composition, edit or connect commands', t => {
+  const opened = [];
+  const { node, control, log } = graphOf(t, { ...MAP, layout: 'organic', selectedId: 'copy' },
+    { organicEditing: true, onOpen: id => opened.push(id) });
+  const face = node('copy');
+  key(face, 'Enter');
+  key(face, 'Enter', { repeat: true });
+  key(face, 'Enter', { isComposing: true });
+  key(face, 'Enter', { shiftKey: true });
+  assert.ok(control.command('connect', 'copy'));
+  key(node('art'), 'Enter');
+  assert.deepEqual(opened, ['copy']);
+  assert.deepEqual(log, [['onConnect', 'copy', 'art']]);
+});
+
 /*
  * Seen to fail on the stub, whose arrows went to the nearest node on the screen:
  *

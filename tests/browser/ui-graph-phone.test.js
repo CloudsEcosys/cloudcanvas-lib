@@ -41,6 +41,43 @@ if (!chromium) {
   const onPage = (body, query, device) => () => open(query, device).then(({ page, errors }) => body(page).then(() => assert.deepEqual(errors, [])).finally(() => page.close()));
   const log = (page) => page.evaluate(() => window.log);
 
+  test('compact topic toolbar is never clipped and activity disclosure does not fold the branch', onPage(async page => {
+    await page.evaluate(() => {
+      graph.destroy();
+      document.documentElement.style.fontSize = '125%';
+      document.documentElement.style.setProperty('--cc-type-md', '1rem');
+      window.graph = ui.createGraph(document.querySelector('#graph-host'), {
+        organicEditing: true, onAction: (id, name) => log.push([id, name]), onMenu: id => log.push([id, 'menu']),
+        onArrange: placements => log.push(['plan', 'place', Object.keys(placements)]),
+        onToggle: id => log.push([id, 'fold']), onLayout() {}, onAppearance() {}
+      });
+      const actions = ['Parent', 'Link', 'Child'].map(name => ({ id: name, label: '+ ' + name }));
+      actions.push({ id: 'info', label: 'ⓘ', ariaLabel: 'Info', title: 'Open details' });
+      graph.update({ layout: 'organic', selectedId: 'plan', actions, nodes: [
+        { id: 'plan', label: 'Project', activityCount: 4, childCount: 1, collapsed: true }
+      ] });
+    });
+    const tray = page.getByRole('toolbar', { name: 'Selected topic' });
+    for (const width of [390, 320]) {
+      await page.setViewportSize({ width, height: 844 });
+      assert.ok(await tray.evaluate(bar => bar.scrollWidth <= bar.clientWidth &&
+        [...bar.querySelectorAll('button')].every(button => {
+          const { width, height, left, right } = button.getBoundingClientRect();
+          return width >= 44 && height >= 44 && left >= 0 && right <= innerWidth;
+        })), 'every control has a visible touch target at ' + width);
+    }
+    await tray.getByRole('button', { name: 'Info' }).tap();
+    await tray.getByRole('button', { name: 'More actions' }).tap();
+    await page.locator('[data-graph-activities]').tap();
+    await page.getByRole('treeitem').press('Shift+Space');
+    await page.locator('.cloudcanvas-ui-graph-toggle').tap();
+    assert.deepEqual((await log(page)).map(entry => entry[1]), ['info', 'menu', 'activities', 'activities', 'fold']);
+    const root = await page.getByRole('treeitem').boundingBox();
+    const from = { x: root.x + root.width / 2, y: root.y + 15 };
+    await touchDrag(page, from, { x: from.x + 42, y: from.y - 105 });
+    assert.deepEqual((await log(page)).at(-1), ['plan', 'place', ['plan']]);
+  }));
+
   /**
    * What a finger finds on node `id`: its box, what is under the middle of its fold pill, and the box the link handle's
    * reach covers along the node's middle line and down the line through the middle of that reach (null: none).

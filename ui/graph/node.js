@@ -1,7 +1,7 @@
 /**
  * Written by Richard Christopher, Copyright 2026 NeoTec, LLC
  *
- * A graph node's face: a `role="treeitem"` box, one size for every node, with
+ * A graph node's face: a `role="treeitem"` box, sized by its layout, with
  * its whole title (two lines, then an ellipsis; the full title is its tooltip
  * and leads its name), a meta line - its status, its time as a `<time>`, and,
  * when it has children, their count, which is also the fold toggle - and a
@@ -40,18 +40,23 @@ function counted(labels, count) {
 function relationsOf(g, id) {
   const name = (other) => g.byId.get(other)?.label ?? other;
   const groups = { dependsOn: [], neededBy: [], relatedTo: [] };
-  for (const edge of g.state.edges) {
-    if (edge.kind === 'parent' || (edge.from !== id && edge.to !== id)) continue;
+  for (const edge of g.relations.get(id) ?? []) {
+    if (edge.kind === 'parent') {
+      if (g.state.layout && edge.to === id) (groups.alsoUnder ??= []).push(name(edge.from));
+      continue;
+    }
     const other = edge.from === id ? edge.to : edge.from;
     if (edge.kind === 'related') groups.relatedTo.push(name(other));
     else groups[edge.from === id ? 'dependsOn' : 'neededBy'].push(name(other));
   }
-  return Object.entries(groups).filter(([, names]) => names.length > 0).map(([phrase, names]) => `${g.labels[phrase]} ${names.join(', ')}`);
+  return Object.entries(groups).filter(([, names]) => names.length > 0).map(([phrase, names]) => `${g.labels[phrase] ?? 'also under'} ${names.join(', ')}`);
 }
 
 /** The node's whole name: its title, detail, status, time, children and links. */
 export function describeNode(g, node, count) {
-  const parts = [node.label, node.detail, node.status, node.time?.text, count > 0 ? counted(g.labels, count) : ''];
+  const activities = node.activityCount ? node.activityCount + (node.activityCount === 1 ? ' activity' : ' activities') : '';
+  const detail = node.detail || (g.state.organicEditing && activities);
+  const parts = [node.label, detail, node.priority, node.status, node.time?.text, count > 0 ? counted(g.labels, count) : ''];
   return [...parts.filter(Boolean), ...relationsOf(g, node.id)].join('; ');
 }
 
@@ -75,6 +80,30 @@ function writeToggle(g, toggle, node, count) {
   toggle.setAttribute('title', node.collapsed ? g.labels.expand : g.labels.collapse);
 }
 
+function writeCues(g, element, meta, node, count) {
+  const active = g.state.organicEditing && g.state.layout;
+  const visible = g.state.appearance?.density !== 'compact';
+  const row = count || node.activityCount || visible && node.time;
+  const dot = visible && (node.status || node.priority);
+  attribute(element, 'data-cues', active && !row ? (dot ? 'dot' : 'none') : '');
+  let activities = meta.children[3];
+  if (!active || !node.activityCount) {
+    activities?.remove();
+    element.removeAttribute('aria-keyshortcuts');
+    return;
+  }
+  if (!activities) {
+    activities = el(g.doc, 'span', { attrs: { 'data-graph-activities': '' } });
+    meta.append(activities);
+  }
+  const verb = node.activitiesOpen ? 'Hide' : 'Show';
+  const enabled = Boolean(g.callbacks.onAction);
+  activities.textContent = String(node.activityCount);
+  activities.setAttribute('data-open', String(node.activitiesOpen));
+  activities.setAttribute('title', enabled ? verb + ' activities · Shift+Space' : 'Activities');
+  attribute(element, 'aria-keyshortcuts', enabled ? 'Shift+Space' : '');
+}
+
 function writeTree(element, row, node, count) {
   element.setAttribute('aria-level', String(row.level));
   element.setAttribute('aria-posinset', String(row.position));
@@ -83,12 +112,35 @@ function writeTree(element, row, node, count) {
   else element.removeAttribute('aria-expanded');
 }
 
-/** Put a node's element at `point`, at the size every node is. */
+/** Position the entire node, including its hit area. */
 export function placeNode(element, point) {
   element.style.setProperty('--graph-x', `${point.x}px`);
   element.style.setProperty('--graph-y', `${point.y}px`);
-  element.style.setProperty('width', `${NODE_WIDTH}px`);
-  element.style.setProperty('height', `${NODE_HEIGHT}px`);
+  element.style.setProperty('width', `${point.width ?? NODE_WIDTH}px`);
+  element.style.setProperty('height', `${point.height ?? NODE_HEIGHT}px`);
+}
+
+function attribute(element, name, value) {
+  if (value === undefined || value === '') element.removeAttribute(name);
+  else element.setAttribute(name, String(value));
+}
+
+function writeAppearance(g, element, node, point) {
+  const [label, meta, handle] = element.children;
+  const status = meta.firstElementChild;
+  const advanced = g.state.layout;
+  attribute(element, 'data-depth', point.depth);
+  attribute(element, 'data-shape', point.shape);
+  if (advanced && node.emphasis) element.setAttribute('data-emphasis', '');
+  else element.removeAttribute('data-emphasis');
+  attribute(label, 'data-icon', advanced ? node.icon : '');
+  attribute(status, 'data-priority', advanced ? node.priority : '');
+  if (advanced && node.priority) status.hidden = false;
+  if (advanced) element.style.setProperty('--graph-branch', g.branchColor(point));
+  else element.style.removeProperty('--graph-branch');
+  handle.hidden = Boolean(advanced && (g.state.capabilities?.connect === false || node.capabilities.connect === false));
+  if (handle.hidden) handle.style.display = 'none';
+  else handle.style.removeProperty('display');
 }
 
 /** Fill a node's element from the model: its face, its name, its place in the tree and in the world. */
@@ -107,6 +159,10 @@ export function writeNode(g, element, row) {
   writeChip(status, node.status);
   writeTime(time, node.time);
   writeToggle(g, toggle, node, count);
+  writeCues(g, element, meta, node, count);
+  attribute(status, 'title', g.state.organicEditing ? [node.priority, node.status].filter(Boolean).join(' · ') : '');
   handle.setAttribute('title', g.labels.link);
-  placeNode(element, g.positions.get(row.id));
+  const point = g.positions.get(row.id);
+  writeAppearance(g, element, node, point);
+  placeNode(element, point);
 }

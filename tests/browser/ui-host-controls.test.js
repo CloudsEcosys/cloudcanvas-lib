@@ -83,6 +83,70 @@ if (!chromium) {
     assert.ok(mark.right <= label.left + 1 && mark.width > 8, `the icon (${mark.left} to ${mark.right}) is before the label (${label.left})`);
   }));
 
+  /** A sorted, bounded board in a host with an action beside its first card. */
+  async function openBoard(page) {
+    await page.evaluate(async () => {
+      const { createKanban } = await import('/ui/index.js');
+      const host = document.createElement('div');
+      document.body.prepend(host);
+      host.style.setProperty('--kanban-height', '214px');
+      const columns = ['Alpha', 'Beta'].map(id => ({ id, cards: Array.from({ length: 16 }, (_, i) => ({ id: id + i, title: id + i })) }));
+      window.moves = [];
+      const board = createKanban(host, { onMove: (id, target) => window.moves.push([id, target]) });
+      window.refreshBoard = () => board.update({ columns, reorder: false, scrollable: true });
+      window.refreshBoard();
+      const action = document.createElement('button');
+      action.textContent = 'Details';
+      host.querySelector('li').append(action);
+    });
+  }
+
+  test('kanban: actions survive updates and cancelled moves; lists scroll independently of their headings', onPage({ width: 800, height: 600 }, async page => {
+    await openBoard(page);
+    const list = page.locator('.cloudcanvas-ui-kanban-cards');
+    const header = page.locator('.cloudcanvas-ui-kanban-heading').first();
+    const action = page.getByRole('button', { name: 'Details' });
+    const card = page.getByRole('button', { name: 'Alpha0' });
+    assert.equal((await box(page.locator('.cloudcanvas-ui-kanban-column').first())).height, 214);
+    await action.focus();
+    await page.evaluate(() => window.refreshBoard());
+    assert.ok(await action.evaluate(button => button === document.activeElement));
+    await card.focus();
+    for (const key of ['Space', 'ArrowRight', 'Escape']) await page.keyboard.press(key);
+    assert.ok(await card.evaluate(button => button === document.activeElement));
+    assert.equal(await action.count(), 1);
+    const top = (await box(header)).top;
+    await page.keyboard.press('End');
+    assert.ok(await list.first().evaluate(node => node.scrollTop > 0));
+    assert.equal(await list.last().evaluate(node => node.scrollTop), 0);
+    assert.equal((await box(header)).top, top);
+  }));
+
+  test('kanban: a pointer cannot reorder a sorted list, but the card can cross the scroll clip', onPage({ width: 800, height: 600 }, async page => {
+    await openBoard(page);
+    const { left, top } = await box(page.getByRole('button', { name: 'Alpha0' }));
+    const x = left + 50, y = top + 10;
+    await page.mouse.move(x, y);
+    await page.mouse.down();
+    await page.mouse.move(x, y + 120, { steps: 4 });
+    assert.equal(await page.locator('.cloudcanvas-ui-kanban-column.is-refused').count(), 1);
+    await page.mouse.up();
+    assert.deepEqual(await page.evaluate(() => window.moves), []);
+    await page.mouse.move(x, y);
+    await page.mouse.down();
+    await page.mouse.move(x + 400, y, { steps: 8 });
+    const visible = await page.locator('.is-dragging').evaluate((item, point) => {
+      item.style.pointerEvents = 'auto';
+      const hit = item.contains(document.elementFromPoint(...point));
+      item.style.removeProperty('pointer-events');
+      return hit;
+    }, [x + 400, y]);
+    assert.ok(visible, 'dragged item paints over the destination');
+    await page.mouse.up();
+    assert.deepEqual(await page.evaluate(() => window.moves), [['Alpha0', 'Beta']]);
+    assert.equal(await page.locator('.cloudcanvas-ui-kanban-item.is-dragging, .cloudcanvas-ui-kanban-cards > [aria-hidden]').count(), 0);
+  }));
+
   test('confirmDialog: the host closes the question it asked: gone from the page, a no, and focus is back on what had it', onPage({ width: 600, height: 700 }, async (page) => {
     await page.locator('#info').focus();
     const answer = page.evaluate(() => window.ask({ title: 'Decline this invitation?', confirmLabel: 'Decline', danger: true }));

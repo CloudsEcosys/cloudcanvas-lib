@@ -10,9 +10,9 @@
  * cut at its first node. The forest is laid out left to right
  * (`layoutGraph`): a column per depth, a row per leaf in the model's order,
  * each parent centred on its children, each root's tree stacked under the
- * last. `related` and `depends-on` edges never move a node. Every node is
- * one size, so a position is a node's top-left corner.
+ * last. Optional layouts also return each node's width and height.
  */
+import { arrangeGraph } from './strategies.js';
 
 /** Node box size in world units, the pitch of the columns and rows, and the extra room between two roots' trees. */
 export const NODE_WIDTH = 208;
@@ -38,8 +38,14 @@ function nodeOf(node, ids) {
   if (typeof id !== 'string' || id.trim() === '' || ids.has(id)) throw new TypeError(`Invalid or duplicate graph node id: ${String(id)}`);
   ids.add(id);
   const count = Number(node.childCount);
+  const activities = Number(node.activityCount);
+  const activityCount = Number.isSafeInteger(activities) && activities > 0 ? activities : 0;
   return { id, label: text(node.label ?? id), detail: text(node.detail), status: text(node.status), tone: text(node.tone),
-    time: timeOf(node.time), childCount: Number.isInteger(count) && count > 0 ? count : null, collapsed: Boolean(node.collapsed) };
+    icon: text(node.icon).slice(0, 32), priority: text(node.priority).slice(0, 48), match: typeof node.match === 'boolean' ? node.match : undefined,
+    shape: text(node.shape), emphasis: Boolean(node.emphasis), width: node.width, height: node.height,
+    capabilities: node.capabilities && typeof node.capabilities === 'object' ? { ...node.capabilities } : {},
+    ...(activityCount ? { activityCount, activitiesOpen: Boolean(node.activitiesOpen) } : {}),
+    time: timeOf(node.time), childCount: Number.isInteger(count) && count > 0 ? count : activityCount ? 0 : null, collapsed: Boolean(node.collapsed) };
 }
 
 /** The model checked: unique string ids; each edge with its kind, or dropped when an end is missing or it loops on one node. */
@@ -59,11 +65,18 @@ export function normalizeGraph(nodes, edges) {
 /** Free every loop of parents at its first node in the model's order, which becomes a root. */
 function cutLoops(nodes, parent) {
   const order = new Map(nodes.map((node, index) => [node.id, index]));
+  const checked = new Set();
   for (const node of nodes) {
+    if (checked.has(node.id)) continue;
     const path = [];
     const seen = new Set();
     let at = node.id;
-    while (parent.has(at) && !seen.has(at)) { seen.add(at); path.push(at); at = parent.get(at); }
+    while (parent.has(at) && !checked.has(at)) {
+      checked.add(at);
+      seen.add(at);
+      path.push(at);
+      at = parent.get(at);
+    }
     if (!seen.has(at)) continue;
     const loop = path.slice(path.indexOf(at));
     parent.delete(loop.reduce((first, id) => (order.get(id) < order.get(first) ? id : first)));
@@ -87,11 +100,16 @@ export function forestOf(nodes, edges) {
 /** The forest's nodes depth first, each with its level and its place among its siblings: the order a reader walks. */
 export function treeRows(forest) {
   const rows = [];
-  const walk = (ids, level, parentId) => ids.forEach((id, index) => {
-    rows.push({ id, level, position: index + 1, size: ids.length, parentId });
-    walk(forest.children.get(id), level + 1, id);
-  });
-  walk(forest.roots, 1, null);
+  const stack = [];
+  function push(ids, level, parentId) {
+    for (let i = ids.length - 1; i >= 0; i--) stack.push({ id: ids[i], level, position: i + 1, size: ids.length, parentId });
+  }
+  push(forest.roots, 1, null);
+  while (stack.length) {
+    const row = stack.pop();
+    rows.push(row);
+    push(forest.children.get(row.id), row.level + 1, row.id);
+  }
   return rows;
 }
 
@@ -99,23 +117,29 @@ export function treeRows(forest) {
 export function layoutForest(forest) {
   const positions = new Map();
   let cursor = 0;
-  const place = (id, depth) => {
+  const pending = [];
+  function finish() {
+    const { id, level } = pending.pop();
     const kids = forest.children.get(id);
-    for (const kid of kids) place(kid, depth + 1);
     const y = kids.length === 0 ? cursor : (positions.get(kids[0]).y + positions.get(kids.at(-1)).y) / 2;
     if (kids.length === 0) cursor += ROW_GAP;
-    positions.set(id, { x: depth * LAYER_GAP, y });
-  };
-  forest.roots.forEach((root, index) => {
-    if (index > 0) cursor += ROOT_GAP;
-    place(root, 0);
-  });
+    positions.set(id, { x: (level - 1) * LAYER_GAP, y });
+  }
+  for (const row of treeRows(forest)) {
+    while (pending.length >= row.level) finish();
+    if (row.level === 1 && row.position > 1) cursor += ROOT_GAP;
+    pending.push(row);
+  }
+  while (pending.length) finish();
   return positions;
 }
 
 /** Positions for every node of a checked model (`normalizeGraph`): the left-to-right tree its `parent` edges make. */
-export function layoutGraph(nodes, edges) {
-  return layoutForest(forestOf(nodes, edges));
+export function layoutGraph(nodes, edges, options = {}) {
+  if (!options.layout) return layoutForest(forestOf(nodes, edges));
+  const state = { ...options, ...normalizeGraph(nodes, edges) };
+  const forest = forestOf(state.nodes, state.edges);
+  return arrangeGraph(forest, state, treeRows(forest)).positions;
 }
 
 const round = (value) => Math.round(value * 10) / 10;
@@ -154,12 +178,17 @@ export function edgePath(a, b) {
 }
 
 /** The box around every position, or null for an empty graph. */
-export function boundsOf(positions) {
-  const all = [...positions.values()];
-  if (all.length === 0) return null;
-  const xs = all.map((point) => point.x);
-  const ys = all.map((point) => point.y);
-  return { left: Math.min(...xs), top: Math.min(...ys), right: Math.max(...xs) + NODE_WIDTH, bottom: Math.max(...ys) + NODE_HEIGHT };
+export function boundsOf(positions, center = null) {
+  let left = Infinity, top = Infinity, right = -Infinity, bottom = -Infinity;
+  function include({ x, y, width = NODE_WIDTH, height = NODE_HEIGHT }) {
+    left = Math.min(left, x);
+    top = Math.min(top, y);
+    right = Math.max(right, x + width);
+    bottom = Math.max(bottom, y + height);
+  }
+  if (center) include(center);
+  for (const point of positions.values()) include(point);
+  return left === Infinity ? null : { left, top, right, bottom };
 }
 
 /**

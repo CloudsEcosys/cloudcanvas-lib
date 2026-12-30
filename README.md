@@ -52,6 +52,55 @@ Three properties hold across the kit:
 - **Text by default.** Contents render as text; a URL goes through `safeUrl`; markup reaches the DOM only
   through the engine's declared sinks ([the core's SECURITY.md](https://github.com/CloudsEcosys/cloudcanvas/blob/main/SECURITY.md)).
 
+## Interactive graph
+
+Import `createGraph` from `cloudcanvas-lib/ui`. Without a layout it retains the left-to-right tree and
+`onDropOn` behavior. Supplying a layout enables visual editing; dragging a topic **only moves its
+position**, even over another topic. A connection is a separate request through the handle or Connect.
+The graph never mutates or stores records, grants access, or interprets application actions.
+
+```js
+const model = {
+  label: 'Launch', layout: 'organic', centerLabel: 'Workspace',
+  nodes: [{ id: 'a', label: 'Explore' }, { id: 'b', label: 'Prototypes', status: 'Ready' }],
+  edges: [{ from: 'a', to: 'b', kind: 'parent' }]
+};
+const update = patch => graph.update(Object.assign(model, patch));
+const graph = createGraph(host, {
+  onLayout: (layout, orientation) => update({ layout, orientation }),
+  onAppearance: appearance => update({ appearance }),
+  onNodeStyle: (id, style) => update({ nodeStyles: { ...model.nodeStyles, [id]: style } }),
+  onSelection: (selectedIds, selectedId) => update({ selectedIds, selectedId })
+});
+update({});
+```
+
+- Layouts: `organic`, `radial`, `tree` (orientation `horizontal` or `vertical`), `network`. Multiple roots
+  can share an inert center. Each id has one topic; extra parents remain edges. Pass only authorized
+  nodes and edges (`parent`, `related`, `depends-on`). To fold, return the visible projection on `onToggle`.
+- Supply `placements` as an id → `{x,y}` object in world units; `onArrange(placements, layout)` returns
+  the new arrangement. Keep one per layout. Scope the host's viewport, folds and placements privately;
+  change `sessionKey` on account or workspace change to clear local interaction history.
+- `appearance`: optional `theme` (auto, dark, light), `palette` (color strings), `shape` (plain, round, box,
+  ellipse), `connector` (curve, line, elbow), `density` (compact, detail). Nodes may include `width`,
+  `height`, `priority`, `tone`, `time`, `icon`, `shape`, `emphasis`. With `onNodeStyle`, supply private
+  `nodeStyles` by id; the callback returns a shape/icon/emphasis override or null to reset.
+- `onSelection(ids, primary)` reports user choices. For a host-owned tray, send `selectedId` with
+  `actions: [{id,label,disabled?}]`; `onAction(topicId,actionId,{x,y})` requests the selected operation.
+  More, Shift+F10, touch hold and context click use `onMenu`. Omit callbacks for unavailable actions.
+  Set `capabilities` on the model or individual nodes to disable `create`, `sibling`, `connect`, `rename`
+  or `delete` with false; set model `capabilities.arrange` false to disable arrangement.
+- Insert/+ requests a child, Shift+Enter a sibling via `onCreate(id,'child'|'sibling')`. F2 opens rename;
+  `onRename(id,text)` may return false or reject to keep the draft. Escape cancels and Tab leaves.
+  Ctrl/Command-click toggles topics. Alt+arrows move the selection. Ctrl/Command+Z and Shift+Z
+  (with Ctrl/Command held) affect only this layout while the tree has focus.
+- `query` can be paired with explicit boolean `node.match` for host-side metadata results. F3 / Shift+F3
+  step between matches. To own the search field, supply `externalSearch: true` and `onSearchFocus`.
+- `graph.can(command, id?)` checks availability. `graph.command(command, argument?)` accepts `pan`, `box`,
+  `lasso`, `selectAll`, `clear`, `fitSelection`, `fitBranch`, `child`, `sibling`, `connect`, `rename`, `delete`,
+  `undo`, `redo`, `arrange`, `balance`, `reset`, `align` (left/center/right/top/middle/bottom), and
+  `distribute` (horizontal/vertical). `graph.fit()` frames the map. Call `graph.destroy()` on unmount.
+
 ## The add-ons
 
 One subpath each; an add-on imported but unused bundles to nothing (`sideEffects` allowlist). Sizes are
@@ -70,7 +119,7 @@ gzipped: what importing that subpath alone costs, the core code it reaches inclu
 | `cloudcanvas-lib/pan` | root camera gestures: drag, wheel, trackpad, pinch | 2.8 KB |
 | `cloudcanvas-lib/keyboard` | the root as one tab stop; arrows pan, rove, Enter/Space act | 2.4 KB |
 | `cloudcanvas-lib/menu` | the root's right-click menu: items by value or a registry, flyouts | 4.7 KB |
-| `cloudcanvas-lib/announce` | a polite live region for focus, edits and root changes | 1.3 KB |
+| `cloudcanvas-lib/announce` | a polite live region for focus, edits and root changes | 1.2 KB |
 | `cloudcanvas-lib/observe` | markup added later becomes blits | 8.4 KB |
 | `cloudcanvas-lib/motion` | an easing camera: `view()` flies, reduced motion respected | 2.9 KB |
 | `cloudcanvas-lib/types` | display widgets: `card`, `media`, `vector-pointer`, `raw` | 13.7 KB |
@@ -104,12 +153,14 @@ theme, tokens and primitives they read are the core's (`cloudcanvas/theme`, `clo
 
 | Subpath | What | gz |
 |---|---|---|
-| `cloudcanvas-lib/ui` | product-agnostic DOM controls: each `create<Name>(host, callbacks)` returns `{ update(model), destroy() }`, themed through `--cc-*` tokens; markdown, with maths (`renderMath`, MathML by the vendored [Temml](https://temml.org), MIT) loaded on the first equation (+72.2 KB) | 81.5 KB |
+| `cloudcanvas-lib/ui` | synchronous DOM controls: each `create<Name>(host, callbacks)` returns `{ update(model), destroy() }`, themed through `--cc-*` tokens; markdown, with maths (`renderMath`, MathML by the vendored [Temml](https://temml.org), MIT) loaded on the first equation (+72.2 KB) | 114.6 KB |
+| `cloudcanvas-lib/ui/base` | all controls except the graph; includes the scope picker, calendar, timeline and Kanban | 78.5 KB |
+| `cloudcanvas-lib/ui/graph` | `createGraph`, `GRAPH_LABELS` and `layoutGraph`; includes the common styles when loaded alone | 63.4 KB |
 | `cloudcanvas-lib/ui/testing` | the kit's minimal Node document (`installDocument`, `makeNode`) for testing kit controls | 2.2 KB |
 | `cloudcanvas-lib/sandbox/testing` | the save format's internals for tests (`readDocument`, `LOADER_FUNCTIONS`, `NODE_KEYS`, `V1_NODES_KEY`) | - |
 | `cloudcanvas-lib/diagrams` | twenty kinds of diagram (org chart, workflow, decision tree, ERD, network, Gantt, PERT, charts...) as pure data: `KINDS` says what each reads, `scene(name, input)` lays one out, `svg(name, input, title)` draws it framed as one SVG string | 146.1 KB |
 | `cloudcanvas-lib/diagrams/formats` | where the members of a set go (`stack`, `wall`, `columns`, `board`, `groups`, `grid`, `chain`, `tree`, `spiral`, `free`, catalogued in `FORMATS`) and what a drop there means (`dropOf`) | 2.3 KB |
-| `cloudcanvas-lib/world` | board widgets from plain data: slotted cards, sections, tables with totals, any diagram, a dataset laid out by a format, a parametric 3D scene and an integration card; `registerWorldWidgets()` defines them all | 170.0 KB |
+| `cloudcanvas-lib/world` | board widgets from plain data: slotted cards, sections, tables with totals, any diagram, a dataset laid out by a format, a parametric 3D scene and an integration card; `registerWorldWidgets()` defines them all | 170.1 KB |
 | `cloudcanvas-lib/voxels` | a layered block world on the GPU, of a set size or endless ([below](#voxels)) | 7.7 KB |
 
 **Pins** (`cloudcanvas-lib/diagrams`). The pin is the top-left of the bounding box of everything drawn for the item
@@ -121,6 +172,47 @@ moved with its pinned item. In ERD a pin holds the box's y; the box stays in its
 A workflow parallel bar holds the coordinate across its direction and follows the steps it joins along it (dir
 down: its y holds, its x follows; dir right: its x holds, its y follows). A pin on a workflow annotation is ignored.
 Network takes no pins yet. With pins a workflow or PERT diagram is drawn 1 to 4 times, without pins once.
+
+### Scope picker
+
+`createScopePicker(host, callbacks)` from `cloudcanvas-lib/ui` combines a hierarchy, recent choices and
+independent multi-select filters. A host supplies the data and answers requests with `update(model)`.
+The control owns its open state, disclosures, search draft and focus. It also has `open()`, `close()`
+and `destroy()`. For example, with a container named `host`:
+
+```js
+import { createScopePicker } from 'cloudcanvas-lib/ui';
+
+const path = ['Archive', 'Prints', 'Maps', 'Coast', 'North', 'Harbor'].map((label, i) => ({ id: String(i), label }));
+const tree = path.reduceRight((children, item) => [{ ...item, children }], []);
+const media = [{ id: 'ink', label: 'Ink', count: 9 }, { id: 'paper', label: 'Paper', count: 0 }];
+let model = { tree, trail: path, recents: [path.at(-1)], chips: [], groups: [{ id: 'media', label: 'Media', items: media }] };
+const show = (changes) => { model = { ...model, ...changes }; picker.update(model); };
+const remove = (id) => show({ chips: model.chips.filter((item) => item.id !== id) });
+const picker = createScopePicker(host, {
+  onPick(id) {
+    const index = path.findIndex((step) => step.id === id);
+    if (index >= 0) return show({ trail: path.slice(0, index + 1) });
+    const item = media.find((entry) => entry.id === id);
+    if (model.chips.includes(item)) remove(id);
+    else show({ chips: [...model.chips, item] });
+  },
+  onRemove: remove,
+  onQuery: (query) => show({ query }),
+  onClear: () => show({ trail: [], chips: [], query: '' })
+});
+picker.update(model);
+```
+
+- Items have `id`, `label`, optional `count`, `description`, `selected` and, in the tree, `children`. Use unique
+  nonempty string IDs across the tree and choices, one per occurrence even for a shared item under two parents.
+  New branches start open. The last `trail` step is the current location; thin steps reveal ancestors in pairs.
+- Supply `recents` newest first (three shown) and `chips` oldest first (two shown until expanded). The optional
+  `query` has its own chip: removing it requests `onQuery('')`. The field searches available choices, including
+  closed branches. Arrows and Enter pick a hit; **Search content** requests a query, even without a hit.
+- `label` names the trigger and panel. To offer independent grouping and sorting, provide `groupOptions`
+  and `sortOptions` as items, `groupBy` and `sortBy` as IDs, and `onGroup(id)` and `onSort(id)`. Choosing
+  **None** reports `null`. Ordering, filtering host records and persistence remain the host's.
 
 ## Voxels
 
@@ -161,6 +253,18 @@ core imported by specifier, so a page needs an import map for `cloudcanvas`), `c
 and `cloudcanvas-ui.esm.js` (the UI kit), both with the core external, `cloudcanvas-temml.esm.js`, the maths
 engine the UI kit loads from beside itself on the first equation, and `cloudcanvas.board.iife.js`, the
 self-contained board runtime a static export loads from `file://`.
+
+For a graph only some visitors open, import `cloudcanvas-lib/ui/base` up front and
+`await import('cloudcanvas-lib/ui/graph')` on first use. On a static host, serve
+`cloudcanvas-ui-base.esm.js` and `cloudcanvas-ui-graph.esm.js` beside their common
+`cloudcanvas-ui-shared.esm.js` and the lazy maths engine. Keep the core imports
+(`cloudcanvas/kernel` and `cloudcanvas/log`) mapped to one installation. The two
+entry sizes above are standalone; `npm run size` also reports the incremental transfer.
+
+No import injects CSS. For a nonce policy, call the base's `injectUiStyles(document, { nonce })`
+before mounting controls: the graph and maths reuse that nonce. The graph can also start
+alone via `injectGraphStyles`. For a separate stylesheet concatenate the base's `UI_CSS`
+and the graph's `GRAPH_CSS`, or use the full entry's combined `UI_CSS`.
 
 ## Repositories
 

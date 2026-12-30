@@ -8,6 +8,7 @@
 import { setTabStop } from './roving.js';
 
 const CARD = '.cloudcanvas-ui-kanban-card';
+export const AUTO_ORDER = 'Card order is automatic. Move to a different column.';
 
 /** Every card button, in column then card order. */
 export function cardNodes(board) {
@@ -74,8 +75,10 @@ function preview(board) {
   list.insertBefore(card.parentNode, others[grab.index] ?? null);
   card.focus();
   const { column } = columnAt(board, grab.columnId);
-  const where = `${String(column.label ?? column.id)}, position ${grab.index + 1} of ${others.length + 1}`;
+  const position = board.model.reorder === false ? '' : `, position ${grab.index + 1} of ${others.length + 1}`;
+  const where = String(column.label ?? column.id) + position;
   const refusal = board.verdict(grab.id, grab.from, grab.columnId);
+  for (const old of board.lane.querySelectorAll('.is-refused')) old.classList.remove('is-refused');
   section.classList.toggle('is-refused', refusal !== true);
   board.say(refusal === true ? where : `${where}. ${refusal}`);
 }
@@ -88,8 +91,9 @@ function moveInHand(board, key) {
     if (!next) return;
     grab.columnId = next.id;
     const size = next.cards.filter((card) => card.id !== grab.id).length;
-    grab.index = Math.min(grab.index, size);
+    grab.index = Math.min(board.model.reorder === false ? grab.start : grab.index, size);
   } else {
+    if (board.model.reorder === false) { board.say(AUTO_ORDER); return; }
     const size = columnAt(board, grab.columnId).column.cards.filter((card) => card.id !== grab.id).length;
     grab.index = Math.max(0, Math.min(size, grab.index + (key === 'ArrowDown' ? 1 : -1)));
   }
@@ -100,22 +104,30 @@ function endGrab(board, drop) {
   const grab = board.state.grab;
   board.state.grab = null;
   for (const node of board.lane.querySelectorAll('.is-grabbed, .is-refused')) node.classList.remove('is-grabbed', 'is-refused');
-  if (drop && board.commit(grab.id, grab.from, grab.columnId, grab.index)) board.say(`Dropped ${titleOf(board, grab.id)}.`);
-  else if (!drop) { board.render(); board.say('Move cancelled.'); }
+  // Reconcile from the real column, not a temporary preview. Otherwise cancel
+  // would recreate the card and discard any actions its host placed beside it.
+  if (grab.home !== grab.item.parentNode) grab.home.append(grab.item);
+  if (!drop) { board.render(); board.say('Move cancelled.'); }
+  else if (board.commit(grab.id, grab.from, grab.columnId, grab.index)) {
+    const words = board.model.reorder === false ? 'Move requested for' : 'Dropped';
+    board.say(`${words} ${titleOf(board, grab.id)}.`);
+  }
   focusCard(board, grab.id, { move: true });
 }
 
 function startGrab(board, cardId, card) {
   const place = placeOf(board, cardId);
   if (!place) return;
-  board.state.grab = { id: cardId, from: place.columnId, columnId: place.columnId, index: place.index };
-  card.parentNode.classList.add('is-grabbed');
-  board.say(`Picked up ${titleOf(board, cardId)}. Arrow keys move it, Space drops it, Escape cancels.`);
+  const item = card.parentNode;
+  board.state.grab = { id: cardId, from: place.columnId, ...place, start: place.index, item, home: item.parentNode };
+  item.classList.add('is-grabbed');
+  const keys = board.model.reorder === false ? 'Card order is automatic. Left and Right change columns' : 'Arrow keys move it';
+  board.say(`Picked up ${titleOf(board, cardId)}. ${keys}, Space drops it, Escape cancels.`);
 }
 
 function onKeyDown(board, event) {
   const card = event.target.closest?.(CARD);
-  if (!card) return;
+  if (!card || board.drag) return;
   const cardId = card.getAttribute('data-ui-id');
   const arrows = ['ArrowLeft', 'ArrowRight', 'ArrowUp', 'ArrowDown'];
   if (event.repeat && (event.key === ' ' || event.key === 'Enter')) { event.preventDefault(); return; }
@@ -136,7 +148,6 @@ function onKeyDown(board, event) {
 
 /** Wire the board's keys; Space is claimed on release too, so no browser clicks the card after a pick-up. */
 export function bindBoardKeys(board) {
-  board.verdict = (cardId, from, to) => board.moveVerdict(board.callbacks.canMove, cardId, from, to);
   board.life.on(board.lane, 'keydown', (event) => onKeyDown(board, event));
   board.life.on(board.lane, 'keyup', (event) => {
     if (event.key === ' ' && event.target.closest?.(CARD)) event.preventDefault();

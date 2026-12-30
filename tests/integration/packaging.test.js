@@ -37,7 +37,8 @@ const INTERNAL_ADDONS = Object.freeze([
 
 /** The kit, its groups, the UI kit, the defaults, the add-on CSS and the diagrams, ahead of the add-ons. */
 const KIT_ENTRIES = Object.freeze([
-  'index', 'coerce', 'forms', 'display', 'components', 'archetypes', 'sandbox', 'sandbox/testing', 'ui', 'ui/testing', 'defaults', 'graphics',
+  'index', 'coerce', 'forms', 'display', 'components', 'archetypes', 'sandbox', 'sandbox/testing',
+  'ui', 'ui/base', 'ui/graph', 'ui/testing', 'defaults', 'graphics',
   'diagrams', 'diagrams/formats', 'world', 'voxels'
 ]);
 
@@ -64,6 +65,8 @@ const gzip = (bytes) => zlib.gzipSync(bytes, { level: 9 }).length;
 test('exports - the kit entries, then one subpath per public add-on; no internal helper', () => {
   assert.equal(manifest.exports['.'], './index.js');
   assert.equal(manifest.exports['./ui'], './ui/index.js');
+  assert.equal(manifest.exports['./ui/base'], './ui/base.js');
+  assert.equal(manifest.exports['./ui/graph'], './ui/graph.js');
   assert.equal(manifest.exports['./ui/testing'], './ui/testing/index.js');
   assert.equal(manifest.exports['./defaults'], './defaults.js');
   assert.equal(manifest.exports['./graphics'], './plugins/styles.js');
@@ -92,7 +95,7 @@ test('exports - the built bundles resolve through the ./dist/* pattern', () => {
 });
 
 test('tree-shaking - every add-on subpath (and the UI kit) imported but unused bundles to 0 bytes', async () => {
-  const shaken = [...PUBLIC_ADDONS, 'ui'].map((name) => `${manifest.name}/${name}`);
+  const shaken = [...PUBLIC_ADDONS, 'ui', 'ui/base', 'ui/graph'].map((name) => `${manifest.name}/${name}`);
   for (const specifier of shaken) {
     assert.equal((await bundle(`import '${specifier}';`)).length, 0, `import '${specifier}' kept code`);
     assert.equal((await bundle(`import * as unused from '${specifier}';`)).length, 0, `namespace ${specifier} kept code`);

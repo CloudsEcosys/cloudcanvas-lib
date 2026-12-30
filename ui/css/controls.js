@@ -123,8 +123,30 @@ export const UI_CONTROLS_CSS = `${LIVE_REGION_CSS}/* ------------------ UI KIT: 
   border-radius: var(--cc-radius-sm, 6px);
   cursor: pointer;
 }
-.cloudcanvas-ui-results-option[aria-selected="true"], .cloudcanvas-ui-results-option:hover { background: var(--cc-ui-selected, var(--cc-btn-bg-hover, rgba(56, 189, 248, 0.22))); }
+/* The wash is the highlight's. In a list of one that is also the option aria-selected names; in a list of many, aria-selected is a pick, drawn by its mark. */
+.cloudcanvas-ui-results-option:is(.is-highlighted, :hover) { background: var(--cc-ui-selected, var(--cc-btn-bg-hover, rgba(56, 189, 248, 0.22))); }
 .cloudcanvas-ui-results-detail { font-size: var(--cc-type-sm, 12px); color: var(--cc-text-muted, #94a3b8); }
+/* A mark or a count takes a column of its own either side of the words; an option with neither keeps the one column it had. */
+.cloudcanvas-ui-results-option:is(.is-pickable, .is-counted) { grid-template-columns: auto minmax(0, 1fr) auto; align-items: center; }
+.cloudcanvas-ui-results-option:is(.is-pickable, .is-counted) > :is(.cloudcanvas-ui-results-label, .cloudcanvas-ui-results-detail) { grid-column: 2; }
+.cloudcanvas-ui-results-mark { display: inline-flex; width: 1em; grid-column: 1; grid-row: 1 / span 2; margin-inline-end: var(--cc-space-2, 8px); }
+.cloudcanvas-ui-results-mark > .cloudcanvas-ui-icon { width: 1em; height: 1em; }
+.cloudcanvas-ui-results-option[aria-selected="false"] > .cloudcanvas-ui-results-mark { visibility: hidden; }
+.cloudcanvas-ui-results-count {
+  grid-column: 3;
+  grid-row: 1 / span 2;
+  margin-inline-start: var(--cc-space-2, 8px);
+  font-size: var(--cc-type-xs, 11px);
+  font-variant-numeric: tabular-nums;
+  color: var(--cc-text-muted, #94a3b8);
+}
+.cloudcanvas-ui-results-group { display: grid; gap: 2px; }
+.cloudcanvas-ui-results-heading {
+  padding: var(--cc-space-2, 8px) var(--cc-space-2, 8px) var(--cc-space-1, 4px);
+  font-size: var(--cc-type-xs, 11px);
+  font-weight: var(--cc-weight-semibold, 600);
+  color: var(--cc-text-muted, #94a3b8);
+}
 .cloudcanvas-ui-results-empty { margin: 0; padding: var(--cc-space-2, 8px); color: var(--cc-text-muted, #94a3b8); }
 
 .cloudcanvas-ui-status { display: flex; flex-wrap: wrap; align-items: center; gap: var(--cc-space-2, 8px); }

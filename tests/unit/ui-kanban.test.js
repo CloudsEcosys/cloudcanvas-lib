@@ -91,6 +91,34 @@ test('keyboard move: Escape puts it back; a refusal is announced and nothing is 
   assert.match(host.querySelector('.cloudcanvas-live-region').textContent, /Finish it first/);
 });
 
+test('automatic order: keyboard never previews or reports a rank, but still asks before changing columns', (t) => {
+  const { host, card, kanban, moves } = board(t, { canMove: (_, from, to) => to !== 'done' || 'Needs review' });
+  const spoken = () => host.querySelector('.cloudcanvas-live-region').textContent;
+  const order = () => [...host.querySelectorAll('button')].map(button => button.dataset.uiId);
+  const press = (...keys) => keys.forEach(name => key(document.activeElement, name));
+  kanban.update({ ...MODEL, reorder: false });
+  card('b').focus();
+  press(' ');
+  assert.match(spoken(), /automatic.*Left and Right/);
+  press('ArrowUp');
+  assert.deepEqual(order(), ['a', 'b', 'c']);
+  assert.doesNotMatch(spoken(), /position/);
+  press('Enter');
+  assert.deepEqual(moves, []);
+  assert.match(spoken(), /automatic/);
+  press(' ', 'ArrowRight', 'ArrowRight', 'Enter');
+  assert.match(spoken(), /Needs review/);
+  assert.deepEqual(moves, []);
+  press(' ', 'ArrowRight');
+  assert.equal(spoken(), 'Doing');
+  press('ArrowUp', 'Enter');
+  assert.deepEqual(moves, [['b', 'doing', 1]]);
+  assert.doesNotMatch(spoken(), /Dropped|position/);
+  kanban.update(MODEL);
+  press(' ', 'ArrowUp', 'Enter');
+  assert.deepEqual(moves[1], ['b', 'todo', 0], 'manual order remains the default');
+});
+
 test('pointer drag: past the threshold, a drop over another column reports the index there', (t) => {
   const { card, moves, host, kanban } = board(t);
   const done = host.querySelector('[data-column-id="done"]');

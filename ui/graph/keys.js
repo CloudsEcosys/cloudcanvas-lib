@@ -5,7 +5,7 @@
  * tree does and the selection goes with them: Up and Down to the sibling
  * before or after, Right into the first child (a folded node is opened
  * instead), Left up to the parent (an open node is folded instead), Home and
- * End to the first and last node. Enter opens (`onActivate`), `+` or Insert
+ * End to the first and last node. Enter opens (`onOpen` or `onActivate`), `+` or Insert
  * adds a child (`onAdd`), Delete or Backspace removes (`onDelete`), Space
  * folds or opens (`onToggle`), the menu key or Shift+F10 asks for the menu
  * under the node (`onMenu`), `/` goes to the search box and `0` fits. A verb
@@ -13,6 +13,10 @@
  * a widget whose focus roves must not trap the key that leaves it. The "more"
  * button inside the selected node (`./more.js`) is a button, and its keys are
  * its own.
+ *
+ * An explicit layout opts in to editing. Shift+arrows extend selection;
+ * Alt+arrows move it without changing a parent. Ctrl/Command+Z and redo are
+ * private to that layout while the tree has focus, never record Undo.
  */
 import { isMore } from '../item-more.js';
 import { treeStep } from './layout.js';
@@ -28,12 +32,12 @@ function toggle(g, id, collapsed) {
 }
 
 /** An arrow, Home or End: fold, open or move along the tree. Always the graph's, even where there is nowhere to go. */
-function moveKey(g, id, key) {
+function moveKey(g, id, key, extend) {
   const open = g.countOf(id) > 0 && !g.byId.get(id).collapsed;
   if (key === 'ArrowRight' && !open && toggle(g, id, false)) return;
   if (key === 'ArrowLeft' && open && toggle(g, id, true)) return;
   const next = treeStep(g.forest, g.rows, id, key);
-  if (next !== null) g.select(next, { focus: true });
+  if (next !== null) g.select(next, { focus: true, extend });
 }
 
 /** The menu under node `id`, where a menu opened from the keyboard is put. */
@@ -47,6 +51,10 @@ function verbOf(g, id, event, element) {
   const cb = g.callbacks;
   const menu = event.key === 'ContextMenu' || (event.key === 'F10' && event.shiftKey);
   if (menu) return cb.onMenu ? () => cb.onMenu(id, menuPoint(element)) : null;
+  if (event.key === 'Enter' && cb.onOpen) return () => {
+    event.stopPropagation();
+    if (!event.repeat && !event.shiftKey && !g.state.connectId) cb.onOpen(id);
+  };
   if (event.key === 'Enter') return cb.onActivate ? () => cb.onActivate(id) : null;
   if (event.key === '+' || event.key === 'Insert') return cb.onAdd ? () => cb.onAdd(id) : null;
   if (event.key === 'Delete' || event.key === 'Backspace') return cb.onDelete ? () => cb.onDelete(id) : null;
@@ -56,15 +64,65 @@ function verbOf(g, id, event, element) {
   return null;
 }
 
+/** Take the editor's own keys, never dispatching an omitted host command. */
+function editKey(g, id, event) {
+  const { key, shiftKey } = event;
+  if (event.altKey) return nudge(g, id, event);
+  if (event.ctrlKey || event.metaKey) return chord(g, id, event);
+  if (key === 'Escape' && !g.drag && g.state.tool === 'pan' && g.state.selectedIds.size > 1) {
+    g.select(id, { focus: true });
+    return true;
+  }
+  let name;
+  if (key === 'Enter' && g.state.connectId) name = 'connect';
+  else if (key === 'Enter' && shiftKey) name = 'sibling';
+  else if (key === ' ' && shiftKey && g.editor.can('activities', id)) name = 'activities';
+  else if (key === '+' || key === 'Insert') name = 'child';
+  else if (key === 'F2') name = 'rename';
+  else if (key === 'Delete' || key === 'Backspace') name = 'delete';
+  if (!name) return false;
+  if (!event.repeat) g.editor.command(name, id);
+  return true;
+}
+
+function nudge(g, id, event) {
+  const distance = event.shiftKey ? 1 : 8;
+  switch (event.key) {
+    case 'ArrowLeft': return g.editor.nudge(id, -distance, 0);
+    case 'ArrowRight': return g.editor.nudge(id, distance, 0);
+    case 'ArrowUp': return g.editor.nudge(id, 0, -distance);
+    case 'ArrowDown': return g.editor.nudge(id, 0, distance);
+    default: return false;
+  }
+}
+
+function chord(g, id, event) {
+  switch (event.key.toLowerCase()) {
+    case 'a': g.editor.command('selectAll'); break;
+    case ' ': g.select(id, { toggle: true, focus: false }); break;
+    case 'z': return g.editor.command(event.shiftKey ? 'redo' : 'undo') || !g.state.organicEditing;
+    case 'y': return g.editor.command('redo') || !g.state.organicEditing;
+    default: return false;
+  }
+  return true;
+}
+
 /** Handle a key pressed on one of the graph's nodes. */
 export function onGraphKey(g, event) {
   const element = event.target.closest?.(`.${NODE_CLASS}`);
-  if (!element || !g.nodeLayer.contains(element) || isMore(event.target) || event.altKey || event.ctrlKey || event.metaKey) return;
+  if (!element || !g.nodeLayer.contains(element) || isMore(event.target) || event.defaultPrevented || event.isComposing) return;
+  if (g.callbacks.onOpen && event.target !== element && event.target.closest('button, input, textarea, [contenteditable]')) return;
   const id = element.getAttribute('data-ui-id');
-  if (!g.byId.has(id)) return;
+  if (!g.byId.has(id) || g.drag && g.state.layout) return;
+  if (g.state.layout && editKey(g, id, event)) {
+    event.preventDefault();
+    event.stopPropagation();
+    return;
+  }
+  if (event.altKey || event.ctrlKey || event.metaKey) return;
   if (MOVES.has(event.key)) {
     event.preventDefault();
-    moveKey(g, id, event.key);
+    moveKey(g, id, event.key, Boolean(g.state.layout && event.shiftKey));
     return;
   }
   const verb = verbOf(g, id, event, element);

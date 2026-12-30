@@ -59,6 +59,30 @@ function bindMinimap(g, map) {
   g.life.on(map.element, 'pointercancel', release);
 }
 
+function smallBox(g, id, point) {
+  return svg(g.doc, 'rect', {
+    x: point.x, y: point.y, width: point.width ?? NODE_WIDTH, height: point.height ?? NODE_HEIGHT, rx: 8,
+    class: `${PART}-node${id === g.state.selectedId ? ' is-selected' : ''}`
+  });
+}
+
+/** One vector instead of a DOM element per topic. Reuse on selection changes. */
+function compactMap(g, map, nodes) {
+  if (map.drawn !== g.positions) {
+    const runs = [];
+    for (const { x, y, width, height } of g.positions.values()) {
+      runs.push(`M${Math.round(x)} ${Math.round(y)}h${width}v${height}h-${width}Z`);
+    }
+    nodes.replaceChildren(svg(g.doc, 'path', { class: `${PART}-node`, d: runs.join('') }));
+    map.drawn = g.positions;
+  }
+  map.selection?.remove();
+  const id = g.state.selectedId;
+  if (!g.positions.has(id)) return;
+  map.selection = smallBox(g, id, g.positions.get(id));
+  nodes.append(map.selection);
+}
+
 /**
  * The minimap of graph `g`: `drawNodes()` after a layout, `drawView()` after the view moves.
  * @returns {{element: HTMLElement, drawNodes(): void, drawView(): void}}
@@ -73,17 +97,19 @@ export function createMinimap(g) {
   element.hidden = true;
   const map = { element, box: null };
   map.drawNodes = () => {
-    const bounds = boundsOf(g.positions ?? new Map());
+    const bounds = boundsOf(g.positions, g.center);
+    map.bounds = bounds;
     map.box = bounds && { left: bounds.left - MARGIN, top: bounds.top - MARGIN, right: bounds.right + MARGIN, bottom: bounds.bottom + MARGIN };
     if (map.box) picture.setAttribute('viewBox', `${map.box.left} ${map.box.top} ${map.box.right - map.box.left} ${map.box.bottom - map.box.top}`);
-    nodes.replaceChildren(...[...(g.positions ?? new Map())].map(([id, point]) => svg(g.doc, 'rect', {
-      x: point.x, y: point.y, width: NODE_WIDTH, height: NODE_HEIGHT, rx: 8,
-      class: `${PART}-node${id === g.state.selectedId ? ' is-selected' : ''}`
-    })));
+    if (g.state.layout && g.positions.size > 280) compactMap(g, map, nodes);
+    else {
+      map.drawn = null;
+      nodes.replaceChildren(...[...g.positions].map(([id, point]) => smallBox(g, id, point)));
+    }
   };
   map.drawView = () => {
     const rect = g.viewport.getBoundingClientRect();
-    const bounds = boundsOf(g.positions ?? new Map());
+    const bounds = map.bounds;
     element.hidden = !bounds || !(rect.width > 0) || !(rect.height > 0) || fitsInView(g, bounds, rect);
     if (element.hidden) return;
     const { x, y, k } = g.view;
@@ -92,7 +118,7 @@ export function createMinimap(g) {
     const top = Math.max(box.top, -y / k);
     const seen = { x: left, y: top, width: Math.min(box.right, (rect.width - x) / k) - left, height: Math.min(box.bottom, (rect.height - y) / k) - top };
     frame.setAttribute('visibility', seen.width > 0 && seen.height > 0 ? 'visible' : 'hidden');
-    for (const [name, value] of Object.entries(seen)) frame.setAttribute(name, String(Math.round(Math.max(0, value))));
+    for (const [name, value] of Object.entries(seen)) frame.setAttribute(name, String(Math.round(name === 'x' || name === 'y' ? value : Math.max(0, value))));
   };
   bindMinimap(g, map);
   return map;

@@ -1,22 +1,26 @@
 /**
  * Written by Richard Christopher, Copyright 2026 NeoTec, LLC
- *
- * What the graph and the tree mark the same way: whether an item's label
- * holds the search (what does not is dimmed), and the one item a drag is over
- * (lit as its drop target). The tree takes them from here, so the two cannot
- * drift apart.
  */
+export { matchesQuery, setDropTarget } from '../marks.js';
 
-/** Whether `label` holds `query`, case aside; an empty query matches everything. */
-export function matchesQuery(label, query) {
-  const wanted = String(query ?? '').trim().toLowerCase();
-  return wanted === '' || String(label).toLowerCase().includes(wanted);
-}
-
-/** Light `target` as the drop target of `drag` (`{target}`), and only it; null lights none. */
-export function setDropTarget(drag, target) {
-  if (target === drag.target) return;
-  drag.target?.classList.remove('is-drop-target');
-  target?.classList.add('is-drop-target');
-  drag.target = target;
+/** A host can mark matches in the authorized metadata it chose not to display.
+ * Follow every real parent edge, including secondary paths. Each id is visited
+ * at most once, even with a cycle or many paths to the same result. */
+export function searchPaths(nodes, edges, query, supplied) {
+  const wanted = query.trim().toLowerCase();
+  if (!wanted) return null;
+  const matches = new Set();
+  for (const node of nodes) {
+    const hit = supplied && typeof node.match === 'boolean' ? node.match : node.label.toLowerCase().includes(wanted);
+    if (hit) matches.add(node.id);
+  }
+  const parents = new Map();
+  for (const { from, to, kind } of edges) {
+    if (kind !== 'parent') continue;
+    if (!parents.has(to)) parents.set(to, []);
+    parents.get(to).push(from);
+  }
+  const path = new Set(matches);
+  for (const id of path) for (const parent of parents.get(id) ?? []) path.add(parent);
+  return { matches, path };
 }

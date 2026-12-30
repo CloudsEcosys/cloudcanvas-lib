@@ -221,6 +221,46 @@ test('results: a listbox that roves and activates; attached to a field it drives
   results.destroy();
 });
 
+test('results: grouped multi-picks keep selection separate from focus, even across headings and updates', (t) => {
+  const host = mount(t);
+  const picked = [];
+  const list = createResults(host, { onActivate: (id) => picked.push(id) });
+  const items = [
+    { id: 'one', label: 'One', heading: true }, { id: 'one', label: 'A', count: 0 },
+    { id: 'two', label: 'Two', heading: true }, { id: 'two', label: 'B', count: 14 }
+  ];
+  list.update({ items, picked: ['one'] });
+  const box = host.querySelector('[role="listbox"]');
+  const [a, b] = box.querySelectorAll('[role="option"]');
+  assert.equal(box.getAttribute('aria-multiselectable'), 'true');
+  assert.equal(box.querySelectorAll('[role="group"]').length, 2);
+  assert.equal(a.textContent, 'A0');
+  box.querySelector('.cloudcanvas-ui-results-heading').click();
+  key(a, 'ArrowDown');
+  assertSame(document.activeElement, b);
+  key(b, ' ');
+  a.click();
+  key(document.activeElement, 'Enter');
+  assert.deepEqual(picked, ['two', 'one', 'one']);
+  assert.equal(a.getAttribute('aria-selected'), 'true');
+  assert.equal(b.getAttribute('aria-selected'), 'false');
+  const input = document.createElement('input');
+  host.append(input);
+  const detach = list.attachInput(input);
+  list.update({ items, picked: ['one', 'two'] });
+  key(input, 'ArrowDown');
+  assert.equal(input.getAttribute('aria-activedescendant'), b.id);
+  key(input, 'Escape');
+  assert.equal(box.querySelectorAll('[aria-selected="true"]').length, 2);
+  assert.throws(() => list.update({ items, picked: 'one' }), /array/);
+  list.update({ items: [items[0]], picked: [], emptyText: 'Empty' });
+  assert.equal(input.getAttribute('aria-expanded'), 'false');
+  detach();
+  list.update({ items: [items[1]] });
+  assert.equal(box.hasAttribute('aria-multiselectable'), false);
+  list.destroy();
+});
+
 test('status: one live line; Retry only for error or unavailable with a function; words overridable', (t) => {
   const host = mount(t);
   const status = createStatus(host);

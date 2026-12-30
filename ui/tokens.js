@@ -22,6 +22,7 @@ export const UI_TOKENS = /* @__PURE__ */ Object.freeze({
   '--cc-ui-surface': { category: C.COLOR, purpose: 'Surface of dialogs, toasts and sticky timeline chrome' },
   '--cc-ui-backdrop': { category: C.COLOR, purpose: 'Dimming layer behind a modal dialog' },
   '--cc-ui-selected': { category: C.COLOR, purpose: 'Fill of a highlighted result option' },
+  '--cc-ui-scope-fade': { category: C.COLOR, purpose: 'Tint over the end of a scope list where more rows are reachable' },
   '--cc-ui-on-accent': { category: C.COLOR, purpose: 'Text on an accent fill (primary button, pressed view, today)' },
   '--cc-ui-grid-line': { category: C.COLOR, purpose: 'Rules between calendar, board and timeline cells' },
   '--cc-ui-hour-lines': { category: C.COLOR, purpose: 'Hour-rule background pattern of the week and day grids' },

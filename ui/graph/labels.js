@@ -32,13 +32,20 @@ const OFFSETS = Array.from({ length: Math.round(REACH / STEP) * 2 + 1 }, (_, at)
  * The chip of each label, centred where it stands: `{x, y, width, height}`.
  * @param {{text: string, at: (t: number) => {x: number, y: number}}[]} labels in the order the edges are drawn; `at(t)` is the point `t` of the way along the edge
  */
-export function placeLabels(labels) {
+export function placeLabels(labels, obstacles = []) {
   const placed = [];
+  const taken = [...obstacles];
   for (const { text, at } of labels) {
     const size = labelSize(text);
-    const chips = OFFSETS.map((offset) => ({ ...at(0.5 + offset), ...size }));
-    const overlap = (chip) => placed.reduce((sum, other) => sum + lap(chip, other), 0);
-    placed.push(chips.find((chip) => overlap(chip) === 0) ?? chips.reduce((best, chip) => (overlap(chip) < overlap(best) ? chip : best)));
+    let best, cost = Infinity;
+    for (const offset of OFFSETS) {
+      const chip = { ...at(0.5 + offset), ...size };
+      const overlap = taken.reduce((sum, other) => sum + lap(chip, other), 0);
+      if (overlap < cost) { cost = overlap; best = chip; }
+      if (!cost) break;
+    }
+    placed.push(best);
+    taken.push(best);
   }
   return placed;
 }

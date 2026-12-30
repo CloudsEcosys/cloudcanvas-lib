@@ -144,6 +144,25 @@ export const UI_VIEWS_CSS = `/* ------------------ UI KIT: VIEWS ---------------
 .cloudcanvas-ui-kanban-count { color: var(--cc-text-muted, #94a3b8); }
 .cloudcanvas-ui-kanban-cards { flex: 1; display: grid; align-content: start; gap: var(--cc-space-2, 8px); margin: 0; padding: 0; list-style: none; }
 .cloudcanvas-ui-kanban-item.is-dragging { position: relative; z-index: var(--cc-z-ui-raised, 2); pointer-events: none; opacity: 0.85; }
+.cloudcanvas-ui-kanban[data-scrollable] .cloudcanvas-ui-kanban-column {
+  box-sizing: border-box;
+  max-height: var(--kanban-height, 70dvh);
+}
+.cloudcanvas-ui-kanban[data-scrollable] .cloudcanvas-ui-kanban-cards {
+  flex: 1 1 auto;
+  min-height: 0;
+  overflow-y: auto;
+  overscroll-behavior-y: contain;
+  /* Leave space for the focus ring on the first and last cards. */
+  padding: var(--cc-space-1, 4px);
+}
+.cloudcanvas-ui-kanban[data-scrollable] .cloudcanvas-ui-kanban-item.is-dragging {
+  position: fixed;
+  box-sizing: border-box;
+  top: var(--kanban-drag-top);
+  left: var(--kanban-drag-left);
+  width: var(--kanban-drag-width);
+}
 .cloudcanvas-ui-kanban-card {
   display: grid;
   gap: 2px;

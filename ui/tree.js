@@ -45,7 +45,7 @@
 import { syncBadge } from './badge.js';
 import { createLife, documentOf, el, textNode, uniqueItems, writeText } from './dom.js';
 import { trackDrag } from './drag.js';
-import { matchesQuery, setDropTarget } from './graph/marks.js';
+import { matchesQuery, setDropTarget } from './marks.js';
 import { nextIndex, setTabStop } from './roving.js';
 import { injectUiStyles } from './styles.js';
 import { CONTROL_ATTR } from '../plugins/trait.js';

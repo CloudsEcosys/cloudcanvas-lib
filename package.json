@@ -14,6 +14,8 @@
     "./sandbox": "./sandbox/index.js",
     "./sandbox/testing": "./sandbox/testing.js",
     "./ui": "./ui/index.js",
+    "./ui/base": "./ui/base.js",
+    "./ui/graph": "./ui/graph.js",
     "./ui/testing": "./ui/testing/index.js",
     "./defaults": "./defaults.js",
     "./graphics": "./plugins/styles.js",

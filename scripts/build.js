@@ -23,6 +23,8 @@
  *
  *   - `cloudcanvas-lib.esm.js`   the kit (`.`) as one module, core external.
  *   - `cloudcanvas-ui.esm.js`    the UI kit (`./ui`) as one module, core external.
+ *   - `cloudcanvas-ui-{base,graph}.esm.js` the two UI entries with stable
+ *                           names and one shared module for static hosts.
  *   - `cloudcanvas-temml.esm.js` the UI kit's maths engine (`ui/math-engine.js`:
  *                           Temml, its sheet and font), which the UI kit
  *                           module loads beside itself by `import()` on the
@@ -154,6 +156,48 @@ async function buildTarget(target) {
 
   const output = Object.values(result.metafile.outputs)[0];
   return { outfile, bytes: result.outputFiles[0].contents, modules: Object.keys(output.inputs).length };
+}
+
+/** The base and graph import the same helpers and styles, not two private copies. */
+export async function buildUiPair() {
+  const result = await esbuild.build({
+    ...SHARED,
+    entryPoints: { base: 'ui/base.js', graph: 'ui/graph.js' },
+    entryNames: 'cloudcanvas-ui-[name].esm',
+    chunkNames: 'cloudcanvas-ui-shared.esm',
+    format: 'esm',
+    minify: true,
+    splitting: true,
+    external: CORE_EXTERNAL,
+    plugins: [mathEngineApart],
+    outdir: OUT_DIR,
+    write: false
+  });
+  reportMessages('UI entries', result.warnings, 'warning');
+  const artifacts = {};
+  for (const { path: absolute, contents } of result.outputFiles) {
+    const outfile = path.relative(ROOT, absolute);
+    const part = /^cloudcanvas-ui-(base|graph|shared)\.esm\.js$/.exec(path.basename(absolute))?.[1];
+    if (!part || artifacts[part]) throw new Error(`Unexpected UI output: ${outfile}`);
+    const output = result.metafile.outputs[outfile];
+    verifyUiImports(part, output);
+    artifacts[part] = { outfile, bytes: contents, modules: Object.keys(output.inputs).length };
+  }
+  if (!artifacts.base || !artifacts.graph || !artifacts.shared) throw new Error('Incomplete UI split');
+  return artifacts;
+}
+
+/** These edges are also the transfer accounting in size.js. Reject an eager graph. */
+function verifyUiImports(part, output) {
+  const imports = output.imports.filter((item) => !item.external);
+  const expected = part === 'shared' ? 0 : 1;
+  if (imports.length !== expected || imports.some(({ path, kind }) =>
+    path !== 'dist/cloudcanvas-ui-shared.esm.js' || kind !== 'import-statement')) {
+    throw new Error(`Unexpected UI dependencies: ${part}`);
+  }
+  if (part === 'graph') return;
+  const graph = Object.keys(output.inputs).find((file) => /^ui\/(graph[./]|css\/graph[.-])/.test(file));
+  if (graph) throw new Error(`Graph in cold UI: ${graph}`);
 }
 
 /**
@@ -303,6 +347,7 @@ async function main() {
 
   const built = [];
   for (const target of TARGETS) built.push(await buildTarget(target));
+  built.push(...Object.values(await buildUiPair()));
   built.push(...(await buildSplit()));
 
   if (flag !== '--check') replaceDir(OUT_DIR, built);

@@ -30,14 +30,16 @@ function click(b) {
   release(10, 10);
 }
 
-test('announce - one polite region, visually hidden inline, removed by off', (t) => {
+test('announce - one polite region, visually hidden without an inline style, removed by off', (t) => {
   const { app, host } = coreScene(t);
   const off = announce(app);
   const region = host.querySelector(`.${LIVE_REGION_CLASS}`);
 
   assert.equal(region.getAttribute('role'), 'status');
   assert.equal(region.getAttribute('aria-live'), 'polite');
-  assert.match(region.getAttribute('style'), /position:absolute/);
+  assert.equal(region.hasAttribute('style'), false);
+  assert.equal(getComputedStyle(region).position, 'absolute');
+  assert.equal(getComputedStyle(region).width, '1px');
   off();
   assert.equal(host.querySelector(`.${LIVE_REGION_CLASS}`), null);
 });

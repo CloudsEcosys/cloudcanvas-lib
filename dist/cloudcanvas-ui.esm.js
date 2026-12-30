@@ -4,262 +4,6 @@
  * MIT License. https://github.com/CloudsEcosys/cloudcanvas-lib#readme
  */
 
-// ui/dom.js
-function documentOf(host) {
-  const doc = host?.ownerDocument ?? null;
-  if (!host || typeof host.append !== "function" || !doc?.createElement) {
-    throw new TypeError("A host element attached to a document is required");
-  }
-  return doc;
-}
-function applyAttrs(node, attrs) {
-  for (const [name, value] of Object.entries(attrs ?? {})) {
-    if (value === null || value === void 0 || value === false) continue;
-    node.setAttribute(name, value === true ? "" : String(value));
-  }
-}
-function el(doc, tag, { className = "", text: text2, attrs } = {}) {
-  const node = doc.createElement(tag);
-  if (className) node.className = className;
-  if (text2 !== void 0 && text2 !== null) node.append(doc.createTextNode(String(text2)));
-  applyAttrs(node, attrs);
-  return node;
-}
-var SVG_NS = "http://www.w3.org/2000/svg";
-function svg(doc, tag, attrs = {}) {
-  const node = doc.createElementNS(SVG_NS, tag);
-  for (const [name, value] of Object.entries(attrs)) node.setAttribute(name, String(value));
-  return node;
-}
-function textNode(doc, parent, value = "") {
-  const node = doc.createTextNode(String(value ?? ""));
-  parent.append(node);
-  return node;
-}
-function writeText(node, value) {
-  const next = String(value ?? "");
-  if (node.data !== next) node.data = next;
-}
-var BUTTON_CLASS = "cloudcanvas-ui-button";
-function isOff(node) {
-  return node.getAttribute("aria-disabled") === "true";
-}
-function setOff(node, off) {
-  if (off) node.setAttribute("aria-disabled", "true");
-  else node.removeAttribute("aria-disabled");
-}
-function button(doc, { label, className = "", ariaLabel, title, disabled = false, off = false, onClick: onClick3, signal, attrs } = {}) {
-  const node = el(doc, "button", { className: className ? `${BUTTON_CLASS} ${className}` : BUTTON_CLASS, text: label, attrs });
-  node.type = "button";
-  if (ariaLabel) node.setAttribute("aria-label", ariaLabel);
-  if (title) node.title = title;
-  node.disabled = Boolean(disabled);
-  setOff(node, off);
-  if (typeof onClick3 === "function") {
-    node.addEventListener("click", (event) => {
-      if (!isOff(node)) onClick3(event);
-    }, signal ? { signal } : void 0);
-  }
-  return node;
-}
-var FIELD_CLASS = "cloudcanvas-ui-field";
-var SR_ONLY_CLASS = "cloudcanvas-ui-sr-only";
-function input(doc, options = {}) {
-  const { type = "text", label, value, placeholder, name, className = "", required = false } = options;
-  const classes = className ? `${FIELD_CLASS} ${className}` : FIELD_CLASS;
-  const node = el(doc, type === "textarea" ? "textarea" : "input", { className: classes, attrs: options.attrs });
-  if (type !== "textarea") node.type = type;
-  if (label && !node.hasAttribute("aria-labelledby")) node.setAttribute("aria-label", String(label));
-  if (placeholder) node.placeholder = String(placeholder);
-  if (name) node.name = String(name);
-  if (value !== void 0 && value !== null) node.value = String(value);
-  node.required = Boolean(required);
-  if (typeof options.onInput === "function") {
-    node.addEventListener("input", () => options.onInput(node.value), options.signal ? { signal: options.signal } : void 0);
-  }
-  return node;
-}
-function clamp(value, min, max) {
-  return Math.min(max, Math.max(min, value));
-}
-function visualBox(view) {
-  const viewport = view.visualViewport;
-  return {
-    left: viewport?.offsetLeft ?? 0,
-    top: viewport?.offsetTop ?? 0,
-    width: viewport?.width ?? view.innerWidth,
-    height: viewport?.height ?? view.innerHeight
-  };
-}
-var ITEM_ID = "data-ui-id";
-var ITEM_PART = "data-ui-for";
-function itemNodeOf(element, root = null) {
-  const from = element?.nodeType === 3 ? element.parentElement : element;
-  const node = from?.closest?.(`[${ITEM_ID}], [${ITEM_PART}]`) ?? null;
-  return node && (root === null || root.contains(node)) ? node : null;
-}
-function itemIdOf(element) {
-  const node = itemNodeOf(element);
-  return node ? node.getAttribute(ITEM_ID) ?? node.getAttribute(ITEM_PART) : null;
-}
-function markSelected(node, selected) {
-  node.classList.toggle("is-selected", selected);
-  if (selected) node.setAttribute("aria-current", "true");
-  else node.removeAttribute("aria-current");
-}
-function uniqueItems(items, kind) {
-  if (!Array.isArray(items)) throw new TypeError(`${kind} items must be an array`);
-  const ids = /* @__PURE__ */ new Set();
-  for (const item of items) {
-    const id = item?.id;
-    if (typeof id !== "string" || id.trim() === "" || ids.has(id)) {
-      throw new TypeError(`Invalid or duplicate ${kind} id: ${String(id)}`);
-    }
-    ids.add(id);
-  }
-  return items;
-}
-function focusablesIn(root) {
-  const selector = 'button, [href], input, select, textarea, [tabindex]:not([tabindex="-1"])';
-  return Array.from(root.querySelectorAll(selector)).filter((node) => !node.disabled && !node.closest("[hidden]") && node.getAttribute("tabindex") !== "-1");
-}
-var sequence = 0;
-function uniqueId(prefix) {
-  sequence += 1;
-  return `${prefix}-${sequence}`;
-}
-function createLife() {
-  const controller = new AbortController();
-  const timers = /* @__PURE__ */ new Set();
-  const disposers = [];
-  return {
-    get signal() {
-      return controller.signal;
-    },
-    get dead() {
-      return controller.signal.aborted;
-    },
-    on(target, type, handler, options = {}) {
-      if (!controller.signal.aborted) target.addEventListener(type, handler, { ...options, signal: controller.signal });
-    },
-    later(fn, ms) {
-      if (controller.signal.aborted) return () => {
-      };
-      const id = setTimeout(() => {
-        timers.delete(id);
-        fn();
-      }, ms);
-      timers.add(id);
-      return () => {
-        clearTimeout(id);
-        timers.delete(id);
-      };
-    },
-    add(dispose) {
-      disposers.push(dispose);
-    },
-    destroy() {
-      if (controller.signal.aborted) return false;
-      controller.abort();
-      for (const id of timers) clearTimeout(id);
-      timers.clear();
-      for (const dispose of disposers.splice(0).reverse()) dispose();
-      return true;
-    }
-  };
-}
-
-// ui/render.js
-function setValue(control, value) {
-  const next = String(value ?? "");
-  if (control.ownerDocument.activeElement === control || control.value === next) return false;
-  control.value = next;
-  return true;
-}
-function setLabel(node, label) {
-  const next = String(label ?? "");
-  let written = false;
-  for (const name of ["aria-label", "title"]) {
-    if (node.getAttribute(name) === next) continue;
-    node.setAttribute(name, next);
-    written = true;
-  }
-  return written;
-}
-function show(node, visible) {
-  const hidden = !visible;
-  if (node.hidden === hidden) return false;
-  node.hidden = hidden;
-  return true;
-}
-function keepFocus(scope, active) {
-  if (!active || typeof active.focus !== "function" || !scope.contains(active)) return false;
-  if (active.ownerDocument.activeElement === active) return false;
-  active.focus();
-  return true;
-}
-function placeChildren(container, nodes) {
-  nodes.forEach((node, index) => {
-    const at = container.childNodes[index] ?? null;
-    if (at !== node) container.insertBefore(node, at);
-  });
-  while (container.childNodes.length > nodes.length) container.lastChild.remove();
-}
-function entryFor(entries, create, item, key) {
-  if (entries.has(key)) return entries.get(key);
-  const entry = create(item);
-  if (!entry?.node) throw new TypeError(`rowCache: create() returned no node for key "${key}"`);
-  entries.set(key, entry);
-  return entry;
-}
-function rowCache({ create, update: update2, key = (item) => item.id } = {}) {
-  if (typeof create !== "function") throw new TypeError("rowCache: create must be a function");
-  const entries = /* @__PURE__ */ new Map();
-  return {
-    sync(items) {
-      const seen = /* @__PURE__ */ new Set();
-      const nodes = [];
-      for (const item of items) {
-        const id = String(key(item));
-        if (seen.has(id)) throw new TypeError(`Duplicate row key: ${id}`);
-        seen.add(id);
-        const entry = entryFor(entries, create, item, id);
-        update2?.(entry, item);
-        nodes.push(entry.node);
-      }
-      for (const id of [...entries.keys()]) if (!seen.has(id)) entries.delete(id);
-      return nodes;
-    },
-    get: (id) => entries.get(String(id)) ?? null
-  };
-}
-
-// ui/roving.js
-var STEPS = Object.freeze({
-  horizontal: { ArrowLeft: -1, ArrowRight: 1 },
-  vertical: { ArrowUp: -1, ArrowDown: 1 },
-  both: { ArrowLeft: -1, ArrowRight: 1, ArrowUp: -1, ArrowDown: 1 }
-});
-function nextIndex(key, index, count, { orientation = "vertical", wrap = false } = {}) {
-  if (count <= 0) return null;
-  if (key === "Home") return 0;
-  if (key === "End") return count - 1;
-  const step = STEPS[orientation]?.[key];
-  if (step === void 0) return null;
-  const from = index < 0 ? step > 0 ? -1 : count : index;
-  const to = from + step;
-  if (wrap) return (to + count) % count;
-  return Math.min(count - 1, Math.max(0, to));
-}
-function setTabStop(nodes, current) {
-  for (const node of nodes) node.setAttribute("tabindex", node === current ? "0" : "-1");
-}
-function isTypingTarget(event) {
-  const target = event.target;
-  if (!target || typeof target.closest !== "function") return false;
-  return Boolean(target.closest('input, textarea, select, [contenteditable=""], [contenteditable="true"]'));
-}
-
 // plugins/css/announce.js
 var LIVE_REGION_CSS = `/* ------------------ UTILITY ------------------ */
 
@@ -390,8 +134,30 @@ var UI_CONTROLS_CSS = `${LIVE_REGION_CSS}/* ------------------ UI KIT: CONTROLS 
   border-radius: var(--cc-radius-sm, 6px);
   cursor: pointer;
 }
-.cloudcanvas-ui-results-option[aria-selected="true"], .cloudcanvas-ui-results-option:hover { background: var(--cc-ui-selected, var(--cc-btn-bg-hover, rgba(56, 189, 248, 0.22))); }
+/* The wash is the highlight's. In a list of one that is also the option aria-selected names; in a list of many, aria-selected is a pick, drawn by its mark. */
+.cloudcanvas-ui-results-option:is(.is-highlighted, :hover) { background: var(--cc-ui-selected, var(--cc-btn-bg-hover, rgba(56, 189, 248, 0.22))); }
 .cloudcanvas-ui-results-detail { font-size: var(--cc-type-sm, 12px); color: var(--cc-text-muted, #94a3b8); }
+/* A mark or a count takes a column of its own either side of the words; an option with neither keeps the one column it had. */
+.cloudcanvas-ui-results-option:is(.is-pickable, .is-counted) { grid-template-columns: auto minmax(0, 1fr) auto; align-items: center; }
+.cloudcanvas-ui-results-option:is(.is-pickable, .is-counted) > :is(.cloudcanvas-ui-results-label, .cloudcanvas-ui-results-detail) { grid-column: 2; }
+.cloudcanvas-ui-results-mark { display: inline-flex; width: 1em; grid-column: 1; grid-row: 1 / span 2; margin-inline-end: var(--cc-space-2, 8px); }
+.cloudcanvas-ui-results-mark > .cloudcanvas-ui-icon { width: 1em; height: 1em; }
+.cloudcanvas-ui-results-option[aria-selected="false"] > .cloudcanvas-ui-results-mark { visibility: hidden; }
+.cloudcanvas-ui-results-count {
+  grid-column: 3;
+  grid-row: 1 / span 2;
+  margin-inline-start: var(--cc-space-2, 8px);
+  font-size: var(--cc-type-xs, 11px);
+  font-variant-numeric: tabular-nums;
+  color: var(--cc-text-muted, #94a3b8);
+}
+.cloudcanvas-ui-results-group { display: grid; gap: 2px; }
+.cloudcanvas-ui-results-heading {
+  padding: var(--cc-space-2, 8px) var(--cc-space-2, 8px) var(--cc-space-1, 4px);
+  font-size: var(--cc-type-xs, 11px);
+  font-weight: var(--cc-weight-semibold, 600);
+  color: var(--cc-text-muted, #94a3b8);
+}
 .cloudcanvas-ui-results-empty { margin: 0; padding: var(--cc-space-2, 8px); color: var(--cc-text-muted, #94a3b8); }
 
 .cloudcanvas-ui-status { display: flex; flex-wrap: wrap; align-items: center; gap: var(--cc-space-2, 8px); }
@@ -711,6 +477,238 @@ math.cloudcanvas-ui-math merror { background: transparent; border: 0; text-decor
 }
 `;
 
+// ui/css/scope-picker.js
+var UI_SCOPE_PICKER_CSS = `
+.cloudcanvas-ui-scope-bar, .cloudcanvas-ui-scope-summary, .cloudcanvas-ui-scope-stack {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: var(--cc-space-1, 4px);
+  min-width: 0;
+  max-width: 100%;
+}
+.cloudcanvas-ui-scope-bar, .cloudcanvas-ui-scope-panel {
+  font-family: var(--cc-font, -apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, Helvetica, Arial, sans-serif);
+  color: var(--cc-text, #e2e8f0);
+  font-size: var(--cc-type-md, 13px);
+}
+.cloudcanvas-ui-scope-trigger, .cloudcanvas-ui-scope-reset {
+  display: inline-flex;
+  align-items: center;
+  gap: var(--cc-space-2, 8px);
+  min-width: 0;
+  max-width: 100%;
+  overflow-wrap: anywhere;
+}
+.cloudcanvas-ui-scope-trigger { font-weight: var(--cc-weight-semibold, 600); color: var(--cc-text, #e2e8f0); }
+.cloudcanvas-ui-scope-path {
+  display: flex;
+  flex: 0 1 auto;
+  min-width: 0;
+  max-width: min(100%, 24rem);
+  gap: 2px;
+}
+.cloudcanvas-ui-scope-step {
+  min-width: 0;
+  max-width: 13rem;
+  padding-inline: var(--cc-space-2, 8px);
+  border-color: transparent;
+  border-radius: 0;
+  color: var(--cc-text, #e2e8f0);
+  font-size: var(--cc-type-sm, 12px);
+  white-space: nowrap;
+  overflow: hidden;
+  text-overflow: ellipsis;
+}
+.cloudcanvas-ui-scope-step:first-child { border-start-start-radius: var(--cc-radius-sm, 6px); border-end-start-radius: var(--cc-radius-sm, 6px); }
+.cloudcanvas-ui-scope-step:last-child { border-start-end-radius: var(--cc-radius-sm, 6px); border-end-end-radius: var(--cc-radius-sm, 6px); }
+.cloudcanvas-ui-scope-step[aria-current] {
+  font-weight: var(--cc-weight-semibold, 600);
+  background: var(--cc-ui-selected, var(--cc-btn-bg-hover, rgba(56, 189, 248, 0.22)));
+}
+.cloudcanvas-ui-scope-step:is(.is-thin, .is-forward) {
+  flex: 0 0 1.55rem;
+  padding-inline: 0;
+  font-size: var(--cc-type-lg, 15px);
+  color: var(--cc-text-muted, #94a3b8);
+  background: var(--cc-input-bg, rgba(255, 255, 255, 0.06));
+}
+.cloudcanvas-ui-scope-stack { flex-wrap: nowrap; }
+.cloudcanvas-ui-scope-stack .cloudcanvas-ui-chips {
+  min-width: 0;
+  max-height: 8rem;
+  overflow: auto;
+  overscroll-behavior: contain;
+}
+.cloudcanvas-ui-scope-stack .cloudcanvas-ui-chips-chip {
+  min-width: 0;
+  box-sizing: border-box;
+  background: var(--cc-input-bg, rgba(255, 255, 255, 0.06));
+}
+.cloudcanvas-ui-scope-stack .cloudcanvas-ui-chips-label {
+  display: block;
+  min-width: 0;
+  max-width: 11rem;
+  align-content: center;
+  white-space: nowrap;
+  overflow: hidden;
+  text-overflow: ellipsis;
+}
+.cloudcanvas-ui-scope-stack .cloudcanvas-ui-chips-remove {
+  justify-content: center;
+  flex: none;
+  min-width: 1.75rem;
+  font-size: var(--cc-type-lg, 15px);
+  color: var(--cc-text, #e2e8f0);
+}
+.cloudcanvas-ui-scope-more, .cloudcanvas-ui-scope-clear, .cloudcanvas-ui-scope-reset {
+  flex: none;
+  padding-inline: var(--cc-space-2, 8px);
+  background: transparent;
+  border-color: transparent;
+}
+.cloudcanvas-ui-scope-indicator {
+  font-size: var(--cc-type-sm, 12px);
+  color: var(--cc-text, #e2e8f0);
+  overflow-wrap: anywhere;
+}
+
+/* Only the list scrolls during navigation. The field and settings keep their place. */
+.cloudcanvas-ui-popover:has(> .cloudcanvas-ui-scope-panel) {
+  display: flex;
+  flex-direction: column;
+  width: min(29rem, calc(100vw - 1rem));
+  background: var(--cc-ui-surface, var(--cc-card-bg, #172235));
+  backdrop-filter: blur(var(--cc-card-blur, 12px));
+}
+.cloudcanvas-ui-scope-panel {
+  --scope-row: max(2.125rem, var(--cc-control-min, 28px));
+  display: flex;
+  flex-direction: column;
+  min-width: 0;
+  min-height: 0;
+  gap: var(--cc-space-2, 8px);
+}
+.cloudcanvas-ui-scope-search {
+  display: flex;
+  align-items: center;
+  gap: var(--cc-space-2, 8px);
+  color: var(--cc-text-muted, #94a3b8);
+}
+.cloudcanvas-ui-scope-search .cloudcanvas-ui-field { min-width: 0; flex: 1; min-height: var(--scope-row); }
+.cloudcanvas-ui-scope-search .cloudcanvas-ui-field::placeholder { color: var(--cc-text-muted, #94a3b8); }
+.cloudcanvas-ui-scope-apply { white-space: nowrap; overflow: hidden; text-overflow: ellipsis; text-align: start; }
+.cloudcanvas-ui-scope-summary { flex: none; max-height: 24dvh; overflow: auto; overscroll-behavior: contain; }
+.cloudcanvas-ui-scope-summary:not(:has(> :not([hidden]))) { display: none; }
+.cloudcanvas-ui-scope-frame {
+  position: relative;
+  display: flex;
+  flex-direction: column;
+  min-height: min(4rem, 20dvh);
+  max-height: calc(7 * var(--scope-row) + 4rem);
+}
+.cloudcanvas-ui-scope-browse {
+  overflow: auto;
+  overflow-anchor: none;
+  overscroll-behavior: contain;
+  scroll-behavior: smooth;
+  scroll-padding-block: var(--scope-row);
+  scrollbar-width: thin;
+}
+.cloudcanvas-ui-scope-frame::before, .cloudcanvas-ui-scope-frame::after {
+  content: "";
+  position: absolute;
+  inset-inline: 0;
+  height: min(45%, calc(3 * var(--scope-row)));
+  pointer-events: none;
+  opacity: 0;
+  transition: opacity 160ms ease-out;
+  --scope-edge: var(--cc-ui-scope-fade, var(--cc-ui-surface, var(--cc-card-bg, #172235)));
+  --scope-soft: color-mix(in srgb, var(--scope-edge) 18%, transparent);
+  background: linear-gradient(to bottom, var(--scope-edge), var(--scope-soft) var(--cc-space-3, 12px), transparent);
+}
+.cloudcanvas-ui-scope-frame::before { top: 0; }
+.cloudcanvas-ui-scope-frame::after { bottom: 0; transform: scaleY(-1); }
+.cloudcanvas-ui-scope-frame.is-above::before, .cloudcanvas-ui-scope-frame.is-below::after { opacity: 1; }
+.cloudcanvas-ui-scope-browse :is(.is-match, :focus-visible, [aria-selected="true"]) {
+  position: relative;
+  z-index: var(--cc-z-ui-raised, 2);
+}
+.cloudcanvas-ui-scope-heading, .cloudcanvas-ui-scope-empty {
+  padding: var(--cc-space-2, 8px) var(--cc-space-2, 8px) var(--cc-space-1, 4px);
+  font-size: var(--cc-type-xs, 11px);
+  font-weight: var(--cc-weight-semibold, 600);
+  color: var(--cc-text-muted, #94a3b8);
+}
+.cloudcanvas-ui-scope-browse .cloudcanvas-ui-results-option,
+.cloudcanvas-ui-scope-browse .cloudcanvas-ui-tree-row {
+  min-height: var(--scope-row);
+  box-sizing: border-box;
+  overflow-wrap: anywhere;
+  padding-block: var(--cc-space-1, 4px);
+}
+.cloudcanvas-ui-scope-browse .cloudcanvas-ui-results-option.is-highlighted:not(:hover, :focus, .is-match) { background: transparent; }
+.cloudcanvas-ui-scope-recent .cloudcanvas-ui-results-option { display: flex; }
+.cloudcanvas-ui-scope-recent .cloudcanvas-ui-results-label { flex: 1; }
+.cloudcanvas-ui-scope-recent .cloudcanvas-ui-results-detail { max-width: 40%; margin-inline-start: var(--cc-space-2, 8px); }
+.cloudcanvas-ui-scope-recent :is(.cloudcanvas-ui-results-label, .cloudcanvas-ui-results-detail) {
+  min-width: 0;
+  white-space: nowrap;
+  overflow: hidden;
+  text-overflow: ellipsis;
+}
+.cloudcanvas-ui-scope-browse .cloudcanvas-ui-tree-indent { max-width: 36%; }
+.cloudcanvas-ui-scope-browse .cloudcanvas-ui-tree-twisty { width: 1.5rem; height: 1.5rem; }
+.cloudcanvas-ui-scope-browse .cloudcanvas-ui-results-list, .cloudcanvas-ui-scope-browse .cloudcanvas-ui-results-group {
+  grid-template-columns: minmax(0, 1fr);
+}
+.cloudcanvas-ui-scope-browse .is-match {
+  outline: var(--cc-focus-ring-width, 2px) solid var(--cc-focus-ring, var(--cc-accent, #38bdf8));
+  outline-offset: calc(-1 * var(--cc-focus-ring-width, 2px));
+}
+:is(.cloudcanvas-ui-scope-bar, .cloudcanvas-ui-scope-panel) :focus-visible { outline-offset: calc(-1 * var(--cc-focus-ring-width, 2px)); }
+.cloudcanvas-ui-scope-settings {
+  display: flex;
+  align-items: end;
+  gap: var(--cc-space-2, 8px);
+  border-top: 1px solid var(--cc-card-border, rgba(255, 255, 255, 0.1));
+  padding-top: var(--cc-space-2, 8px);
+}
+.cloudcanvas-ui-scope-setting { flex: 1; min-width: 0; }
+.cloudcanvas-ui-scope-setting .cloudcanvas-ui-select { flex-direction: column; align-items: stretch; min-height: 0; }
+.cloudcanvas-ui-scope-setting .cloudcanvas-ui-select-label { flex: none; font-size: var(--cc-type-sm, 12px); }
+.cloudcanvas-ui-scope-setting .cloudcanvas-ui-select-control {
+  flex: none;
+  background: var(--cc-ui-surface, var(--cc-card-bg, #172235));
+  text-overflow: ellipsis;
+}
+
+/* The sheet keeps the dialog's accessible name, with a single Done beside the field. */
+.cloudcanvas-ui-scope-sheet .cloudcanvas-ui-dialog-header { display: none; }
+.cloudcanvas-ui-scope-sheet .cloudcanvas-ui-dialog-panel {
+  display: flex;
+  flex-direction: column;
+  box-sizing: border-box;
+  padding: var(--cc-space-3, 12px);
+  padding-bottom: max(env(safe-area-inset-bottom), var(--cc-space-3, 12px));
+  background: var(--cc-ui-surface, var(--cc-card-bg, #172235));
+}
+.cloudcanvas-ui-scope-sheet .cloudcanvas-ui-dialog-body { min-height: 0; display: flex; flex-direction: column; }
+.cloudcanvas-ui-scope-sheet .cloudcanvas-ui-field { font-size: var(--cc-type-lg, 16px); }
+@media (max-height: 40rem) {
+  .cloudcanvas-ui-scope-sheet .cloudcanvas-ui-scope-panel { gap: var(--cc-space-1, 4px); }
+}
+@media (pointer: coarse) {
+  .cloudcanvas-ui-scope-panel { --scope-row: var(--cc-control-min-coarse, 44px); }
+  .cloudcanvas-ui-scope-stack .cloudcanvas-ui-chips-remove { min-width: var(--cc-control-min-coarse, 44px); }
+  .cloudcanvas-ui-scope-browse .cloudcanvas-ui-tree-twisty { width: 2rem; height: 2rem; }
+}
+@media (prefers-reduced-motion: reduce) {
+  .cloudcanvas-ui-scope-browse { scroll-behavior: auto; }
+  .cloudcanvas-ui-scope-frame::before, .cloudcanvas-ui-scope-frame::after { transition: none; }
+}
+`;
+
 // ui/css/forms.js
 var UI_FORMS_CSS = `
 /* ------------------ UI KIT: SETTINGS ROWS ------------------ */
@@ -879,6 +877,25 @@ var UI_VIEWS_CSS = `/* ------------------ UI KIT: VIEWS ------------------ */
 .cloudcanvas-ui-kanban-count { color: var(--cc-text-muted, #94a3b8); }
 .cloudcanvas-ui-kanban-cards { flex: 1; display: grid; align-content: start; gap: var(--cc-space-2, 8px); margin: 0; padding: 0; list-style: none; }
 .cloudcanvas-ui-kanban-item.is-dragging { position: relative; z-index: var(--cc-z-ui-raised, 2); pointer-events: none; opacity: 0.85; }
+.cloudcanvas-ui-kanban[data-scrollable] .cloudcanvas-ui-kanban-column {
+  box-sizing: border-box;
+  max-height: var(--kanban-height, 70dvh);
+}
+.cloudcanvas-ui-kanban[data-scrollable] .cloudcanvas-ui-kanban-cards {
+  flex: 1 1 auto;
+  min-height: 0;
+  overflow-y: auto;
+  overscroll-behavior-y: contain;
+  /* Leave space for the focus ring on the first and last cards. */
+  padding: var(--cc-space-1, 4px);
+}
+.cloudcanvas-ui-kanban[data-scrollable] .cloudcanvas-ui-kanban-item.is-dragging {
+  position: fixed;
+  box-sizing: border-box;
+  top: var(--kanban-drag-top);
+  left: var(--kanban-drag-left);
+  width: var(--kanban-drag-width);
+}
 .cloudcanvas-ui-kanban-card {
   display: grid;
   gap: 2px;
@@ -1037,225 +1054,10 @@ var UI_VIEWS_CSS = `/* ------------------ UI KIT: VIEWS ------------------ */
 }
 `;
 
-// ui/css/graph.js
-var LINE2 = "var(--cc-ui-grid-line, var(--cc-card-border, rgba(255, 255, 255, 0.1)))";
-var ACCENT = "var(--cc-accent, #38bdf8)";
-var TARGET = "max(100%, calc(var(--cc-control-min-coarse, 44px) / var(--graph-k, 1)))";
-var reach = (room) => `max(100%, min(calc(24px / var(--graph-k, 1)), ${room}))`;
-var UI_GRAPH_CSS = `/* ------------------ UI KIT: GRAPH ------------------ */
-
-.cloudcanvas-ui-graph { display: grid; gap: var(--cc-space-2, 8px); min-width: 0; }
-.cloudcanvas-ui-graph-toolbar { display: flex; flex-wrap: wrap; align-items: center; gap: var(--cc-space-1, 4px); }
-.cloudcanvas-ui-graph-search { flex: 1 1 10rem; min-width: 0; max-width: 20rem; }
-.cloudcanvas-ui-graph-hint { margin: 0; font-size: var(--cc-type-xs, 11px); color: var(--cc-text-muted, #94a3b8); }
-.cloudcanvas-ui-graph-viewport {
-  position: relative;
-  height: var(--cc-ui-graph-height, 24rem);
-  overflow: hidden;
-  touch-action: none;
-  background: var(--cc-scope-bg, rgba(0, 0, 0, 0.2));
-  border: 1px solid ${LINE2};
-  border-radius: var(--cc-radius-md, 10px);
-  cursor: grab;
-}
-.cloudcanvas-ui-graph-viewport:is(.is-panning, .is-drag-active) { cursor: grabbing; }
-:is(.cloudcanvas-ui-graph-world, .cloudcanvas-ui-graph-edges, .cloudcanvas-ui-graph-nodes) { position: absolute; top: 0; left: 0; transform-origin: 0 0; overflow: visible; }
-.cloudcanvas-ui-graph-edges { pointer-events: none; }
-.cloudcanvas-ui-graph-overlay { z-index: var(--cc-z-ui-raised, 2); }
-
-.cloudcanvas-ui-graph-edge { fill: none; stroke: var(--cc-connector, rgba(56, 189, 248, 0.6)); stroke-width: 1.5; }
-.cloudcanvas-ui-graph-edge.is-related { stroke-dasharray: 6 5; }
-.cloudcanvas-ui-graph-edge.is-depends-on { stroke: ${ACCENT}; stroke-width: 2; }
-.cloudcanvas-ui-graph-arrow { fill: ${ACCENT}; }
-/* A label is a chip on its edge: the surface's colour behind its words, so the line does not run through them. */
-.cloudcanvas-ui-graph-edge-label-back { fill: var(--cc-ui-surface, var(--cc-card-bg, rgba(30, 41, 59, 0.85))); stroke: ${LINE2}; stroke-width: 1px; }
-.cloudcanvas-ui-graph-edge-label-text { fill: var(--cc-text-muted, #94a3b8); font-size: var(--cc-type-xs, 11px); }
-.cloudcanvas-ui-graph-draft { fill: none; stroke: ${ACCENT}; stroke-width: 2; stroke-dasharray: 4 4; }
-
-.cloudcanvas-ui-graph-node {
-  position: absolute;
-  top: var(--graph-y);
-  left: var(--graph-x);
-  box-sizing: border-box;
-  display: grid;
-  grid-template-rows: auto auto;
-  align-content: space-between;
-  padding: var(--cc-space-1, 4px) var(--cc-space-2, 8px);
-  font: inherit;
-  font-size: var(--cc-type-md, 13px);
-  line-height: 1.3;
-  text-align: left;
-  color: var(--cc-text, #e2e8f0);
-  background: var(--cc-card-bg, rgba(30, 41, 59, 0.85));
-  border: 1px solid var(--cc-card-border, rgba(255, 255, 255, 0.1));
-  border-left: 4px solid ${ACCENT};
-  border-radius: var(--cc-radius-md, 10px);
-  box-shadow: var(--cc-shadow-1, 0 4px 16px rgba(0, 0, 0, 0.4), inset 0 1px 0 rgba(255, 255, 255, 0.06));
-  cursor: pointer;
-  user-select: none;
-}
-.cloudcanvas-ui-graph[data-can-move] .cloudcanvas-ui-graph-node { cursor: grab; }
-/* Two lines of the title, then an ellipsis: the node's tooltip and name hold the rest. */
-.cloudcanvas-ui-graph-node-label {
-  display: -webkit-box;
-  -webkit-box-orient: vertical;
-  -webkit-line-clamp: 2;
-  line-clamp: 2;
-  overflow: hidden;
-  overflow-wrap: anywhere;
-  font-weight: var(--cc-weight-medium, 500);
-}
-.cloudcanvas-ui-graph-node-meta { display: flex; align-items: center; gap: var(--cc-space-1, 4px); min-width: 0; font-size: var(--cc-type-xs, 11px); color: var(--cc-text-muted, #94a3b8); }
-.cloudcanvas-ui-graph-status {
-  flex: none;
-  max-width: 50%;
-  overflow: hidden;
-  white-space: nowrap;
-  text-overflow: ellipsis;
-  padding: 0 var(--cc-space-1, 4px);
-  color: var(--cc-text, #e2e8f0);
-  background: var(--cc-btn-bg, rgba(56, 189, 248, 0.12));
-  border-radius: var(--cc-radius-pill, 9999px);
-}
-.cloudcanvas-ui-graph-time { flex: 0 1 auto; min-width: 0; overflow: hidden; white-space: nowrap; text-overflow: ellipsis; }
-.cloudcanvas-ui-graph-toggle {
-  position: relative;
-  flex: none;
-  display: inline-flex;
-  align-items: center;
-  gap: 3px;
-  margin-left: auto;
-  padding: 0 var(--cc-space-1, 4px);
-  font-variant-numeric: tabular-nums;
-  border: 1px solid var(--cc-card-border, rgba(255, 255, 255, 0.1));
-  border-radius: var(--cc-radius-pill, 9999px);
-}
-/* A toggle that folds wears a chevron after its count: right to open what is folded, left to fold it back. */
-.cloudcanvas-ui-graph[data-can-fold] .cloudcanvas-ui-graph-toggle { cursor: pointer; }
-.cloudcanvas-ui-graph[data-can-fold] .cloudcanvas-ui-graph-toggle::before {
-  content: "";
-  order: 1;
-  width: 0.35em;
-  height: 0.35em;
-  border-top: 1px solid currentColor;
-  border-right: 1px solid currentColor;
-  rotate: -135deg;
-}
-.cloudcanvas-ui-graph[data-can-fold] .cloudcanvas-ui-graph-node[aria-expanded="false"] .cloudcanvas-ui-graph-toggle::before { rotate: 45deg; }
-.cloudcanvas-ui-graph-node[aria-expanded="false"] .cloudcanvas-ui-graph-toggle { color: var(--cc-ui-on-accent, #0f172a); background: ${ACCENT}; border-color: ${ACCENT}; }
-.cloudcanvas-ui-graph-handle {
-  position: absolute;
-  top: 50%;
-  right: 0;
-  display: none;
-  width: 12px;
-  height: 12px;
-  box-sizing: border-box;
-  translate: 50% -50%;
-  background: var(--cc-card-bg, rgba(30, 41, 59, 0.85));
-  border: 2px solid ${ACCENT};
-  border-radius: var(--cc-radius-pill, 9999px);
-  opacity: 0;
-  cursor: crosshair;
-}
-.cloudcanvas-ui-graph[data-can-link] .cloudcanvas-ui-graph-handle { display: block; }
-.cloudcanvas-ui-graph-node:is(:hover, :focus-visible, .is-selected) .cloudcanvas-ui-graph-handle { opacity: 1; }
-/* A mouse gets a whole target of what is drawn small: the fold toggle (24x16) and the link handle (12) reach 24px on the screen, kept within the node's own room - 30 world units tall, so a map at the first view's least scale, 0.8, still has them whole. The reach of the handle starts at its own edge and runs out from the node. */
-:where(.cloudcanvas-ui-graph[data-can-fold]) .cloudcanvas-ui-graph-toggle::after {
-  content: "";
-  position: absolute;
-  top: 50%;
-  left: 50%;
-  width: ${reach("40px")};
-  height: ${reach("30px")};
-  translate: -50% -50%;
-}
-.cloudcanvas-ui-graph-handle::after {
-  content: "";
-  position: absolute;
-  top: 50%;
-  left: -2px;
-  width: ${reach("40px")};
-  height: ${reach("30px")};
-  translate: 0 -50%;
-}
-
-/* The "more" button of the selected node: its top right corner, the title keeping its room. Its reach is its own. */
-.cloudcanvas-ui-graph-more { top: 3px; right: 3px; }
-.cloudcanvas-ui-graph-more::after {
-  content: "";
-  position: absolute;
-  top: 50%;
-  left: 50%;
-  width: ${reach("36px")};
-  height: ${reach("36px")};
-  translate: -50% -50%;
-}
-/* Drawn at the graph's zoom it would shrink to a dot on a map zoomed out to the 0.5 a big one opens at: it holds 16px on the screen, up to 36 of the graph's own units. */
-.cloudcanvas-ui-graph-node { --item-more-size: min(max(1.5rem, calc(16px / var(--graph-k, 1))), 2.25rem); --item-more-room: calc(var(--item-more-size) + 4px); }
-.cloudcanvas-ui-graph[data-can-menu] .cloudcanvas-ui-graph-node.is-selected .cloudcanvas-ui-graph-node-label { padding-right: var(--item-more-room); }
-
-.cloudcanvas-ui-graph-node.is-selected {
-  box-shadow: var(--cc-ui-selected-ring, inset 0 0 0 2px ${ACCENT}), var(--cc-shadow-1, 0 4px 16px rgba(0, 0, 0, 0.4));
-}
-.cloudcanvas-ui-graph-node.is-path { border-color: ${ACCENT}; }
-:is(.cloudcanvas-ui-graph-node, .cloudcanvas-ui-graph-edge, .cloudcanvas-ui-graph-edge-label).is-dim, .cloudcanvas-ui-graph-node.is-unmatched { opacity: 0.4; }
-.cloudcanvas-ui-graph-node.is-drop-target { outline: 2px dashed var(--cc-ui-drop, ${ACCENT}); outline-offset: 3px; }
-.cloudcanvas-ui-graph-node.is-dragging {
-  z-index: var(--cc-z-ui-raised, 2);
-  pointer-events: none;
-  opacity: 0.85;
-  box-shadow: var(--cc-shadow-2, 0 12px 32px rgba(0, 0, 0, 0.55));
-}
-
-.cloudcanvas-ui-graph-minimap {
-  position: absolute;
-  right: var(--cc-space-2, 8px);
-  bottom: var(--cc-space-2, 8px);
-  z-index: var(--cc-z-ui-raised, 2);
-  width: 10rem;
-  height: 6.25rem;
-  overflow: hidden;
-  background: var(--cc-ui-surface, var(--cc-card-bg, rgba(30, 41, 59, 0.85)));
-  border: 1px solid ${LINE2};
-  border-radius: var(--cc-radius-sm, 6px);
-  box-shadow: var(--cc-shadow-1, 0 4px 16px rgba(0, 0, 0, 0.4));
-  touch-action: none;
-  cursor: pointer;
-}
-.cloudcanvas-ui-graph-minimap-picture { display: block; width: 100%; height: 100%; }
-.cloudcanvas-ui-graph-minimap-node { fill: var(--cc-text-muted, #94a3b8); fill-opacity: 0.6; }
-.cloudcanvas-ui-graph-minimap-node.is-selected { fill: ${ACCENT}; fill-opacity: 1; }
-.cloudcanvas-ui-graph-minimap-view { fill: var(--cc-btn-bg, rgba(56, 189, 248, 0.12)); stroke: ${ACCENT}; stroke-width: 2; vector-effect: non-scaling-stroke; }
-
-@media (max-width: 40rem) {
-  .cloudcanvas-ui-graph-minimap { width: 6.5rem; height: 4.25rem; }
-}
-@media (pointer: coarse) {
-  /* The toggle and the handle are drawn small, at the graph's zoom: a finger gets 44px of each on the screen. */
-  :is(.cloudcanvas-ui-graph-toggle, .cloudcanvas-ui-graph-handle)::after {
-    content: "";
-    position: absolute;
-    top: 50%;
-    left: 50%;
-    width: ${TARGET};
-    height: ${TARGET};
-    translate: -50% -50%;
-  }
-  /* The handle's reach starts at the node's right edge and runs out from it, never over the node: the pill is the pill's, a node's middle is the node's. It is there for the node that is pointed at, focused or selected, as the handle is drawn. */
-  .cloudcanvas-ui-graph-handle { pointer-events: none; }
-  .cloudcanvas-ui-graph-node:is(:hover, :focus-visible, .is-selected) .cloudcanvas-ui-graph-handle { pointer-events: auto; }
-  .cloudcanvas-ui-graph-handle::after { left: 7px; translate: 0 -50%; }
-  /* The button is drawn at 24px and reaches a finger's 44px, which the room at a node's corner allows. */
-  .cloudcanvas-ui-graph-more::after { width: max(100%, min(calc(var(--cc-control-min-coarse, 44px) / var(--graph-k, 1)), 52px)); height: max(100%, min(calc(var(--cc-control-min-coarse, 44px) / var(--graph-k, 1)), 52px)); }
-  .cloudcanvas-ui-graph-node { --item-more-room: calc(var(--item-more-size) + 14px); }
-}
-`;
-
 // ui/css/timeline.js
-var LINE3 = "var(--cc-ui-grid-line, var(--cc-card-border, rgba(255, 255, 255, 0.1)))";
+var LINE2 = "var(--cc-ui-grid-line, var(--cc-card-border, rgba(255, 255, 255, 0.1)))";
 var SURFACE = "var(--cc-ui-surface, var(--cc-card-bg, rgba(30, 41, 59, 0.85)))";
-var ACCENT2 = "var(--cc-accent, #38bdf8)";
+var ACCENT = "var(--cc-accent, #38bdf8)";
 var RING = "var(--cc-focus-ring-width, 2px) solid var(--cc-focus-ring, var(--cc-accent, #38bdf8))";
 var UI_TIMELINE_CSS = `/* ------------------ UI KIT: TIMELINE ------------------ */
 
@@ -1264,10 +1066,10 @@ var UI_TIMELINE_CSS = `/* ------------------ UI KIT: TIMELINE ------------------
 .cloudcanvas-ui-timeline-scales { display: flex; gap: var(--cc-space-1, 4px); }
 .cloudcanvas-ui-timeline-range { font-size: var(--cc-type-sm, 12px); color: var(--cc-text-muted, #94a3b8); }
 .cloudcanvas-ui-timeline-hint { margin: 0; font-size: var(--cc-type-xs, 11px); color: var(--cc-text-muted, #94a3b8); }
-.cloudcanvas-ui-timeline-sheet { position: relative; isolation: isolate; max-height: var(--cc-ui-timeline-height, 28rem); overflow: auto; touch-action: pan-x pan-y; border: 1px solid ${LINE3}; border-radius: var(--cc-radius-md, 10px); }
+.cloudcanvas-ui-timeline-sheet { position: relative; isolation: isolate; max-height: var(--cc-ui-timeline-height, 28rem); overflow: auto; touch-action: pan-x pan-y; border: 1px solid ${LINE2}; border-radius: var(--cc-radius-md, 10px); }
 .cloudcanvas-ui-timeline-sheet.is-drag-active { user-select: none; }
 .cloudcanvas-ui-timeline-grid { position: relative; width: calc(var(--timeline-gutter) + var(--timeline-width)); min-width: 100%; padding-bottom: var(--cc-space-2, 8px); }
-.cloudcanvas-ui-timeline-axis { position: sticky; top: 0; z-index: var(--cc-z-ui-sticky, 3); display: flex; height: 1.75rem; background: ${SURFACE}; border-bottom: 1px solid ${LINE3}; }
+.cloudcanvas-ui-timeline-axis { position: sticky; top: 0; z-index: var(--cc-z-ui-sticky, 3); display: flex; height: 1.75rem; background: ${SURFACE}; border-bottom: 1px solid ${LINE2}; }
 .cloudcanvas-ui-timeline-corner { position: sticky; left: 0; z-index: var(--cc-z-ui-raised, 2); flex: none; width: var(--timeline-gutter); background: ${SURFACE}; }
 .cloudcanvas-ui-timeline-ticks { position: relative; flex: none; width: var(--timeline-width); }
 .cloudcanvas-ui-timeline-tick {
@@ -1279,13 +1081,13 @@ var UI_TIMELINE_CSS = `/* ------------------ UI KIT: TIMELINE ------------------
   font-size: var(--cc-type-xs, 11px);
   white-space: nowrap;
   color: var(--cc-text-muted, #94a3b8);
-  border-left: 1px solid ${LINE3};
+  border-left: 1px solid ${LINE2};
 }
 
 /* The gutter's separator: a grip on the corner's edge, a cursor that says what a drag does. */
 .cloudcanvas-ui-timeline-gutter-handle { position: absolute; top: 0; right: -3px; bottom: 0; width: 6px; cursor: col-resize; touch-action: none; border-radius: var(--cc-radius-sm, 6px); }
 .cloudcanvas-ui-timeline-gutter-handle::after { content: ""; position: absolute; top: 6px; bottom: 6px; left: 2px; width: 2px; border-radius: var(--cc-radius-sm, 6px); background: var(--cc-text-muted, #94a3b8); opacity: 0.5; }
-.cloudcanvas-ui-timeline-gutter-handle:is(:hover, :focus-visible, .is-grabbed)::after { background: ${ACCENT2}; opacity: 1; }
+.cloudcanvas-ui-timeline-gutter-handle:is(:hover, :focus-visible, .is-grabbed)::after { background: ${ACCENT}; opacity: 1; }
 /* The separator is drawn 6px wide and takes a mouse 24px: it stands on the axis alone, so its reach has no neighbour to take a press from. */
 .cloudcanvas-ui-timeline-gutter-handle::before { content: ""; position: absolute; top: 0; bottom: 0; left: 50%; width: 24px; translate: -50% 0; }
 .cloudcanvas-ui-timeline-gutter-handle:focus-visible { outline: ${RING}; outline-offset: 0; }
@@ -1325,9 +1127,9 @@ var UI_TIMELINE_CSS = `/* ------------------ UI KIT: TIMELINE ------------------
 .cloudcanvas-ui-timeline-group-toggle[aria-expanded="false"]::before { top: calc(50% - 3px); left: calc(50% - 4px); rotate: -45deg; }
 .cloudcanvas-ui-timeline-group-toggle:is(:hover, :focus-visible) { color: var(--cc-text, #e2e8f0); background: var(--cc-btn-bg-hover, rgba(56, 189, 248, 0.22)); }
 .cloudcanvas-ui-timeline-group-toggle:focus-visible { outline: ${RING}; outline-offset: 0; }
-.cloudcanvas-ui-timeline-group-count { padding: 0 var(--cc-space-1, 4px); font-weight: var(--cc-weight-medium, 500); color: var(--cc-text-muted, #94a3b8); border: 1px solid ${LINE3}; border-radius: var(--cc-radius-sm, 6px); }
+.cloudcanvas-ui-timeline-group-count { padding: 0 var(--cc-space-1, 4px); font-weight: var(--cc-weight-medium, 500); color: var(--cc-text-muted, #94a3b8); border: 1px solid ${LINE2}; border-radius: var(--cc-radius-sm, 6px); }
 
-.cloudcanvas-ui-timeline-row { display: flex; align-items: center; min-height: 2.25rem; border-bottom: 1px solid ${LINE3}; }
+.cloudcanvas-ui-timeline-row { display: flex; align-items: center; min-height: 2.25rem; border-bottom: 1px solid ${LINE2}; }
 .cloudcanvas-ui-timeline-label {
   position: sticky;
   left: 0;
@@ -1343,7 +1145,7 @@ var UI_TIMELINE_CSS = `/* ------------------ UI KIT: TIMELINE ------------------
   background: ${SURFACE};
   cursor: pointer;
 }
-.cloudcanvas-ui-timeline-label::after { content: ""; position: absolute; top: 0; right: 0; bottom: 0; border-right: 1px solid ${LINE3}; }
+.cloudcanvas-ui-timeline-label::after { content: ""; position: absolute; top: 0; right: 0; bottom: 0; border-right: 1px solid ${LINE2}; }
 .cloudcanvas-ui-timeline-row.is-current .cloudcanvas-ui-timeline-label { font-weight: var(--cc-weight-semibold, 600); }
 .cloudcanvas-ui-timeline-track { position: relative; flex: none; width: var(--timeline-width); height: 2.25rem; }
 .cloudcanvas-ui-timeline[data-can-create] .cloudcanvas-ui-timeline-track { cursor: crosshair; }
@@ -1357,7 +1159,7 @@ var UI_TIMELINE_CSS = `/* ------------------ UI KIT: TIMELINE ------------------
   box-sizing: border-box;
   overflow: visible;
   background: var(--cc-btn-bg-hover, rgba(56, 189, 248, 0.22));
-  border: 2px dashed var(--cc-ui-drop, ${ACCENT2});
+  border: 2px dashed var(--cc-ui-drop, ${ACCENT});
   border-radius: var(--cc-radius-sm, 6px);
   pointer-events: none;
 }
@@ -1410,7 +1212,7 @@ var UI_TIMELINE_CSS = `/* ------------------ UI KIT: TIMELINE ------------------
   font-size: var(--cc-type-xs, 11px);
   color: var(--cc-ui-bar-text, var(--cc-text, #e2e8f0));
   background: var(--cc-ui-bar, var(--cc-btn-bg-hover, rgba(56, 189, 248, 0.22)));
-  border: 1px solid var(--timeline-tone, ${ACCENT2});
+  border: 1px solid var(--timeline-tone, ${ACCENT});
   border-left-width: 4px;
   border-radius: var(--cc-radius-sm, 6px);
   cursor: pointer;
@@ -1459,7 +1261,7 @@ var UI_TIMELINE_CSS = `/* ------------------ UI KIT: TIMELINE ------------------
   z-index: var(--cc-z-ui-raised, 2);
   translate: 0 -50%;
   background: var(--cc-card-bg, rgba(30, 41, 59, 0.85));
-  border: 2px solid ${ACCENT2};
+  border: 2px solid ${ACCENT};
   border-radius: var(--cc-radius-pill, 9999px);
   opacity: 0;
   cursor: crosshair;
@@ -1468,7 +1270,7 @@ var UI_TIMELINE_CSS = `/* ------------------ UI KIT: TIMELINE ------------------
 /* A mouse gets 24px of the handle: from the bar's edge, a whole target, clear of the title drawn beside it. */
 .cloudcanvas-ui-timeline-link::after { content: ""; position: absolute; top: 50%; left: -6px; width: 24px; height: 24px; translate: 0 -50%; }
 .cloudcanvas-ui-timeline-row:is(:hover, :focus-within, .is-current) .cloudcanvas-ui-timeline-link { opacity: 1; }
-.cloudcanvas-ui-timeline-bar.is-drop-target { outline: 2px dashed var(--cc-ui-drop, ${ACCENT2}); outline-offset: 2px; }
+.cloudcanvas-ui-timeline-bar.is-drop-target { outline: 2px dashed var(--cc-ui-drop, ${ACCENT}); outline-offset: 2px; }
 
 /* The dependencies: connectors in a layer of their own over the bars, a picture the pointer passes through everywhere - the bars are the pointer's, and so is the handle a link is dragged from, which stands above the layer where a connector starts. */
 .cloudcanvas-ui-timeline-links {
@@ -1482,11 +1284,11 @@ var UI_TIMELINE_CSS = `/* ------------------ UI KIT: TIMELINE ------------------
   pointer-events: none;
 }
 .cloudcanvas-ui-timeline-connector-line { fill: none; stroke: var(--cc-connector, rgba(56, 189, 248, 0.6)); stroke-width: 1.5; }
-.cloudcanvas-ui-timeline-arrow { fill: ${ACCENT2}; }
-.cloudcanvas-ui-timeline-draft-link { fill: none; stroke: ${ACCENT2}; stroke-width: 2; stroke-dasharray: 6 5; }
+.cloudcanvas-ui-timeline-arrow { fill: ${ACCENT}; }
+.cloudcanvas-ui-timeline-draft-link { fill: none; stroke: ${ACCENT}; stroke-width: 2; stroke-dasharray: 6 5; }
 
 /* The handles at a bar's ends: each resizes, and says so under the pointer. */
-:is(.cloudcanvas-ui-timeline-handle, .cloudcanvas-ui-timeline-handle-start) { position: absolute; top: 0; bottom: 0; width: min(10px, 30%); cursor: ew-resize; background: ${ACCENT2}; opacity: 0.4; }
+:is(.cloudcanvas-ui-timeline-handle, .cloudcanvas-ui-timeline-handle-start) { position: absolute; top: 0; bottom: 0; width: min(10px, 30%); cursor: ew-resize; background: ${ACCENT}; opacity: 0.4; }
 .cloudcanvas-ui-timeline-handle { right: 0; border-radius: 0 var(--cc-radius-sm, 6px) var(--cc-radius-sm, 6px) 0; }
 .cloudcanvas-ui-timeline-handle-start { left: 0; border-radius: var(--cc-radius-sm, 6px) 0 0 var(--cc-radius-sm, 6px); }
 .cloudcanvas-ui-timeline-row:is(:hover, :focus-within, .is-current) :is(.cloudcanvas-ui-timeline-handle, .cloudcanvas-ui-timeline-handle-start) { opacity: 0.75; }
@@ -1979,7 +1781,8 @@ var UI_TAB_LAYERS_CSS = `
 
 // ui/styles.js
 var UI_STYLE_ID = "cloudcanvas-ui-styles";
-var UI_CSS = `${UI_CONTROLS_CSS}${UI_FORMS_CSS}${UI_OVERLAYS_CSS}${UI_VIEWS_CSS}${UI_CALENDAR_CSS}${UI_GRAPH_CSS}${UI_TIMELINE_CSS}${UI_CONTEXT_CSS}${UI_MENU_CSS}${UI_TABS_CSS}${UI_TAB_LAYERS_CSS}`;
+var ALTERNATE_ID = "cloudcanvas-lib-ui-styles";
+var UI_CSS = `${UI_CONTROLS_CSS}${UI_FORMS_CSS}${UI_OVERLAYS_CSS}${UI_VIEWS_CSS}${UI_CALENDAR_CSS}${UI_TIMELINE_CSS}${UI_CONTEXT_CSS}${UI_MENU_CSS}${UI_TABS_CSS}${UI_TAB_LAYERS_CSS}${UI_SCOPE_PICKER_CSS}`;
 function injectSheet(doc, id, css, { nonce } = {}) {
   if (!doc?.createElement || !doc.head) return null;
   const existing = doc.getElementById(id);
@@ -1991,8 +1794,811 @@ function injectSheet(doc, id, css, { nonce } = {}) {
   doc.head.append(style);
   return style;
 }
-function injectUiStyles(doc = globalThis.document, { nonce } = {}) {
-  return injectSheet(doc, UI_STYLE_ID, UI_CSS, { nonce });
+function injectUiStyles(doc = globalThis.document, options) {
+  return installUiSheet(doc, UI_CSS, options);
+}
+function installUiSheet(doc, css, options) {
+  if (!doc?.createElement || !doc.head) return null;
+  const current = doc.getElementById(UI_STYLE_ID);
+  if (current?.getAttribute("data-cc-ui-sheet")) return current;
+  const alternate = doc.getElementById(ALTERNATE_ID);
+  if (alternate) return alternate;
+  const sheet = injectSheet(doc, current ? ALTERNATE_ID : UI_STYLE_ID, css, options);
+  sheet.setAttribute("data-cc-ui-sheet", css === UI_CSS ? "base" : "full");
+  return sheet;
+}
+
+// ui/css/graph-edit.js
+var EDITOR = ".cloudcanvas-ui-graph[data-layout][data-organic-editing]";
+var GRAPH_EDIT_CSS = `
+${EDITOR} { grid-template-columns: minmax(0, 1fr); }
+${EDITOR} .cloudcanvas-ui-graph-toolbar {
+  gap: var(--graph-unit); padding-block: var(--graph-unit); background: var(--graph-canvas);
+}
+${EDITOR} .cloudcanvas-ui-graph-search {
+  flex: 1 1 9rem; background: var(--graph-surface); border-radius: var(--graph-radius);
+}
+${EDITOR} .cloudcanvas-ui-graph-actions:not([hidden]) { gap: 2px; border-radius: var(--graph-actions-radius, 14px); }
+${EDITOR} .cloudcanvas-ui-graph-actions .cloudcanvas-ui-graph-commands .cloudcanvas-ui-button:not([hidden]) {
+  font-weight: var(--cc-weight-medium, 500);
+}
+${EDITOR} .cloudcanvas-ui-graph-actions .cloudcanvas-ui-graph-commands .cloudcanvas-ui-button:first-child:not([hidden]):not(:hover,:focus-visible) {
+  background: transparent;
+}
+${EDITOR} .cloudcanvas-ui-graph-actions .cloudcanvas-ui-button[aria-haspopup=menu]:not([hidden]) {
+  border-inline-start-color: var(--graph-rule); border-start-start-radius: 0; border-end-start-radius: 0;
+}
+${EDITOR} .cloudcanvas-ui-graph-viewport.is-drag-active ~ .cloudcanvas-ui-graph-actions { visibility: hidden; }
+${EDITOR} .cloudcanvas-ui-graph-node.is-dragging { opacity: .52; }
+${EDITOR} .cloudcanvas-ui-graph-node.is-dragging * { pointer-events: none; }
+${EDITOR} .cloudcanvas-ui-graph-nodes:has(.is-drop-target) .cloudcanvas-ui-graph-node.is-dragging { opacity: .2; }
+${EDITOR} .cloudcanvas-ui-graph-node.is-drop-target:not(.is-dragging) {
+  opacity: 1; outline: 2px solid var(--cc-accent, #38bdf8); background: var(--graph-wash);
+}
+${EDITOR} .cloudcanvas-ui-graph-intent {
+  position: absolute; top: 10px; left: 50%; translate: -50% 0; z-index: var(--cc-z-ui-sticky, 3);
+  pointer-events: none; border: 1px solid var(--graph-rule); border-radius: var(--cc-radius-pill, 1.25em); box-shadow: var(--graph-lift);
+  padding: var(--graph-intent-padding, .45em .85em); background: var(--graph-surface); color: var(--graph-ink); white-space: nowrap;
+  font-size: var(--cc-type-md, 13px); font-weight: var(--cc-weight-medium, 500);
+}
+${EDITOR} .cloudcanvas-ui-graph-slot {
+  stroke: var(--cc-accent, #38bdf8); stroke-width: 3; vector-effect: non-scaling-stroke; stroke-linecap: round;
+}
+${EDITOR}[data-narrow] .cloudcanvas-ui-graph-toolbar { padding-inline: var(--graph-unit); gap: 2px; }
+${EDITOR}[data-narrow] .cloudcanvas-ui-graph-search { flex-basis: clamp(4rem, 27%, 7rem); min-height: 44px; }
+${EDITOR}[data-narrow] :is(.cloudcanvas-ui-graph-actions, .cloudcanvas-ui-graph-camera):not([hidden]) {
+  gap: 1px; padding: var(--graph-tray-padding, 3px); justify-content: center;
+}
+${EDITOR}[data-narrow] .cloudcanvas-ui-graph-actions:not([hidden]) { flex-wrap: wrap; }
+${EDITOR}[data-narrow] :is(.cloudcanvas-ui-graph-toolbar, .cloudcanvas-ui-graph-camera, .cloudcanvas-ui-graph-actions)
+  .cloudcanvas-ui-button:not([hidden]) {
+  min-width: 44px; min-height: 44px; padding: var(--graph-button-padding, 1px 4px); gap: 4px; line-height: 1.15;
+}
+${EDITOR}[data-narrow] .cloudcanvas-ui-graph-actions .cloudcanvas-ui-button[data-command]:not([hidden]) {
+  flex-shrink: 1; white-space: normal; text-align: center; padding-inline: var(--graph-command-space, 2px);
+}
+`;
+
+// ui/css/graph.js
+var LINE3 = "var(--cc-ui-grid-line, var(--cc-card-border, rgba(255, 255, 255, 0.1)))";
+var ACCENT2 = "var(--cc-accent, #38bdf8)";
+var TARGET = "max(100%, calc(var(--cc-control-min-coarse, 44px) / var(--graph-k, 1)))";
+var reach = (room) => `max(100%, min(calc(24px / var(--graph-k, 1)), ${room}))`;
+var UI_GRAPH_CSS = `/* ------------------ UI KIT: GRAPH ------------------ */
+
+.cloudcanvas-ui-graph { display: grid; gap: var(--cc-space-2, 8px); min-width: 0; }
+.cloudcanvas-ui-graph-toolbar { display: flex; flex-wrap: wrap; align-items: center; gap: var(--cc-space-1, 4px); }
+.cloudcanvas-ui-graph-search { flex: 1 1 10rem; min-width: 0; max-width: 20rem; }
+.cloudcanvas-ui-graph-hint { margin: 0; font-size: var(--cc-type-xs, 11px); color: var(--cc-text-muted, #94a3b8); }
+.cloudcanvas-ui-graph-viewport {
+  position: relative;
+  height: var(--cc-ui-graph-height, 24rem);
+  overflow: hidden;
+  touch-action: none;
+  background: var(--cc-scope-bg, rgba(0, 0, 0, 0.2));
+  border: 1px solid ${LINE3};
+  border-radius: var(--cc-radius-md, 10px);
+  cursor: grab;
+}
+.cloudcanvas-ui-graph-viewport:is(.is-panning, .is-drag-active) { cursor: grabbing; }
+:is(.cloudcanvas-ui-graph-world, .cloudcanvas-ui-graph-edges, .cloudcanvas-ui-graph-nodes) { position: absolute; top: 0; left: 0; transform-origin: 0 0; overflow: visible; }
+.cloudcanvas-ui-graph-edges { pointer-events: none; }
+.cloudcanvas-ui-graph-overlay { z-index: var(--cc-z-ui-raised, 2); }
+
+.cloudcanvas-ui-graph-edge { fill: none; stroke: var(--cc-connector, rgba(56, 189, 248, 0.6)); stroke-width: 1.5; }
+.cloudcanvas-ui-graph-edge.is-related { stroke-dasharray: 6 5; }
+.cloudcanvas-ui-graph-edge.is-depends-on { stroke: ${ACCENT2}; stroke-width: 2; }
+.cloudcanvas-ui-graph-arrow { fill: ${ACCENT2}; }
+/* A label is a chip on its edge: the surface's colour behind its words, so the line does not run through them. */
+.cloudcanvas-ui-graph-edge-label-back { fill: var(--cc-ui-surface, var(--cc-card-bg, rgba(30, 41, 59, 0.85))); stroke: ${LINE3}; stroke-width: 1px; }
+.cloudcanvas-ui-graph-edge-label-text { fill: var(--cc-text-muted, #94a3b8); font-size: var(--cc-type-xs, 11px); }
+.cloudcanvas-ui-graph-draft { fill: none; stroke: ${ACCENT2}; stroke-width: 2; stroke-dasharray: 4 4; }
+
+.cloudcanvas-ui-graph-node {
+  position: absolute;
+  top: var(--graph-y);
+  left: var(--graph-x);
+  box-sizing: border-box;
+  display: grid;
+  grid-template-rows: auto auto;
+  align-content: space-between;
+  padding: var(--cc-space-1, 4px) var(--cc-space-2, 8px);
+  font: inherit;
+  font-size: var(--cc-type-md, 13px);
+  line-height: 1.3;
+  text-align: left;
+  color: var(--cc-text, #e2e8f0);
+  background: var(--cc-card-bg, rgba(30, 41, 59, 0.85));
+  border: 1px solid var(--cc-card-border, rgba(255, 255, 255, 0.1));
+  border-left: 4px solid ${ACCENT2};
+  border-radius: var(--cc-radius-md, 10px);
+  box-shadow: var(--cc-shadow-1, 0 4px 16px rgba(0, 0, 0, 0.4), inset 0 1px 0 rgba(255, 255, 255, 0.06));
+  cursor: pointer;
+  user-select: none;
+}
+.cloudcanvas-ui-graph[data-can-move] .cloudcanvas-ui-graph-node { cursor: grab; }
+/* Two lines of the title, then an ellipsis: the node's tooltip and name hold the rest. */
+.cloudcanvas-ui-graph-node-label {
+  display: -webkit-box;
+  -webkit-box-orient: vertical;
+  -webkit-line-clamp: 2;
+  line-clamp: 2;
+  overflow: hidden;
+  overflow-wrap: anywhere;
+  font-weight: var(--cc-weight-medium, 500);
+}
+.cloudcanvas-ui-graph-node-meta { display: flex; align-items: center; gap: var(--cc-space-1, 4px); min-width: 0; font-size: var(--cc-type-xs, 11px); color: var(--cc-text-muted, #94a3b8); }
+.cloudcanvas-ui-graph-status {
+  flex: none;
+  max-width: 50%;
+  overflow: hidden;
+  white-space: nowrap;
+  text-overflow: ellipsis;
+  padding: 0 var(--cc-space-1, 4px);
+  color: var(--cc-text, #e2e8f0);
+  background: var(--cc-btn-bg, rgba(56, 189, 248, 0.12));
+  border-radius: var(--cc-radius-pill, 9999px);
+}
+.cloudcanvas-ui-graph-time { flex: 0 1 auto; min-width: 0; overflow: hidden; white-space: nowrap; text-overflow: ellipsis; }
+.cloudcanvas-ui-graph-toggle {
+  position: relative;
+  flex: none;
+  display: inline-flex;
+  align-items: center;
+  gap: 3px;
+  margin-left: auto;
+  padding: 0 var(--cc-space-1, 4px);
+  font-variant-numeric: tabular-nums;
+  border: 1px solid var(--cc-card-border, rgba(255, 255, 255, 0.1));
+  border-radius: var(--cc-radius-pill, 9999px);
+}
+/* A toggle that folds wears a chevron after its count: right to open what is folded, left to fold it back. */
+.cloudcanvas-ui-graph[data-can-fold] .cloudcanvas-ui-graph-toggle { cursor: pointer; }
+.cloudcanvas-ui-graph[data-can-fold] .cloudcanvas-ui-graph-toggle::before {
+  content: "";
+  order: 1;
+  width: 0.35em;
+  height: 0.35em;
+  border-top: 1px solid currentColor;
+  border-right: 1px solid currentColor;
+  rotate: -135deg;
+}
+.cloudcanvas-ui-graph[data-can-fold] .cloudcanvas-ui-graph-node[aria-expanded="false"] .cloudcanvas-ui-graph-toggle::before { rotate: 45deg; }
+.cloudcanvas-ui-graph-node[aria-expanded="false"] .cloudcanvas-ui-graph-toggle { color: var(--cc-ui-on-accent, #0f172a); background: ${ACCENT2}; border-color: ${ACCENT2}; }
+.cloudcanvas-ui-graph-handle {
+  position: absolute;
+  top: 50%;
+  right: 0;
+  display: none;
+  width: 12px;
+  height: 12px;
+  box-sizing: border-box;
+  translate: 50% -50%;
+  background: var(--cc-card-bg, rgba(30, 41, 59, 0.85));
+  border: 2px solid ${ACCENT2};
+  border-radius: var(--cc-radius-pill, 9999px);
+  opacity: 0;
+  cursor: crosshair;
+}
+.cloudcanvas-ui-graph[data-can-link] .cloudcanvas-ui-graph-handle { display: block; }
+.cloudcanvas-ui-graph-node:is(:hover, :focus-visible, .is-selected) .cloudcanvas-ui-graph-handle { opacity: 1; }
+/* A mouse gets a whole target of what is drawn small: the fold toggle (24x16) and the link handle (12) reach 24px on the screen, kept within the node's own room - 30 world units tall, so a map at the first view's least scale, 0.8, still has them whole. The reach of the handle starts at its own edge and runs out from the node. */
+:where(.cloudcanvas-ui-graph[data-can-fold]) .cloudcanvas-ui-graph-toggle::after {
+  content: "";
+  position: absolute;
+  top: 50%;
+  left: 50%;
+  width: ${reach("40px")};
+  height: ${reach("30px")};
+  translate: -50% -50%;
+}
+.cloudcanvas-ui-graph-handle::after {
+  content: "";
+  position: absolute;
+  top: 50%;
+  left: -2px;
+  width: ${reach("40px")};
+  height: ${reach("30px")};
+  translate: 0 -50%;
+}
+
+/* The "more" button of the selected node: its top right corner, the title keeping its room. Its reach is its own. */
+.cloudcanvas-ui-graph-more { top: 3px; right: 3px; }
+.cloudcanvas-ui-graph-more::after {
+  content: "";
+  position: absolute;
+  top: 50%;
+  left: 50%;
+  width: ${reach("36px")};
+  height: ${reach("36px")};
+  translate: -50% -50%;
+}
+/* Drawn at the graph's zoom it would shrink to a dot on a map zoomed out to the 0.5 a big one opens at: it holds 16px on the screen, up to 36 of the graph's own units. */
+.cloudcanvas-ui-graph-node { --item-more-size: min(max(1.5rem, calc(16px / var(--graph-k, 1))), 2.25rem); --item-more-room: calc(var(--item-more-size) + 4px); }
+.cloudcanvas-ui-graph[data-can-menu] .cloudcanvas-ui-graph-node.is-selected .cloudcanvas-ui-graph-node-label { padding-right: var(--item-more-room); }
+
+.cloudcanvas-ui-graph-node.is-selected {
+  box-shadow: var(--cc-ui-selected-ring, inset 0 0 0 2px ${ACCENT2}), var(--cc-shadow-1, 0 4px 16px rgba(0, 0, 0, 0.4));
+}
+.cloudcanvas-ui-graph-node.is-path { border-color: ${ACCENT2}; }
+:is(.cloudcanvas-ui-graph-node, .cloudcanvas-ui-graph-edge, .cloudcanvas-ui-graph-edge-label).is-dim, .cloudcanvas-ui-graph-node.is-unmatched { opacity: 0.4; }
+.cloudcanvas-ui-graph-node.is-drop-target { outline: 2px dashed var(--cc-ui-drop, ${ACCENT2}); outline-offset: 3px; }
+.cloudcanvas-ui-graph-node.is-dragging {
+  z-index: var(--cc-z-ui-raised, 2);
+  pointer-events: none;
+  opacity: 0.85;
+  box-shadow: var(--cc-shadow-2, 0 12px 32px rgba(0, 0, 0, 0.55));
+}
+
+.cloudcanvas-ui-graph-minimap {
+  position: absolute;
+  right: var(--cc-space-2, 8px);
+  bottom: var(--cc-space-2, 8px);
+  z-index: var(--cc-z-ui-raised, 2);
+  width: 10rem;
+  height: 6.25rem;
+  overflow: hidden;
+  background: var(--cc-ui-surface, var(--cc-card-bg, rgba(30, 41, 59, 0.85)));
+  border: 1px solid ${LINE3};
+  border-radius: var(--cc-radius-sm, 6px);
+  box-shadow: var(--cc-shadow-1, 0 4px 16px rgba(0, 0, 0, 0.4));
+  touch-action: none;
+  cursor: pointer;
+}
+.cloudcanvas-ui-graph-minimap-picture { display: block; width: 100%; height: 100%; }
+.cloudcanvas-ui-graph-minimap-node { fill: var(--cc-text-muted, #94a3b8); fill-opacity: 0.6; }
+.cloudcanvas-ui-graph-minimap-node.is-selected { fill: ${ACCENT2}; fill-opacity: 1; }
+.cloudcanvas-ui-graph-minimap-view { fill: var(--cc-btn-bg, rgba(56, 189, 248, 0.12)); stroke: ${ACCENT2}; stroke-width: 2; vector-effect: non-scaling-stroke; }
+
+@media (max-width: 40rem) {
+  .cloudcanvas-ui-graph-minimap { width: 6.5rem; height: 4.25rem; }
+}
+@media (pointer: coarse) {
+  /* The toggle and the handle are drawn small, at the graph's zoom: a finger gets 44px of each on the screen. */
+  :is(.cloudcanvas-ui-graph-toggle, .cloudcanvas-ui-graph-handle)::after {
+    content: "";
+    position: absolute;
+    top: 50%;
+    left: 50%;
+    width: ${TARGET};
+    height: ${TARGET};
+    translate: -50% -50%;
+  }
+  /* The handle's reach starts at the node's right edge and runs out from it, never over the node: the pill is the pill's, a node's middle is the node's. It is there for the node that is pointed at, focused or selected, as the handle is drawn. */
+  .cloudcanvas-ui-graph-handle { pointer-events: none; }
+  .cloudcanvas-ui-graph-node:is(:hover, :focus-visible, .is-selected) .cloudcanvas-ui-graph-handle { pointer-events: auto; }
+  .cloudcanvas-ui-graph-handle::after { left: 7px; translate: 0 -50%; }
+  /* The button is drawn at 24px and reaches a finger's 44px, which the room at a node's corner allows. */
+  .cloudcanvas-ui-graph-more::after { width: max(100%, min(calc(var(--cc-control-min-coarse, 44px) / var(--graph-k, 1)), 52px)); height: max(100%, min(calc(var(--cc-control-min-coarse, 44px) / var(--graph-k, 1)), 52px)); }
+  .cloudcanvas-ui-graph-node { --item-more-room: calc(var(--item-more-size) + 14px); }
+}
+
+/* Optional editor: layout and style are scoped to the graph, not the host page. */
+.cloudcanvas-ui-graph[data-layout] {
+  position: relative;
+  min-height: 0;
+  gap: 0;
+  --graph-canvas: var(--cc-bg, #111824);
+  --graph-surface: var(--cc-ui-surface, var(--cc-card-bg, #202c3c));
+  --graph-ink: var(--cc-text, #e2e8f0);
+  --graph-rule: var(--cc-card-border, rgba(141, 165, 194, .24));
+  --graph-lift: var(--cc-shadow-1, 0 2px 8px rgba(0, 0, 0, .12));
+  --graph-wash: color-mix(in srgb, var(--cc-accent, #38bdf8) 12%, var(--graph-surface));
+  --graph-unit: var(--cc-space-1, 4px);
+  --graph-space: var(--cc-space-2, 8px);
+  --graph-radius: var(--cc-radius-md, 10px);
+}
+.cloudcanvas-ui-graph[data-graph-theme=light] {
+  color-scheme: light;
+  --cc-bg: #f9fafc; --cc-text: #18283c; --cc-text-muted: #4d617a; --cc-accent: #155ec1;
+  --cc-card-border: #d1dce9; --cc-card-bg: #fff; --cc-ui-surface: #fff; --cc-ui-on-accent: #fff;
+  --cc-btn-text: #174e99; --cc-btn-bg: #edf4fc; --cc-btn-bg-hover: #e5edfa;
+  --cc-input-bg: #f8faff; --cc-input-border: #cdd8e7; --cc-shadow-1: 0 2px 9px rgba(19, 44, 82, .09);
+}
+.cloudcanvas-ui-graph[data-graph-theme=dark] {
+  color-scheme: dark;
+  --cc-bg: #101721; --cc-text: #edf3fc; --cc-text-muted: #b1bfd1; --cc-accent: #80ccff;
+  --cc-card-border: #394860; --cc-card-bg: #1b2636; --cc-ui-surface: #1b2636; --cc-ui-on-accent: #0f172a;
+  --cc-btn-text: #98ddff; --cc-btn-bg: #203951; --cc-btn-bg-hover: #28415d;
+  --cc-input-bg: #172130; --cc-input-border: #3c4e66; --cc-shadow-1: 0 2px 9px rgba(0, 0, 0, .35);
+}
+.cloudcanvas-ui-graph[data-layout].is-expanded {
+  display: flex; flex-direction: column; position: fixed; inset: 0; z-index: var(--cc-z-ui-context, 1200);
+  background: var(--graph-canvas); border-radius: 0;
+}
+.cloudcanvas-ui-graph[data-layout].is-expanded .cloudcanvas-ui-graph-viewport { flex: 1; min-height: 0; }
+.cloudcanvas-ui-graph[data-layout] .cloudcanvas-ui-graph-viewport {
+  background-color: var(--graph-canvas);
+  background-image: var(--graph-paper-dots, radial-gradient(circle, var(--cc-grid-dot, rgba(134, 158, 186, .16)) .85px, transparent 1px));
+  background-size: var(--graph-paper-size, 20px 20px);
+  border-radius: 0 0 var(--graph-radius) var(--graph-radius);
+  border-color: var(--graph-rule);
+}
+.cloudcanvas-ui-graph[data-layout] .cloudcanvas-ui-graph-toolbar {
+  padding: var(--graph-space);
+  background: var(--graph-surface);
+  border-radius: var(--graph-radius) var(--graph-radius) 0 0;
+  border: 1px solid var(--graph-rule); border-bottom: 0;
+}
+.cloudcanvas-ui-graph[data-layout] .cloudcanvas-ui-graph-search { flex: 1 1 7.5rem; }
+.cloudcanvas-ui-graph[data-layout] .cloudcanvas-ui-graph-matches:not([hidden]) { display: flex; }
+.cloudcanvas-ui-graph[data-layout] .cloudcanvas-ui-graph-layout { margin-inline-start: auto; }
+.cloudcanvas-ui-graph-layout::after {
+  content: ''; width: .4em; height: .4em; border-width: 0 1.6px 1.6px 0;
+  border-style: solid; transform: translateY(-15%) rotate(45deg);
+}
+.cloudcanvas-ui-graph[data-layout] :is(.cloudcanvas-ui-graph-camera, .cloudcanvas-ui-graph-actions):not([hidden]) {
+  display: flex; align-items: center; width: max-content; max-width: 100%; box-sizing: border-box;
+  gap: var(--graph-unit); padding: var(--graph-unit);
+  background: var(--graph-surface); color: var(--graph-ink);
+  border: 1px solid var(--graph-rule); border-radius: var(--graph-radius);
+  box-shadow: var(--graph-lift);
+}
+.cloudcanvas-ui-graph-camera, .cloudcanvas-ui-graph-actions[data-floating] {
+  position: absolute; z-index: var(--cc-z-ui-raised, 2);
+}
+.cloudcanvas-ui-graph-camera { right: 8px; transform: translateY(-100%); }
+.cloudcanvas-ui-graph[data-layout] .cloudcanvas-ui-graph-camera:not([hidden]) {
+  max-width: calc(100% - 16px); overflow-x: auto;
+}
+.cloudcanvas-ui-graph[data-layout] :is(.cloudcanvas-ui-graph-actions, .cloudcanvas-ui-graph-camera) button:focus-visible {
+  outline-offset: -2px;
+}
+.cloudcanvas-ui-graph-scale { min-width: 5ch; font-variant-numeric: tabular-nums; }
+.cloudcanvas-ui-graph-commands { display: contents; }
+.cloudcanvas-ui-graph-actions:not([data-floating]) {
+  align-self: center; justify-self: center; margin: var(--graph-unit) auto; overflow: auto;
+}
+.cloudcanvas-ui-graph[data-layout] :is(.cloudcanvas-ui-graph-toolbar, .cloudcanvas-ui-graph-camera, .cloudcanvas-ui-graph-actions) .cloudcanvas-ui-button:not([hidden]) {
+  display: inline-flex; flex: none; align-items: center; justify-content: center; gap: var(--graph-space);
+  color: var(--graph-ink); border-color: transparent; background: transparent;
+  white-space: nowrap; min-height: var(--cc-control-min, 32px); min-width: 32px;
+  padding: var(--graph-unit) var(--graph-space);
+}
+.cloudcanvas-ui-graph[data-layout] :is(.cloudcanvas-ui-graph-toolbar, .cloudcanvas-ui-graph-camera, .cloudcanvas-ui-graph-actions) .cloudcanvas-ui-button:is(:hover, :focus-visible, [aria-expanded=true], [aria-pressed=true]):not([aria-disabled=true]) {
+  background: var(--graph-wash);
+}
+.cloudcanvas-ui-graph[data-layout] :is(.cloudcanvas-ui-graph-actions .cloudcanvas-ui-graph-commands .cloudcanvas-ui-button:first-child, .cloudcanvas-ui-graph-toolbar .cloudcanvas-ui-graph-cancel):not([hidden]) {
+  background: var(--graph-wash); font-weight: var(--cc-weight-semibold, 600);
+}
+.cloudcanvas-ui-graph-settings { width: min(17rem, 76vw); display: grid; gap: var(--graph-space); }
+.cloudcanvas-ui-graph-topic-look:not([hidden]) { display: grid; gap: var(--graph-space); }
+.cloudcanvas-ui-graph-topic-look strong { overflow: hidden; white-space: nowrap; text-overflow: ellipsis; }
+.cloudcanvas-ui-graph-settings .cloudcanvas-ui-select-control { min-width: 6rem; }
+.cloudcanvas-ui-graph[data-layout] .cloudcanvas-ui-graph-minimap { left: 8px; right: auto; background: var(--graph-surface); }
+.cloudcanvas-ui-graph[data-narrow] .cloudcanvas-ui-graph-minimap { bottom: 70px; width: 5rem; height: 3.25rem; }
+.cloudcanvas-ui-graph[data-layout] .cloudcanvas-ui-graph-rename {
+  position: absolute; z-index: var(--cc-z-ui-sticky, 3); box-sizing: border-box;
+  font-size: var(--cc-type-lg, 16px); background: var(--graph-surface); box-shadow: var(--graph-lift);
+}
+.cloudcanvas-ui-graph-marquee {
+  fill: var(--cc-accent, #38bdf8); fill-opacity: .12; stroke: var(--cc-accent, #38bdf8);
+  stroke-width: 1.5; vector-effect: non-scaling-stroke;
+}
+.cloudcanvas-ui-graph[data-layout] .cloudcanvas-ui-graph-edge.is-parent { stroke: var(--graph-branch, var(--cc-connector, #6585aa)); stroke-width: 2; }
+.cloudcanvas-ui-graph[data-layout] .cloudcanvas-ui-graph-edge.is-tapered { fill: var(--graph-branch); stroke-width: .5; }
+.cloudcanvas-ui-graph[data-layout] .cloudcanvas-ui-graph-edge.is-cross { stroke-width: 1.5; stroke-dasharray: 3 4; }
+.cloudcanvas-ui-graph[data-layout] .cloudcanvas-ui-graph-edge.is-dim { opacity: .42; }
+.cloudcanvas-ui-graph[data-layout] .cloudcanvas-ui-graph-center {
+  position: absolute; left: var(--graph-x); top: var(--graph-y); display: grid; place-items: center;
+  box-sizing: border-box; pointer-events: none; text-align: center; overflow: hidden; overflow-wrap: anywhere;
+  font-weight: var(--cc-weight-semibold, 600); font-size: var(--cc-type-lg, 16px); padding: var(--graph-space);
+  color: var(--graph-ink); background: var(--graph-surface); border: 1.5px dashed var(--cc-text-muted, #9cb0ca);
+  border-radius: var(--cc-radius-pill, 9999px); box-shadow: var(--graph-lift);
+}
+.cloudcanvas-ui-graph[data-layout] .cloudcanvas-ui-graph-node {
+  --graph-tint: color-mix(in srgb, var(--graph-branch) 9%, var(--graph-surface));
+  --graph-stem: color-mix(in srgb, var(--graph-branch) 75%, var(--graph-rule));
+  --graph-ring: 0 0 0 2px var(--cc-accent, #38bdf8), 0 0 0 5px var(--graph-wash);
+  align-content: center; gap: var(--graph-unit);
+  font-size: var(--cc-type-md, 14px); padding: var(--graph-unit) var(--graph-space);
+  background: var(--graph-tint); border: 1.5px solid var(--graph-stem);
+  border-radius: var(--graph-radius); box-shadow: var(--graph-lift);
+}
+.cloudcanvas-ui-graph[data-layout] .cloudcanvas-ui-graph-node[data-shape=plain] {
+  background: transparent; border: 0; border-bottom: 2px solid var(--graph-branch);
+  border-radius: 0; box-shadow: none;
+}
+.cloudcanvas-ui-graph[data-layout] .cloudcanvas-ui-graph-node[data-shape=box] { border-radius: 0; }
+.cloudcanvas-ui-graph[data-layout] .cloudcanvas-ui-graph-node[data-shape=ellipse] {
+  border-radius: var(--cc-radius-pill, 9999px); padding-inline: var(--cc-space-4, 18px);
+}
+.cloudcanvas-ui-graph[data-layout] .cloudcanvas-ui-graph-node[data-depth="0"] {
+  font-size: var(--cc-type-lg, 16px); text-align: center;
+  --graph-tint: color-mix(in srgb, var(--graph-branch) 20%, var(--graph-surface));
+}
+.cloudcanvas-ui-graph[data-layout] .cloudcanvas-ui-graph-node:is([data-depth="0"], [data-depth="1"], [data-emphasis]) .cloudcanvas-ui-graph-node-label {
+  font-weight: var(--cc-weight-semibold, 600);
+}
+.cloudcanvas-ui-graph[data-layout] .cloudcanvas-ui-graph-node[data-emphasis] {
+  border-width: 3px; text-decoration: underline; text-decoration-color: var(--graph-branch);
+}
+.cloudcanvas-ui-graph[data-layout] .cloudcanvas-ui-graph-node.is-path { border-color: var(--graph-branch); }
+.cloudcanvas-ui-graph[data-layout] .cloudcanvas-ui-graph-node.is-dim { opacity: .73; }
+.cloudcanvas-ui-graph[data-layout] .cloudcanvas-ui-graph-node:is(:hover, :focus-visible, .is-match) {
+  background: var(--graph-tint); opacity: 1;
+}
+.cloudcanvas-ui-graph[data-layout] .cloudcanvas-ui-graph-node.is-match { outline: 2px dashed var(--graph-branch); }
+.cloudcanvas-ui-graph[data-layout] .cloudcanvas-ui-graph-node.is-selected {
+  box-shadow: var(--graph-ring); background: var(--graph-tint); opacity: 1;
+}
+.cloudcanvas-ui-graph[data-layout][data-tool=pan] .cloudcanvas-ui-graph-node { cursor: grab; }
+.cloudcanvas-ui-graph[data-tool]:not([data-tool=pan]) :is(.cloudcanvas-ui-graph-node, .cloudcanvas-ui-graph-viewport) { cursor: crosshair; }
+.cloudcanvas-ui-graph-node-label[data-icon]::before { content: attr(data-icon) " "; color: var(--graph-branch); }
+.cloudcanvas-ui-graph-status[data-priority]::before { content: attr(data-priority) " "; font-weight: var(--cc-weight-semibold, 600); }
+.cloudcanvas-ui-graph[data-layout] .cloudcanvas-ui-graph-node[data-tone=success] { --graph-status: var(--cc-tone-success, #24a666); }
+.cloudcanvas-ui-graph[data-layout] .cloudcanvas-ui-graph-node[data-tone=warning] { --graph-status: var(--cc-tone-warning, #d29621); }
+.cloudcanvas-ui-graph[data-layout] .cloudcanvas-ui-graph-node[data-tone=danger] { --graph-status: var(--cc-tone-danger, #eb5676); }
+.cloudcanvas-ui-graph[data-layout] .cloudcanvas-ui-graph-status {
+  background: var(--graph-surface); border-left: 3px solid var(--graph-status, var(--graph-rule));
+  border-radius: var(--cc-radius-sm, 6px); padding-inline: var(--graph-unit);
+}
+.cloudcanvas-ui-graph[data-density=compact] :is(.cloudcanvas-ui-graph-time, .cloudcanvas-ui-graph-status),
+.cloudcanvas-ui-graph[data-zoom=far] :is(.cloudcanvas-ui-graph-time, .cloudcanvas-ui-graph-status, .cloudcanvas-ui-graph-edge-label) { display: none; }
+.cloudcanvas-ui-graph[data-zoom=far] .cloudcanvas-ui-graph-node-label { font-weight: var(--cc-weight-semibold, 600); }
+@media (pointer: coarse) {
+  .cloudcanvas-ui-graph[data-layout] :is(.cloudcanvas-ui-graph-toolbar, .cloudcanvas-ui-graph-camera, .cloudcanvas-ui-graph-actions) .cloudcanvas-ui-button:not([hidden]) {
+    min-height: var(--cc-control-min-coarse, 44px); min-width: var(--cc-control-min-coarse, 44px);
+    padding-inline: var(--graph-unit);
+  }
+  .cloudcanvas-ui-graph[data-layout] .cloudcanvas-ui-graph-search { min-height: var(--cc-control-min-coarse, 44px); font-size: var(--cc-type-lg, 16px); }
+}
+@media (forced-colors: active) {
+  .cloudcanvas-ui-graph[data-layout] .cloudcanvas-ui-graph-node.is-selected { border: 3px solid Highlight; }
+}
+${GRAPH_EDIT_CSS}
+`;
+
+// ui/css/graph-organic.js
+var editor = ".cloudcanvas-ui-graph[data-organic-editing]";
+var map = editor + "[data-layout=organic]";
+var node = map + " .cloudcanvas-ui-graph-node";
+var cue = "[data-graph-activities]";
+var UI_ORGANIC_CSS = `
+${map} {
+  --graph-hub-rule: color-mix(in srgb, var(--cc-accent, #38bdf8) 50%, var(--graph-rule));
+  --graph-cue-ink: color-mix(in srgb, var(--graph-ink) 78%, var(--graph-canvas));
+  --graph-paper-size: 28px 28px;
+  --graph-paper-dots: radial-gradient(circle, color-mix(in srgb, var(--graph-ink) 8%, transparent) .8px, transparent 1px);
+}
+${node} {
+  --graph-aura: color-mix(in srgb, var(--graph-branch) 12%, var(--graph-canvas));
+  color: var(--graph-ink); font-size: var(--graph-topic-size, .9375rem); line-height: 1.25;
+  grid-template-columns: minmax(0, 1fr); grid-template-rows: auto;
+  padding: var(--graph-topic-padding, 4px 9px); gap: 3px;
+}
+${node}[data-depth="1"] { font-size: var(--graph-branch-size, 1.0625rem); }
+${map} :is(.cloudcanvas-ui-graph-center, .cloudcanvas-ui-graph-node[data-depth="0"]) {
+  font-size: var(--graph-hub-size, 1.25rem); line-height: 1.25; padding: var(--graph-hub-padding, 8px 20px); text-align: center;
+  border: 1.5px solid var(--graph-hub-rule);
+  background: var(--graph-wash);
+}
+${node}[data-shape=plain] {
+  background: transparent; border: none; border-bottom: 1.5px solid var(--graph-branch); box-shadow: none;
+}
+${node}:is(.is-selected,:focus-visible) {
+  background: var(--graph-aura);
+  box-shadow: 0 0 0 var(--cc-focus-ring-width, 2px) var(--graph-branch), 0 0 0 var(--graph-aura-width, 5px) var(--graph-aura);
+}
+${node}[data-shape=plain]:is(.is-selected,:focus-visible) { border-radius: var(--graph-topic-radius, 8px); }
+${node}:not([data-depth="0"]):hover { background: var(--graph-aura); }
+${node}:focus-visible { outline: 2px solid var(--cc-accent, #38bdf8); outline-offset: 3px; }
+${node}.is-dim { opacity: .91; }
+${node}.is-dragging { opacity: .62; }
+${node} .cloudcanvas-ui-graph-node-label { text-wrap: balance; }
+${node}.is-selected .cloudcanvas-ui-graph-node-label { padding-inline-end: 0; }
+${node} .cloudcanvas-ui-graph-more { display: none; }
+${node} .cloudcanvas-ui-graph-node-meta {
+  gap: 5px; font-size: var(--graph-cue-size, max(.8125rem, min(.875rem, calc(10px / var(--graph-k, 1)))));
+  font-variant-numeric: tabular-nums; color: var(--graph-cue-ink);
+}
+${node}[data-depth="0"] .cloudcanvas-ui-graph-node-meta { justify-content: center; }
+${node}[data-cues=none] .cloudcanvas-ui-graph-node-meta { display: none; }
+${node}[data-cues=dot] { padding-inline-start: 23px; }
+${node}[data-cues=dot] .cloudcanvas-ui-graph-node-meta { position: absolute; inset-inline-start: 9px; top: 50%; translate: 0 -50%; }
+${node} .cloudcanvas-ui-graph-status:not([hidden]) {
+  background: var(--graph-status, var(--graph-branch)); border: 0; border-radius: var(--cc-radius-pill, 50%);
+  width: 8px; height: 8px; max-width: none; padding: 0; font-size: 0;
+}
+${node} .cloudcanvas-ui-graph-toggle:not([hidden]), ${editor} ${cue} {
+  position: relative; display: inline-flex; box-sizing: border-box; flex: none;
+  align-items: center; justify-content: center; padding: 0 var(--graph-cue-space, 5px); gap: 4px; cursor: pointer;
+  min-width: 32px; min-height: 21px; border-radius: var(--cc-radius-pill, 999px);
+  color: inherit; border: 1px solid transparent;
+  --graph-cue-fill: color-mix(in srgb, var(--graph-branch) 11%, var(--graph-canvas));
+  background: var(--graph-cue-fill);
+}
+${node} .cloudcanvas-ui-graph-toggle:not([hidden]) { margin: 0; }
+${node}[aria-expanded=true] .cloudcanvas-ui-graph-toggle::before { rotate: 135deg; }
+${node}[aria-expanded=false] .cloudcanvas-ui-graph-toggle,
+${node} :is(.cloudcanvas-ui-graph-toggle, ${cue}):hover, ${node} ${cue}[data-open=true] { border-color: var(--graph-branch); }
+${editor} ${cue}::before { content: '◷'; font-size: var(--graph-clock-size, 1.15em); line-height: 1; }
+${editor} ${cue}::after {
+  content: ''; position: absolute; top: 50%; left: 50%; translate: -50% -50%;
+  width: 100%; height: min(34px, calc(24px / var(--graph-k, 1)));
+}
+${map} .cloudcanvas-ui-graph-edge.is-related { stroke: var(--cc-text-muted, #94a3b8); stroke-dasharray: 6 5; }
+${map} .cloudcanvas-ui-graph-edge.is-cross {
+  stroke: var(--cc-text-muted, #94a3b8); stroke-dasharray: 2 4; stroke-linecap: round; stroke-width: 2;
+}
+${map} .cloudcanvas-ui-graph-edge.is-dim { opacity: .72; }
+${map} .cloudcanvas-ui-graph-edge.is-tapered { stroke: none; }
+${map} .cloudcanvas-ui-graph-edge-label.is-dim { opacity: .91; }
+${map} .cloudcanvas-ui-graph-edge-label-text { fill: var(--graph-ink); }
+@media (pointer: coarse) {
+  ${node} :is(.cloudcanvas-ui-graph-toggle, ${cue}):not([hidden]) { min-width: 55px; }
+  ${editor} ${cue}::after { height: min(55px, calc(44px / var(--graph-k, 1))); }
+}
+@media (forced-colors: active) {
+  ${node}.is-selected { border: 3px solid Highlight; }
+  ${map} .cloudcanvas-ui-graph-edge.is-tapered { fill: CanvasText; }
+}
+`;
+
+// ui/graph/styles.js
+var GRAPH_STYLE_ID = "cloudcanvas-lib-ui-graph-styles";
+var GRAPH_CSS = UI_GRAPH_CSS + UI_ORGANIC_CSS;
+function injectGraphStyles(doc = globalThis.document, options = {}) {
+  const base = injectUiStyles(doc, options);
+  if (!base || base.getAttribute("data-cc-ui-sheet") === "full") return base;
+  const nonce = base.nonce || base.getAttribute("nonce") || options.nonce;
+  return injectSheet(doc, GRAPH_STYLE_ID, GRAPH_CSS, { nonce });
+}
+
+// ui/dom.js
+function documentOf(host) {
+  const doc = host?.ownerDocument ?? null;
+  if (!host || typeof host.append !== "function" || !doc?.createElement) {
+    throw new TypeError("A host element attached to a document is required");
+  }
+  return doc;
+}
+function applyAttrs(node2, attrs) {
+  for (const [name, value] of Object.entries(attrs ?? {})) {
+    if (value === null || value === void 0 || value === false) continue;
+    node2.setAttribute(name, value === true ? "" : String(value));
+  }
+}
+function el(doc, tag, { className = "", text: text2, attrs } = {}) {
+  const node2 = doc.createElement(tag);
+  if (className) node2.className = className;
+  if (text2 !== void 0 && text2 !== null) node2.append(doc.createTextNode(String(text2)));
+  applyAttrs(node2, attrs);
+  return node2;
+}
+var SVG_NS = "http://www.w3.org/2000/svg";
+function svg(doc, tag, attrs = {}) {
+  const node2 = doc.createElementNS(SVG_NS, tag);
+  for (const [name, value] of Object.entries(attrs)) node2.setAttribute(name, String(value));
+  return node2;
+}
+function textNode(doc, parent, value = "") {
+  const node2 = doc.createTextNode(String(value ?? ""));
+  parent.append(node2);
+  return node2;
+}
+function writeText(node2, value) {
+  const next = String(value ?? "");
+  if (node2.data !== next) node2.data = next;
+}
+var BUTTON_CLASS = "cloudcanvas-ui-button";
+function isOff(node2) {
+  return node2.getAttribute("aria-disabled") === "true";
+}
+function setOff(node2, off) {
+  if (off) node2.setAttribute("aria-disabled", "true");
+  else node2.removeAttribute("aria-disabled");
+}
+function button(doc, { label, className = "", ariaLabel, title, disabled = false, off = false, onClick: onClick3, signal, attrs } = {}) {
+  const node2 = el(doc, "button", { className: className ? `${BUTTON_CLASS} ${className}` : BUTTON_CLASS, text: label, attrs });
+  node2.type = "button";
+  if (ariaLabel) node2.setAttribute("aria-label", ariaLabel);
+  if (title) node2.title = title;
+  node2.disabled = Boolean(disabled);
+  setOff(node2, off);
+  if (typeof onClick3 === "function") {
+    node2.addEventListener("click", (event) => {
+      if (!isOff(node2)) onClick3(event);
+    }, signal ? { signal } : void 0);
+  }
+  return node2;
+}
+var FIELD_CLASS = "cloudcanvas-ui-field";
+var SR_ONLY_CLASS = "cloudcanvas-ui-sr-only";
+function input(doc, options = {}) {
+  const { type = "text", label, value, placeholder, name, className = "", required = false } = options;
+  const classes = className ? `${FIELD_CLASS} ${className}` : FIELD_CLASS;
+  const node2 = el(doc, type === "textarea" ? "textarea" : "input", { className: classes, attrs: options.attrs });
+  if (type !== "textarea") node2.type = type;
+  if (label && !node2.hasAttribute("aria-labelledby")) node2.setAttribute("aria-label", String(label));
+  if (placeholder) node2.placeholder = String(placeholder);
+  if (name) node2.name = String(name);
+  if (value !== void 0 && value !== null) node2.value = String(value);
+  node2.required = Boolean(required);
+  if (typeof options.onInput === "function") {
+    node2.addEventListener("input", () => options.onInput(node2.value), options.signal ? { signal: options.signal } : void 0);
+  }
+  return node2;
+}
+function clamp(value, min, max) {
+  return Math.min(max, Math.max(min, value));
+}
+function visualBox(view) {
+  const viewport = view.visualViewport;
+  return {
+    left: viewport?.offsetLeft ?? 0,
+    top: viewport?.offsetTop ?? 0,
+    width: viewport?.width ?? view.innerWidth,
+    height: viewport?.height ?? view.innerHeight
+  };
+}
+var ITEM_ID = "data-ui-id";
+var ITEM_PART = "data-ui-for";
+function itemNodeOf(element, root = null) {
+  const from = element?.nodeType === 3 ? element.parentElement : element;
+  const node2 = from?.closest?.(`[${ITEM_ID}], [${ITEM_PART}]`) ?? null;
+  return node2 && (root === null || root.contains(node2)) ? node2 : null;
+}
+function itemIdOf(element) {
+  const node2 = itemNodeOf(element);
+  return node2 ? node2.getAttribute(ITEM_ID) ?? node2.getAttribute(ITEM_PART) : null;
+}
+function markSelected(node2, selected) {
+  node2.classList.toggle("is-selected", selected);
+  if (selected) node2.setAttribute("aria-current", "true");
+  else node2.removeAttribute("aria-current");
+}
+function uniqueItems(items, kind) {
+  if (!Array.isArray(items)) throw new TypeError(`${kind} items must be an array`);
+  const ids = /* @__PURE__ */ new Set();
+  for (const item of items) {
+    const id = item?.id;
+    if (typeof id !== "string" || id.trim() === "" || ids.has(id)) {
+      throw new TypeError(`Invalid or duplicate ${kind} id: ${String(id)}`);
+    }
+    ids.add(id);
+  }
+  return items;
+}
+function focusablesIn(root) {
+  const selector = 'button, [href], input, select, textarea, [tabindex]:not([tabindex="-1"])';
+  return Array.from(root.querySelectorAll(selector)).filter((node2) => !node2.disabled && !node2.closest("[hidden]") && node2.getAttribute("tabindex") !== "-1");
+}
+var sequence = 0;
+function uniqueId(prefix) {
+  sequence += 1;
+  return `${prefix}-${sequence}`;
+}
+function createLife() {
+  const controller = new AbortController();
+  const timers = /* @__PURE__ */ new Set();
+  const disposers = [];
+  return {
+    get signal() {
+      return controller.signal;
+    },
+    get dead() {
+      return controller.signal.aborted;
+    },
+    on(target, type, handler, options = {}) {
+      if (!controller.signal.aborted) target.addEventListener(type, handler, { ...options, signal: controller.signal });
+    },
+    later(fn, ms) {
+      if (controller.signal.aborted) return () => {
+      };
+      const id = setTimeout(() => {
+        timers.delete(id);
+        fn();
+      }, ms);
+      timers.add(id);
+      return () => {
+        clearTimeout(id);
+        timers.delete(id);
+      };
+    },
+    add(dispose) {
+      disposers.push(dispose);
+    },
+    destroy() {
+      if (controller.signal.aborted) return false;
+      controller.abort();
+      for (const id of timers) clearTimeout(id);
+      timers.clear();
+      for (const dispose of disposers.splice(0).reverse()) dispose();
+      return true;
+    }
+  };
+}
+
+// ui/render.js
+function setValue(control, value) {
+  const next = String(value ?? "");
+  if (control.ownerDocument.activeElement === control || control.value === next) return false;
+  control.value = next;
+  return true;
+}
+function setLabel(node2, label) {
+  const next = String(label ?? "");
+  let written = false;
+  for (const name of ["aria-label", "title"]) {
+    if (node2.getAttribute(name) === next) continue;
+    node2.setAttribute(name, next);
+    written = true;
+  }
+  return written;
+}
+function show(node2, visible) {
+  const hidden = !visible;
+  if (node2.hidden === hidden) return false;
+  node2.hidden = hidden;
+  return true;
+}
+function keepFocus(scope, active) {
+  if (!active || typeof active.focus !== "function" || !scope.contains(active)) return false;
+  if (active.ownerDocument.activeElement === active) return false;
+  active.focus();
+  return true;
+}
+function placeChildren(container, nodes) {
+  nodes.forEach((node2, index) => {
+    const at = container.childNodes[index] ?? null;
+    if (at !== node2) container.insertBefore(node2, at);
+  });
+  while (container.childNodes.length > nodes.length) container.lastChild.remove();
+}
+function entryFor(entries, create, item, key) {
+  if (entries.has(key)) return entries.get(key);
+  const entry = create(item);
+  if (!entry?.node) throw new TypeError(`rowCache: create() returned no node for key "${key}"`);
+  entries.set(key, entry);
+  return entry;
+}
+function rowCache({ create, update: update3, key = (item) => item.id } = {}) {
+  if (typeof create !== "function") throw new TypeError("rowCache: create must be a function");
+  const entries = /* @__PURE__ */ new Map();
+  return {
+    sync(items) {
+      const seen = /* @__PURE__ */ new Set();
+      const nodes = [];
+      for (const item of items) {
+        const id = String(key(item));
+        if (seen.has(id)) throw new TypeError(`Duplicate row key: ${id}`);
+        seen.add(id);
+        const entry = entryFor(entries, create, item, id);
+        update3?.(entry, item);
+        nodes.push(entry.node);
+      }
+      for (const id of [...entries.keys()]) if (!seen.has(id)) entries.delete(id);
+      return nodes;
+    },
+    get: (id) => entries.get(String(id)) ?? null
+  };
+}
+
+// ui/roving.js
+var STEPS = Object.freeze({
+  horizontal: { ArrowLeft: -1, ArrowRight: 1 },
+  vertical: { ArrowUp: -1, ArrowDown: 1 },
+  both: { ArrowLeft: -1, ArrowRight: 1, ArrowUp: -1, ArrowDown: 1 }
+});
+function nextIndex(key, index, count, { orientation = "vertical", wrap: wrap2 = false } = {}) {
+  if (count <= 0) return null;
+  if (key === "Home") return 0;
+  if (key === "End") return count - 1;
+  const step = STEPS[orientation]?.[key];
+  if (step === void 0) return null;
+  const from = index < 0 ? step > 0 ? -1 : count : index;
+  const to = from + step;
+  if (wrap2) return (to + count) % count;
+  return Math.min(count - 1, Math.max(0, to));
+}
+function setTabStop(nodes, current) {
+  for (const node2 of nodes) node2.setAttribute("tabindex", node2 === current ? "0" : "-1");
+}
+function isTypingTarget(event) {
+  const target = event.target;
+  if (!target || typeof target.closest !== "function") return false;
+  return Boolean(target.closest('input, textarea, select, [contenteditable=""], [contenteditable="true"]'));
 }
 
 // ui/tokens.js
@@ -2002,6 +2608,7 @@ var UI_TOKENS = /* @__PURE__ */ Object.freeze({
   "--cc-ui-surface": { category: C.COLOR, purpose: "Surface of dialogs, toasts and sticky timeline chrome" },
   "--cc-ui-backdrop": { category: C.COLOR, purpose: "Dimming layer behind a modal dialog" },
   "--cc-ui-selected": { category: C.COLOR, purpose: "Fill of a highlighted result option" },
+  "--cc-ui-scope-fade": { category: C.COLOR, purpose: "Tint over the end of a scope list where more rows are reachable" },
   "--cc-ui-on-accent": { category: C.COLOR, purpose: "Text on an accent fill (primary button, pressed view, today)" },
   "--cc-ui-grid-line": { category: C.COLOR, purpose: "Rules between calendar, board and timeline cells" },
   "--cc-ui-hour-lines": { category: C.COLOR, purpose: "Hour-rule background pattern of the week and day grids" },
@@ -2162,7 +2769,7 @@ function dialogNodes(doc, life, requestClose) {
   const header = el(doc, "div", { className: `${CLASS}-header` });
   const title = el(doc, "h2", { className: `${CLASS}-title`, attrs: { id: uniqueId(CLASS) } });
   const titleText = textNode(doc, title);
-  const close3 = button(doc, {
+  const close4 = button(doc, {
     className: `${CLASS}-close`,
     label: "Close",
     signal: life.signal,
@@ -2170,11 +2777,11 @@ function dialogNodes(doc, life, requestClose) {
   });
   const description = el(doc, "p", { className: `${CLASS}-description`, attrs: { id: uniqueId(CLASS), hidden: true } });
   const body = el(doc, "div", { className: `${CLASS}-body` });
-  header.append(title, close3);
+  header.append(title, close4);
   panel.append(header, description, body);
   root.append(panel);
   root.setAttribute("aria-labelledby", title.id);
-  return { root, panel, title, titleText, close: close3, description, body };
+  return { root, panel, title, titleText, close: close4, description, body };
 }
 function wrapTab(event, nodes) {
   const items = focusablesIn(nodes.panel);
@@ -2290,7 +2897,7 @@ function choices(doc, life, words2, danger, answer) {
   row.append(cancel, confirm);
   return { row, cancel, confirm };
 }
-function ask(question, resolve) {
+function ask(question, resolve2) {
   const words2 = checkedWords(question);
   const host = question.host ?? globalThis.document?.body;
   const doc = documentOf(host);
@@ -2301,7 +2908,7 @@ function ask(question, resolve) {
     dialog.update({ open: false, title: words2.heading });
     dialog.destroy();
     life.destroy();
-    resolve(value);
+    resolve2(value);
   };
   dialog = createDialog(host, { onClose: () => answer(false) });
   const { row, cancel, confirm } = choices(doc, life, words2, question.danger === true, answer);
@@ -2312,8 +2919,8 @@ function ask(question, resolve) {
 function confirmDialog(question = {}) {
   let answerWith = () => {
   };
-  const asking = new Promise((resolve) => {
-    answerWith = ask(question, resolve);
+  const asking = new Promise((resolve2) => {
+    answerWith = ask(question, resolve2);
   });
   return Object.assign(asking, { close: (result = false) => answerWith(Boolean(result)) });
 }
@@ -2321,20 +2928,20 @@ function confirmDialog(question = {}) {
 // ui/context-actions.js
 var CLASS3 = "cloudcanvas-ui-context-actions";
 function action(doc, life, name, label, callback) {
-  const node = button(doc, {
+  const node2 = button(doc, {
     className: `${CLASS3}-${name}`,
     label,
     signal: life.signal,
     onClick: () => {
-      if (!life.dead && !node.disabled) callback?.();
+      if (!life.dead && !node2.disabled) callback?.();
     }
   });
-  return node;
+  return node2;
 }
-function writeButton(node, label, disabled) {
-  writeText(node.firstChild, label);
-  node.setAttribute("aria-label", String(label));
-  node.disabled = Boolean(disabled);
+function writeButton(node2, label, disabled) {
+  writeText(node2.firstChild, label);
+  node2.setAttribute("aria-label", String(label));
+  node2.disabled = Boolean(disabled);
 }
 function createContextActions(host, { onPin, onExpand } = {}) {
   const doc = documentOf(host);
@@ -2373,13 +2980,13 @@ function writeViewport(root, view) {
 function bindViewport(root, life) {
   const view = root.ownerDocument.defaultView;
   if (!view) return;
-  const refresh = () => writeViewport(root, view);
-  life.on(view, "resize", refresh);
+  const refresh2 = () => writeViewport(root, view);
+  life.on(view, "resize", refresh2);
   if (view.visualViewport) {
-    life.on(view.visualViewport, "resize", refresh);
-    life.on(view.visualViewport, "scroll", refresh);
+    life.on(view.visualViewport, "resize", refresh2);
+    life.on(view.visualViewport, "scroll", refresh2);
   }
-  refresh();
+  refresh2();
 }
 
 // ui/context-window.js
@@ -2394,7 +3001,7 @@ function windowNodes(doc, life, requestClose) {
   const titleText = textNode(doc, title);
   const tools = el(doc, "div", { className: `${CLASS4}-tools` });
   const actionHost = el(doc, "div", { className: `${CLASS4}-actions` });
-  const close3 = button(doc, {
+  const close4 = button(doc, {
     className: `${CLASS4}-close`,
     label: "Close",
     signal: life.signal,
@@ -2405,11 +3012,11 @@ function windowNodes(doc, life, requestClose) {
     attrs: { id: uniqueId(CLASS4), hidden: true }
   });
   const body = el(doc, "div", { className: `${CLASS4}-body` });
-  tools.append(actionHost, close3);
+  tools.append(actionHost, close4);
   header.append(title, tools);
   root.append(header, description, body);
   root.setAttribute("aria-labelledby", title.id);
-  return { root, titleText, close: close3, description, body, actionHost };
+  return { root, titleText, close: close4, description, body, actionHost };
 }
 function writeModel2(nodes, state, actions, model) {
   writeText(nodes.titleText, model.title ?? "");
@@ -2547,9 +3154,9 @@ function aim(root, anchor) {
     root.style.removeProperty(ORIGIN_Y);
     return;
   }
-  const box = root.getBoundingClientRect();
-  root.style.setProperty(ORIGIN_X, `${to.left + to.width / 2 - box.left}px`);
-  root.style.setProperty(ORIGIN_Y, `${to.top + to.height / 2 - box.top}px`);
+  const box2 = root.getBoundingClientRect();
+  root.style.setProperty(ORIGIN_X, `${to.left + to.width / 2 - box2.left}px`);
+  root.style.setProperty(ORIGIN_Y, `${to.top + to.height / 2 - box2.top}px`);
 }
 function conceal(root, anchor) {
   const held = root.contains(root.ownerDocument.activeElement);
@@ -2692,11 +3299,11 @@ function clothParts(doc, id) {
     edge: svg(doc, "rect", { class: `${CLASS6}-lit`, x: hoist, y: top, height: 1, opacity: DEPTH.edge })
   };
 }
-function fit(node, cloth, figure, width) {
+function fit(node2, cloth, figure, width) {
   const { height, hoist, notch } = SIZE;
   const outline = pennantPath(width);
-  node.setAttribute("width", String(width));
-  node.setAttribute("viewBox", `0 0 ${width} ${height}`);
+  node2.setAttribute("width", String(width));
+  node2.setAttribute("viewBox", `0 0 ${width} ${height}`);
   cloth.pennant.setAttribute("d", outline);
   cloth.sheen.setAttribute("d", outline);
   cloth.fold.setAttribute("d", foldPath(width));
@@ -2705,21 +3312,21 @@ function fit(node, cloth, figure, width) {
 }
 function createFlag(doc) {
   const id = uniqueId(CLASS6);
-  const node = svg(doc, "svg", { class: CLASS6, height: SIZE.height, "aria-hidden": "true", focusable: "false" });
+  const node2 = svg(doc, "svg", { class: CLASS6, height: SIZE.height, "aria-hidden": "true", focusable: "false" });
   const staff = staffParts(doc);
   const cloth = clothParts(doc, id);
   const figure = svg(doc, "text", { class: `${CLASS6}-figure`, y: (SIZE.top + SIZE.bottom) / 2, dy: "0.35em" });
   const text2 = textNode(doc, figure);
-  node.append(sheenDefs(doc, id), ...staff.rod, ...Object.values(cloth), ...staff.finial, figure);
+  node2.append(sheenDefs(doc, id), ...staff.rod, ...Object.values(cloth), ...staff.finial, figure);
   let drawn = 0;
   return {
-    node,
+    node: node2,
     write(value) {
       const width = flagWidth(value);
       writeText(text2, value);
       if (width === drawn) return;
       drawn = width;
-      fit(node, cloth, figure, width);
+      fit(node2, cloth, figure, width);
     }
   };
 }
@@ -2857,11 +3464,11 @@ function writeIcon(slot, source) {
   const next = source === void 0 || source === "" ? null : source;
   if (next === (SHOWN.get(slot) ?? null)) return;
   if (next !== null && typeof next !== "string" && typeof next !== "object") throw new TypeError("An icon is a kit icon name or an element");
-  const node = typeof next === "string" ? createIcon(slot.ownerDocument, next) : next;
-  if (node) slot.replaceChildren(node);
+  const node2 = typeof next === "string" ? createIcon(slot.ownerDocument, next) : next;
+  if (node2) slot.replaceChildren(node2);
   else slot.replaceChildren();
   SHOWN.set(slot, next);
-  slot.hidden = node === null;
+  slot.hidden = node2 === null;
 }
 
 // ui/menu/panel.js
@@ -2884,22 +3491,22 @@ function rowsOf(items) {
 }
 function buildRow(doc, row) {
   if (!row.item) return { node: el(doc, "div", { className: `${MENU_CLASS}-separator`, attrs: { role: "separator" } }) };
-  const node = el(doc, "button", {
+  const node2 = el(doc, "button", {
     className: `${MENU_CLASS}-item`,
     attrs: { type: "button", role: "menuitem", tabindex: "-1", "data-ui-id": row.item.id }
   });
   const slot = iconSlot(doc, `${MENU_CLASS}-icon`);
   const label = el(doc, "span", { className: `${MENU_CLASS}-label` });
-  node.append(slot, label);
-  return { node, slot, text: textNode(doc, label) };
+  node2.append(slot, label);
+  return { node: node2, slot, text: textNode(doc, label) };
 }
-function writeParent(node, parent) {
+function writeParent(node2, parent) {
   if (!parent) {
-    for (const name of ["aria-haspopup", "aria-expanded", "aria-controls"]) node.removeAttribute(name);
+    for (const name of ["aria-haspopup", "aria-expanded", "aria-controls"]) node2.removeAttribute(name);
     return;
   }
-  node.setAttribute("aria-haspopup", "menu");
-  if (!node.hasAttribute("aria-expanded")) node.setAttribute("aria-expanded", "false");
+  node2.setAttribute("aria-haspopup", "menu");
+  if (!node2.hasAttribute("aria-expanded")) node2.setAttribute("aria-expanded", "false");
 }
 function writeRow(entry, { item }) {
   if (!item) return;
@@ -2913,16 +3520,16 @@ function writeRow(entry, { item }) {
   writeParent(entry.node, isParent(item));
 }
 function createPanel(doc, className) {
-  const node = el(doc, "div", { className, attrs: { id: uniqueId(MENU_CLASS), role: "menu", tabindex: "-1" } });
+  const node2 = el(doc, "div", { className, attrs: { id: uniqueId(MENU_CLASS), role: "menu", tabindex: "-1" } });
   const rows = rowCache({ key: (row) => row.key, create: (row) => buildRow(doc, row), update: writeRow });
   return {
-    node,
+    node: node2,
     draw(label, items) {
-      node.setAttribute("aria-label", String(label));
-      placeChildren(node, rows.sync(rowsOf(items)));
+      node2.setAttribute("aria-label", String(label));
+      placeChildren(node2, rows.sync(rowsOf(items)));
     },
     item: (id) => rows.get(`item:${id}`)?.node ?? null,
-    reachable: () => [...node.querySelectorAll(MENU_ITEM)].filter((item) => !item.disabled)
+    reachable: () => [...node2.querySelectorAll(MENU_ITEM)].filter((item) => !item.disabled)
   };
 }
 
@@ -2976,20 +3583,20 @@ function menuNodes(doc) {
   root.append(panel.node, flyout.node);
   return { root, panel, flyout };
 }
-function usable(node) {
-  return Boolean(node?.isConnected) && node.disabled !== true && !node.closest("[hidden]");
+function usable(node2) {
+  return Boolean(node2?.isConnected) && node2.disabled !== true && !node2.closest("[hidden]");
 }
-function giveFocus(node) {
-  node?.focus({ preventScroll: true });
+function giveFocus(node2) {
+  node2?.focus({ preventScroll: true });
 }
-function opensSub(node) {
-  return node?.getAttribute("aria-haspopup") === "menu";
+function opensSub(node2) {
+  return node2?.getAttribute("aria-haspopup") === "menu";
 }
 function enter(panel) {
   giveFocus(panel.reachable()[0] ?? panel.node);
 }
 function origin(state) {
-  return [state.anchor, state.previous].find((node) => node?.isConnected && typeof node.focus === "function") ?? null;
+  return [state.anchor, state.previous].find((node2) => node2?.isConnected && typeof node2.focus === "function") ?? null;
 }
 function shutSub({ nodes, state }) {
   const parent = nodes.panel.item(state.sub);
@@ -3064,9 +3671,9 @@ function draw(menu, model, items) {
   if (opening) enter(nodes.panel);
   else refocus(menu, held);
 }
-function activate(menu, node) {
-  const id = node.getAttribute("data-ui-id");
-  if (!opensSub(node)) close(menu, "select", id);
+function activate(menu, node2) {
+  const id = node2.getAttribute("data-ui-id");
+  if (!opensSub(node2)) close(menu, "select", id);
   else if (menu.state.sub === id) closeSub(menu);
   else openSub(menu, id);
 }
@@ -3148,10 +3755,10 @@ function split(layers) {
 }
 var labelOf = (layer) => String(layer.label ?? layer.id);
 function layerButton(doc, className, attrs) {
-  const node = el(doc, "button", { className, attrs: { type: "button", ...attrs } });
+  const node2 = el(doc, "button", { className, attrs: { type: "button", ...attrs } });
   const face = el(doc, "span", { className: `${CLASS8}-layer-face` });
-  node.append(face);
-  return { node, text: textNode(doc, face) };
+  node2.append(face);
+  return { node: node2, text: textNode(doc, face) };
 }
 function writeLayer(entry, layer) {
   writeText(entry.text, labelOf(layer));
@@ -3178,19 +3785,19 @@ function writeLayers(doc, view, item, active) {
   fold.setAttribute("aria-label", `${folded.length} more parent scopes`);
   const nodes = folded.length > 0 ? [fold, ...rows.sync(shown)] : rows.sync(shown);
   placeChildren(group, nodes);
-  nodes.forEach((node, index) => {
-    node.setAttribute("data-depth", String(nodes.length - index));
-    node.setAttribute("tabindex", active ? "0" : "-1");
-    node.disabled = item.disabled === true;
+  nodes.forEach((node2, index) => {
+    node2.setAttribute("data-depth", String(nodes.length - index));
+    node2.setAttribute("tabindex", active ? "0" : "-1");
+    node2.disabled = item.disabled === true;
   });
   if (group.parentNode !== view.row) view.row.insertBefore(group, view.tab);
 }
 function foldButton(fold) {
   return fold.views.get(fold.tabId)?.layers?.fold ?? null;
 }
-function settle2(fold, open) {
-  fold.open = open;
-  foldButton(fold)?.setAttribute("aria-expanded", String(open));
+function settle2(fold, open2) {
+  fold.open = open2;
+  foldButton(fold)?.setAttribute("aria-expanded", String(open2));
 }
 function forgetPress(fold) {
   fold.shut?.life.destroy();
@@ -3246,7 +3853,7 @@ function createFold(host, views, callbacks) {
     get open() {
       return fold.open;
     },
-    holds: (node) => Boolean(node) && fold.mount?.contains(node) === true,
+    holds: (node2) => Boolean(node2) && fold.mount?.contains(node2) === true,
     button: () => foldButton(fold),
     press: (tabId, items) => pressFold(fold, tabId, items),
     sync: (items) => syncFold(fold, items),
@@ -3278,8 +3885,8 @@ function placeBeside2(items, from, side) {
 function placeAt2(root, x) {
   const rows = Array.from(root.querySelectorAll(ROW));
   const ahead = rows.findIndex((row) => {
-    const box = row.getBoundingClientRect();
-    return x < box.left + box.width / 2;
+    const box2 = row.getBoundingClientRect();
+    return x < box2.left + box2.width / 2;
   });
   return ahead === -1 ? rows.length : ahead;
 }
@@ -3381,9 +3988,9 @@ function tabView(doc) {
   const tab = el(doc, "button", { className: `${CLASS10}-tab`, attrs: { id: uniqueId("ui-tab"), role: "tab", type: "button" } });
   const name = el(doc, "span", { className: `${CLASS10}-label` });
   tab.append(name);
-  const close3 = el(doc, "button", { className: `${CLASS10}-close`, text: "×", attrs: { type: "button", tabindex: "-1" } });
-  row.append(tab, close3);
-  return { row, tab, name, label: textNode(doc, name), close: close3, icon: null, badge: null, layers: null };
+  const close4 = el(doc, "button", { className: `${CLASS10}-close`, text: "×", attrs: { type: "button", tabindex: "-1" } });
+  row.append(tab, close4);
+  return { row, tab, name, label: textNode(doc, name), close: close4, icon: null, badge: null, layers: null };
 }
 function writeTabIcon(doc, view, source) {
   if (source === void 0 || source === null || source === "") {
@@ -3410,9 +4017,9 @@ function writeBadge2(view, badge) {
   view.badge = syncBadge(view.badge, view.tab, badge);
   view.tab.classList.toggle("is-badged", view.badge !== null);
 }
-function writeTitle(node, text2) {
-  if (text2 === null) node.removeAttribute("title");
-  else node.title = text2;
+function writeTitle(node2, text2) {
+  if (text2 === null) node2.removeAttribute("title");
+  else node2.title = text2;
 }
 function writeLabel(view, item) {
   const whole = String(item.label ?? "");
@@ -3467,9 +4074,9 @@ function heldBefore(root, doc, fold) {
   const active = doc.activeElement;
   const inMenu = fold.holds(active);
   const inStrip = root.contains(active) ? active : null;
-  const node = inMenu ? fold.button() : inStrip;
-  const beside = node?.closest(`.${CLASS10}-item`)?.querySelector('[role="tab"]') ?? null;
-  return { node, inMenu, tabId: beside?.getAttribute("data-ui-id") ?? null };
+  const node2 = inMenu ? fold.button() : inStrip;
+  const beside = node2?.closest(`.${CLASS10}-item`)?.querySelector('[role="tab"]') ?? null;
+  return { node: node2, inMenu, tabId: beside?.getAttribute("data-ui-id") ?? null };
 }
 function restoreFocus(root, views, state, fold, held) {
   if (!held.node || held.inMenu && fold.open) return;
@@ -3492,11 +4099,11 @@ function ownTabs(list2, views, state, label) {
   if (ids.length) list2.setAttribute("aria-owns", ids.join(" "));
   else list2.removeAttribute("aria-owns");
 }
-function onKey2(event, views, state, reorder, callbacks) {
+function onKey2(event, views, state, reorder2, callbacks) {
   const tab = event.target.closest?.('[role="tab"]');
   if (!tab) return;
   const id = tab.getAttribute("data-ui-id");
-  if (reorder.key(event, id)) {
+  if (reorder2.key(event, id)) {
     event.preventDefault();
     return;
   }
@@ -3527,20 +4134,20 @@ function onKey2(event, views, state, reorder, callbacks) {
 }
 function onPress(event, state, fold, callbacks) {
   const hit = (selector) => event.target.closest?.(selector) ?? null;
-  const close3 = hit("[data-ui-close]");
+  const close4 = hit("[data-ui-close]");
   const layer = hit("[data-ui-layer]");
   const folded = hit("[data-ui-fold]");
   const tab = hit('[role="tab"]');
   const id = tab?.getAttribute("data-ui-id");
-  if (close3 && !close3.hidden) callbacks.onClose?.(close3.getAttribute("data-ui-close"));
+  if (close4 && !close4.hidden) callbacks.onClose?.(close4.getAttribute("data-ui-close"));
   else if (layer) callbacks.onLayer?.(layer.parentElement.getAttribute("data-ui-layers"), layer.getAttribute("data-ui-layer"));
   else if (folded) fold.press(folded.getAttribute("data-ui-fold"), state.items);
   else if (id && !tab.disabled && id !== state.activeId) callbacks.onSelect?.(id);
 }
 function bindTabs(life, root, views, state, fold, callbacks) {
-  const reorder = createReorder(life, root, state, callbacks);
+  const reorder2 = createReorder(life, root, state, callbacks);
   life.on(root, "click", (event) => onPress(event, state, fold, callbacks));
-  life.on(root, "keydown", (event) => onKey2(event, views, state, reorder, callbacks));
+  life.on(root, "keydown", (event) => onKey2(event, views, state, reorder2, callbacks));
 }
 function checkedIcon({ icon }) {
   const known = icon === void 0 || icon === null || icon === "" || typeof icon === "object" || ICON_NAMES.includes(icon);
@@ -3597,12 +4204,12 @@ var EDGE2 = 8;
 var GAP = 4;
 var MIN_USABLE = 80;
 function rectOf(source) {
-  const box = typeof source?.getBoundingClientRect === "function" ? source.getBoundingClientRect() : source;
-  if (!box || typeof box !== "object") return null;
-  const left = Number.isFinite(box.left) ? box.left : box.x;
-  const top = Number.isFinite(box.top) ? box.top : box.y;
-  const right = Number.isFinite(box.right) ? box.right : left + box.width;
-  const bottom = Number.isFinite(box.bottom) ? box.bottom : top + box.height;
+  const box2 = typeof source?.getBoundingClientRect === "function" ? source.getBoundingClientRect() : source;
+  if (!box2 || typeof box2 !== "object") return null;
+  const left = Number.isFinite(box2.left) ? box2.left : box2.x;
+  const top = Number.isFinite(box2.top) ? box2.top : box2.y;
+  const right = Number.isFinite(box2.right) ? box2.right : left + box2.width;
+  const bottom = Number.isFinite(box2.bottom) ? box2.bottom : top + box2.height;
   if (![left, top, right, bottom].every(Number.isFinite) || right <= left || bottom <= top) return null;
   return { left, top, right, bottom };
 }
@@ -3629,17 +4236,17 @@ function candidate(side, { anchor, size, inner, avoid }, past = false) {
   const space = Math.max(0, down ? inner.bottom - near : near - inner.top);
   const height = Math.min(size.height, space);
   const top = down ? Math.min(near, inner.bottom - height) : near - height;
-  const box = { left, top, right: left + width, bottom: top + height };
-  return { side, left, top, width, height, maxWidth: inner.right - inner.left, maxHeight: space, space, fits: size.height <= space, clear: !avoid.some((rect) => overlaps(box, rect)) };
+  const box2 = { left, top, right: left + width, bottom: top + height };
+  return { side, left, top, width, height, maxWidth: inner.right - inner.left, maxHeight: space, space, fits: size.height <= space, clear: !avoid.some((rect) => overlaps(box2, rect)) };
 }
 var roomiest = (candidates) => candidates.reduce((best, next) => next.space > (best?.space ?? -1) ? next : best, null);
-var wellPlaced = (places) => places.find((place2) => place2.clear && place2.fits) ?? roomiest(places.filter((place2) => place2.clear && place2.space >= MIN_USABLE));
+var wellPlaced = (places) => places.find((place5) => place5.clear && place5.fits) ?? roomiest(places.filter((place5) => place5.clear && place5.space >= MIN_USABLE));
 function choosePlace({ anchor, size, room, avoid = [], prefer = "bottom" }) {
   const inner = { left: room.left + EDGE2, top: room.top + EDGE2, right: room.left + room.width - EDGE2, bottom: room.top + room.height - EDGE2 };
-  const sides = prefer === "top" ? ["top", "bottom"] : ["bottom", "top"];
+  const sides2 = prefer === "top" ? ["top", "bottom"] : ["bottom", "top"];
   const context = { anchor, size, inner, avoid };
-  const options = sides.map((side) => candidate(side, context));
-  const beyond = avoid.length > 0 ? sides.map((side) => candidate(side, context, true)) : [];
+  const options = sides2.map((side) => candidate(side, context));
+  const beyond = avoid.length > 0 ? sides2.map((side) => candidate(side, context, true)) : [];
   return wellPlaced(options) ?? wellPlaced(beyond) ?? options.find((option) => option.fits) ?? roomiest(options);
 }
 function placePopover(root, anchor, { avoid, prefer = "bottom" } = {}) {
@@ -3652,19 +4259,19 @@ function placePopover(root, anchor, { avoid, prefer = "bottom" } = {}) {
   root.style.top = "0px";
   const origin2 = root.getBoundingClientRect();
   const beside = anchor.getBoundingClientRect();
-  const placed = choosePlace({
+  const placed2 = choosePlace({
     anchor: { left: beside.left, top: beside.top, right: beside.right, bottom: beside.bottom },
     size: { width: origin2.width, height: origin2.height },
     room,
     avoid: avoidRects(avoid),
     prefer
   });
-  root.style.maxWidth = `${placed.maxWidth}px`;
-  root.style.maxHeight = `${placed.maxHeight}px`;
-  root.style.left = `${placed.left - origin2.left}px`;
-  root.style.top = `${placed.top - origin2.top}px`;
-  root.setAttribute("data-side", placed.side);
-  return placed;
+  root.style.maxWidth = `${placed2.maxWidth}px`;
+  root.style.maxHeight = `${placed2.maxHeight}px`;
+  root.style.left = `${placed2.left - origin2.left}px`;
+  root.style.top = `${placed2.top - origin2.top}px`;
+  root.setAttribute("data-side", placed2.side);
+  return placed2;
 }
 
 // ui/popover.js
@@ -3871,20 +4478,20 @@ function defaultKey(item, index) {
   return index;
 }
 function firstKeyed(container) {
-  let node = container.firstElementChild;
-  while (node && !node.hasAttribute(KEY_ATTR)) node = node.nextElementSibling;
-  return node;
+  let node2 = container.firstElementChild;
+  while (node2 && !node2.hasAttribute(KEY_ATTR)) node2 = node2.nextElementSibling;
+  return node2;
 }
-function nextKeyed(node) {
-  let next = node ? node.nextElementSibling : null;
+function nextKeyed(node2) {
+  let next = node2 ? node2.nextElementSibling : null;
   while (next && !next.hasAttribute(KEY_ATTR)) next = next.nextElementSibling;
   return next;
 }
 function indexByKey(container) {
   const existing = /* @__PURE__ */ new Map();
-  for (let node = firstKeyed(container); node; node = nextKeyed(node)) {
-    const key = node.getAttribute(KEY_ATTR);
-    if (!existing.has(key)) existing.set(key, node);
+  for (let node2 = firstKeyed(container); node2; node2 = nextKeyed(node2)) {
+    const key = node2.getAttribute(KEY_ATTR);
+    if (!existing.has(key)) existing.set(key, node2);
   }
   return existing;
 }
@@ -3894,57 +4501,99 @@ function reconcileKeyedList(container, items, options = {}) {
     throw new TypeError("reconcileKeyedList: options.create must be a function");
   }
   const keyOf = typeof options.key === "function" ? options.key : defaultKey;
-  const update2 = typeof options.update === "function" ? options.update : null;
+  const update3 = typeof options.update === "function" ? options.update : null;
   const existing = indexByKey(container);
   const nodes = [];
   let cursor = firstKeyed(container);
   let index = 0;
   for (const item of items || []) {
     const key = String(keyOf(item, index));
-    const node = existing.get(key) || createKeyed(options.create, item, index, key);
+    const node2 = existing.get(key) || createKeyed(options.create, item, index, key);
     existing.delete(key);
-    if (update2) update2(node, item, index);
-    if (node === cursor) cursor = nextKeyed(cursor);
-    else container.insertBefore(node, cursor);
-    nodes.push(node);
+    if (update3) update3(node2, item, index);
+    if (node2 === cursor) cursor = nextKeyed(cursor);
+    else container.insertBefore(node2, cursor);
+    nodes.push(node2);
     index += 1;
   }
   for (const leftover of existing.values()) leftover.remove();
   return nodes;
 }
 function createKeyed(create, item, index, key) {
-  const node = create(item, index);
-  if (!node || typeof node.setAttribute !== "function") {
+  const node2 = create(item, index);
+  if (!node2 || typeof node2.setAttribute !== "function") {
     throw new TypeError(`reconcileKeyedList: create() returned no element for key "${key}"`);
   }
-  node.setAttribute(KEY_ATTR, key);
-  return node;
+  node2.setAttribute(KEY_ATTR, key);
+  return node2;
 }
 
 // ui/results.js
 var CLASS13 = "cloudcanvas-ui-results";
-function optionNode(doc, listId) {
-  const node = el(doc, "div", { className: `${CLASS13}-option`, attrs: { role: "option", [CONTROL_ATTR]: true } });
+var optionsIn = (list2) => Array.from(list2.querySelectorAll('[role="option"]'));
+function optionNode(doc) {
+  const node2 = el(doc, "div", { className: `${CLASS13}-option`, attrs: { id: uniqueId(CLASS13), role: "option", [CONTROL_ATTR]: true } });
+  const mark2 = el(doc, "span", { className: `${CLASS13}-mark`, attrs: { "aria-hidden": "true", hidden: true } });
   const label = el(doc, "span", { className: `${CLASS13}-label` });
   const detail = el(doc, "span", { className: `${CLASS13}-detail` });
-  node.append(label, detail);
-  node._uiText = { label: textNode(doc, label), detail: textNode(doc, detail), listId };
-  return node;
+  const count = el(doc, "span", { className: `${CLASS13}-count`, attrs: { hidden: true } });
+  node2.append(mark2, label, detail, count);
+  node2._uiText = { label: textNode(doc, label), detail: textNode(doc, detail), count: textNode(doc, count), mark: mark2 };
+  return node2;
 }
-function writeOption(node, item, state) {
-  node.id = `${node._uiText.listId}-${item.id}`;
-  node.setAttribute("data-ui-id", item.id);
-  node.setAttribute("aria-selected", String(item.id === state.highlightId));
-  node.classList.toggle("is-active", item.id === state.activeId);
-  writeText(node._uiText.label, item.label);
-  writeText(node._uiText.detail, item.detail ?? "");
-  node._uiText.detail.parentNode.hidden = !item.detail;
+function writeOption(node2, item, state) {
+  const parts = node2._uiText;
+  const counted2 = item.count !== void 0 && item.count !== null;
+  node2.setAttribute("data-ui-id", item.id);
+  node2.setAttribute("aria-selected", String(state.picked ? state.picked.has(item.id) : item.id === state.highlightId));
+  node2.classList.toggle("is-active", item.id === state.activeId);
+  node2.classList.toggle("is-pickable", state.picked !== null);
+  node2.classList.toggle("is-counted", counted2);
+  parts.mark.hidden = state.picked === null;
+  if (state.picked?.has(item.id) && !parts.mark.firstChild) parts.mark.append(createIcon(node2.ownerDocument, "check"));
+  writeText(parts.label, item.label);
+  writeText(parts.detail, item.detail ?? "");
+  parts.detail.parentNode.hidden = !item.detail;
+  writeText(parts.count, counted2 ? item.count : "");
+  parts.count.parentNode.hidden = !counted2;
+}
+function groupNode(doc) {
+  const heading = el(doc, "div", { className: `${CLASS13}-heading`, attrs: { role: "presentation", id: uniqueId(`${CLASS13}-heading`) } });
+  const node2 = el(doc, "div", { className: `${CLASS13}-group`, attrs: { role: "group", "aria-labelledby": heading.id } });
+  node2.append(heading);
+  node2._uiText = { heading: textNode(doc, heading) };
+  return node2;
+}
+function sectionsOf(items) {
+  const sections = [];
+  let group = null;
+  for (const item of items) {
+    if (item.heading === true) sections.push(group = { heading: item, items: [] });
+    else if (group) group.items.push(item);
+    else sections.push({ option: item });
+  }
+  return sections;
+}
+function drawItems(doc, list2, state) {
+  const option = { key: (item) => `o:${item.id}`, create: () => optionNode(doc), update: (node2, item) => writeOption(node2, item, state) };
+  reconcileKeyedList(list2, sectionsOf(state.items), {
+    key: (entry) => entry.option ? option.key(entry.option) : `g:${entry.heading.id}`,
+    create: (entry) => entry.option ? option.create() : groupNode(doc),
+    update: (node2, entry) => {
+      if (entry.option) return option.update(node2, entry.option);
+      writeText(node2._uiText.heading, entry.heading.label);
+      reconcileKeyedList(node2, entry.items, option);
+    }
+  });
 }
 function highlight(nodes, state, id, { focus }) {
   const changed = state.highlightId !== id;
   state.highlightId = id;
-  const current = nodes.find((node) => node.getAttribute("data-ui-id") === id) ?? null;
-  for (const node of nodes) node.setAttribute("aria-selected", String(node === current));
+  const current = nodes.find((node2) => node2.getAttribute("data-ui-id") === id) ?? null;
+  for (const node2 of nodes) {
+    node2.classList.toggle("is-highlighted", node2 === current);
+    if (!state.picked) node2.setAttribute("aria-selected", String(node2 === current));
+  }
   if (state.input) {
     if (current) state.input.setAttribute("aria-activedescendant", current.id);
     else state.input.removeAttribute("aria-activedescendant");
@@ -3956,8 +4605,9 @@ function highlight(nodes, state, id, { focus }) {
   if (changed) state.onHighlight?.(id);
 }
 function onKey3(event, list2, state) {
-  const nodes = Array.from(list2.children);
-  const index = nodes.findIndex((node) => node.getAttribute("data-ui-id") === state.highlightId);
+  if (event.isComposing || !["Enter", " ", "Escape", "ArrowUp", "ArrowDown", "Home", "End"].includes(event.key)) return;
+  const nodes = optionsIn(list2);
+  const index = nodes.findIndex((node2) => node2.getAttribute("data-ui-id") === state.highlightId);
   if ((event.key === "Enter" || event.key === " " && !state.input) && state.highlightId) {
     event.preventDefault();
     state.onActivate?.(state.highlightId);
@@ -3976,19 +4626,34 @@ function onKey3(event, list2, state) {
   highlight(nodes, state, nodes[to].getAttribute("data-ui-id"), { focus: !state.input });
 }
 function render2(doc, root, list2, empty2, state) {
-  const nodes = reconcileKeyedList(list2, state.items, {
-    key: (item) => item.id,
-    create: () => optionNode(doc, list2.id),
-    update: (node, item) => writeOption(node, item, state)
-  });
-  const present = (id) => state.items.some((item) => item.id === id);
+  if (state.picked) list2.setAttribute("aria-multiselectable", "true");
+  else list2.removeAttribute("aria-multiselectable");
+  drawItems(doc, list2, state);
+  const present = (id) => state.options.some((item) => item.id === id);
   let next = state.highlightId;
   if (!present(next)) next = state.activeId ?? null;
-  if (!present(next)) next = state.input ? null : state.items[0]?.id ?? null;
-  highlight(nodes, state, next, { focus: false });
-  empty2.hidden = state.items.length > 0 || !state.emptyText;
+  if (!present(next)) next = state.input ? null : state.options[0]?.id ?? null;
+  highlight(optionsIn(list2), state, next, { focus: false });
+  empty2.hidden = state.options.length > 0 || !state.emptyText;
   empty2.textContent = state.emptyText;
-  root.classList.toggle("is-empty", state.items.length === 0);
+  root.classList.toggle("is-empty", state.options.length === 0);
+}
+function pickedOf(picked) {
+  if (picked === void 0 || picked === null) return null;
+  if (!Array.isArray(picked)) throw new TypeError("Results picked must be an array of ids");
+  return new Set(picked);
+}
+function takeModel(state, model) {
+  const items = model.items ?? [];
+  if (!Array.isArray(items)) throw new TypeError("Result items must be an array");
+  uniqueItems(items.filter((item) => item?.heading === true), "result heading");
+  const options = uniqueItems(items.filter((item) => item?.heading !== true), "result");
+  state.picked = pickedOf(model.picked);
+  state.items = items;
+  state.options = options;
+  if (state.activeId !== (model.activeId ?? null)) state.highlightId = model.activeId ?? null;
+  state.activeId = model.activeId ?? null;
+  state.emptyText = String(model.emptyText ?? "");
 }
 function createResults(host, { onActivate, onHighlight } = {}) {
   const doc = documentOf(host);
@@ -3999,10 +4664,13 @@ function createResults(host, { onActivate, onHighlight } = {}) {
   const empty2 = el(doc, "p", { className: `${CLASS13}-empty`, attrs: { role: "status", hidden: true } });
   root.append(list2, empty2);
   host.append(root);
-  const state = { items: [], activeId: null, highlightId: null, emptyText: "", input: null, onActivate, onHighlight };
+  const state = { items: [], options: [], picked: null, activeId: null, highlightId: null, emptyText: "", input: null, onActivate, onHighlight };
   life.on(list2, "click", (event) => {
     const option = event.target.closest?.('[role="option"]');
-    if (option) onActivate?.(option.getAttribute("data-ui-id"));
+    if (!option || !list2.contains(option)) return;
+    const id = option.getAttribute("data-ui-id");
+    if (!state.input) highlight(optionsIn(list2), state, id, { focus: true });
+    onActivate?.(id);
   });
   life.on(list2, "keydown", (event) => {
     if (!state.input) onKey3(event, list2, state);
@@ -4010,13 +4678,10 @@ function createResults(host, { onActivate, onHighlight } = {}) {
   return {
     update(model = {}) {
       if (life.dead) return;
-      state.items = uniqueItems(model.items ?? [], "result");
-      if (state.activeId !== (model.activeId ?? null)) state.highlightId = model.activeId ?? null;
-      state.activeId = model.activeId ?? null;
-      state.emptyText = String(model.emptyText ?? "");
+      takeModel(state, model);
       list2.setAttribute("aria-label", String(model.label ?? "Results"));
       render2(doc, root, list2, empty2, state);
-      state.input?.setAttribute("aria-expanded", String(state.items.length > 0));
+      state.input?.setAttribute("aria-expanded", String(state.options.length > 0));
     },
     attachInput(field) {
       if (life.dead) return () => {
@@ -4025,7 +4690,7 @@ function createResults(host, { onActivate, onHighlight } = {}) {
       field.setAttribute("role", "combobox");
       field.setAttribute("aria-controls", list2.id);
       field.setAttribute("aria-autocomplete", "list");
-      field.setAttribute("aria-expanded", String(state.items.length > 0));
+      field.setAttribute("aria-expanded", String(state.options.length > 0));
       const handler = (event) => onKey3(event, list2, state);
       field.addEventListener("keydown", handler, { signal: life.signal });
       return () => {
@@ -4043,616 +4708,25 @@ function createResults(host, { onActivate, onHighlight } = {}) {
   };
 }
 
-// ui/status.js
-var CLASS14 = "cloudcanvas-ui-status";
-var STATUS_LABELS = /* @__PURE__ */ Object.freeze({
-  idle: "",
-  loading: "Loading",
-  empty: "Nothing here yet",
-  error: "Something went wrong",
-  unavailable: "Unavailable",
-  ready: ""
-});
-function statusNodes(doc, life, state) {
-  const root = el(doc, "div", { className: CLASS14, attrs: { role: "status", "aria-live": "polite" } });
-  const label = el(doc, "strong", { className: `${CLASS14}-label` });
-  const message = el(doc, "span", { className: `${CLASS14}-message` });
-  const retry = button(doc, {
-    className: `${CLASS14}-retry`,
-    label: "Retry",
-    signal: life.signal,
-    onClick: () => state.retry?.()
-  });
-  root.append(label, message, retry);
-  return { root, label, labelText: textNode(doc, label), message, messageText: textNode(doc, message), retry };
-}
-function createStatus(host, options) {
-  const doc = documentOf(host);
-  injectUiStyles(doc);
-  const { labels, retryLabel } = options ?? {};
-  const life = createLife();
-  const state = { retry: null };
-  const nodes = statusNodes(doc, life, state);
-  host.append(nodes.root);
-  const write = (model) => {
-    const status = model.status ?? "idle";
-    if (!Object.hasOwn(STATUS_LABELS, status)) throw new TypeError(`Unknown status: ${String(status)}`);
-    const word = String(model.labels?.[status] ?? labels?.[status] ?? STATUS_LABELS[status]);
-    const message = String(model.message ?? "");
-    nodes.root.setAttribute("data-status", status);
-    nodes.root.setAttribute("aria-live", status === "error" ? "assertive" : "polite");
-    nodes.root.classList.toggle("is-quiet", word === "" && message === "");
-    writeText(nodes.labelText, word);
-    nodes.label.hidden = word === "";
-    writeText(nodes.messageText, message);
-    nodes.message.hidden = message === "";
-    const canRetry = (status === "error" || status === "unavailable") && typeof model.retry === "function";
-    state.retry = canRetry ? model.retry : null;
-    nodes.retry.hidden = !canRetry;
-    writeText(nodes.retry.firstChild, model.retryLabel ?? retryLabel ?? "Retry");
-  };
-  write({});
-  return {
-    update(model = {}) {
-      if (life.dead) return;
-      write(model);
-    },
-    destroy() {
-      if (!life.destroy()) return;
-      state.retry = null;
-      nodes.root.remove();
-    }
-  };
-}
-
-// ui/breadcrumbs.js
-var CLASS15 = "cloudcanvas-ui-breadcrumbs";
-function ancestorsOf(model) {
-  const items = uniqueItems(model.items ?? [], "breadcrumb");
-  for (const item of items) {
-    if (String(item.label ?? "").trim() === "") throw new TypeError(`A breadcrumb needs a label: ${item.id}`);
-  }
-  return items;
-}
-function entriesOf(state) {
-  if (state.message) return [{ kind: "message", key: "message", label: state.message }];
-  if (state.items.length === 0) return [];
-  const entries = state.items.map((item) => ({ kind: "crumb", key: `crumb:${item.id}`, id: item.id, label: item.label }));
-  if (!state.complete) entries.unshift({ kind: "more", key: "more", label: state.moreLabel });
-  if (state.current) entries.push({ kind: "current", key: "current", label: state.current });
-  return entries;
-}
-function entryNode(doc, entry, opens) {
-  const node = el(doc, "li", { className: `${CLASS15}-item` });
-  let holder = node;
-  if (entry.kind === "more") {
-    node.append(el(doc, "span", { text: "…", attrs: { "aria-hidden": "true" } }));
-    holder = el(doc, "span", { className: SR_ONLY_CLASS });
-  } else if (entry.kind === "crumb" && opens) {
-    holder = el(doc, "button", { className: `${CLASS15}-open`, attrs: { type: "button", "data-ui-id": entry.id } });
-  } else if (entry.kind === "current") {
-    node.setAttribute("aria-current", "page");
-  }
-  if (holder !== node) node.append(holder);
-  node._uiText = textNode(doc, holder);
-  return node;
-}
-function writeModel4(root, state, model) {
-  state.items = ancestorsOf(model);
-  state.current = String(model.current ?? "");
-  state.complete = model.complete !== false;
-  state.message = String(model.message ?? "");
-  state.moreLabel = String(model.moreLabel ?? "Earlier levels are not shown");
-  root.setAttribute("aria-label", String(model.label ?? "Breadcrumb"));
-}
-function createBreadcrumbs(host, { onOpen } = {}) {
-  const doc = documentOf(host);
-  injectUiStyles(doc);
-  const life = createLife();
-  const opens = typeof onOpen === "function";
-  const root = el(doc, "nav", { className: CLASS15, attrs: { hidden: true } });
-  const list2 = el(doc, "ol", { className: `${CLASS15}-list` });
-  root.append(list2);
-  host.append(root);
-  const state = { items: [], current: "", complete: true, message: "", moreLabel: "" };
-  if (opens) {
-    life.on(list2, "click", (event) => {
-      const crumb = event.target.closest?.(`.${CLASS15}-open`);
-      if (!crumb || !list2.contains(crumb)) return;
-      const id = crumb.getAttribute("data-ui-id");
-      onOpen(id, state.items.find((item) => item.id === id));
-    });
-  }
-  return {
-    update(model = {}) {
-      if (life.dead) return;
-      writeModel4(root, state, model);
-      const entries = entriesOf(state);
-      root.hidden = entries.length === 0;
-      reconcileKeyedList(list2, entries, {
-        key: (entry) => entry.key,
-        create: (entry) => entryNode(doc, entry, opens),
-        update: (node, entry) => writeText(node._uiText, entry.label)
-      });
-    },
-    destroy() {
-      if (life.destroy()) root.remove();
-    }
-  };
-}
-
-// ui/graph/marks.js
-function matchesQuery(label, query) {
-  const wanted = String(query ?? "").trim().toLowerCase();
-  return wanted === "" || String(label).toLowerCase().includes(wanted);
-}
-function setDropTarget(drag, target) {
-  if (target === drag.target) return;
-  drag.target?.classList.remove("is-drop-target");
-  target?.classList.add("is-drop-target");
-  drag.target = target;
-}
-
-// ui/tree.js
-var CLASS16 = "cloudcanvas-ui-tree";
-var ROW2 = '[role="treeitem"]';
-var TREE_LABELS = Object.freeze({ noMatches: "Nothing matches “{query}”" });
-function childrenByParent(items) {
-  const ids = new Set(items.map((item) => item.id));
-  const children = /* @__PURE__ */ new Map([[null, []]]);
-  for (const item of items) {
-    const named = item.parentId === null || item.parentId === void 0 ? null : String(item.parentId);
-    const parent = named !== null && named !== item.id && ids.has(named) ? named : null;
-    if (!children.has(parent)) children.set(parent, []);
-    children.get(parent).push(item);
-  }
-  return children;
-}
-function forestOf(items) {
-  const children = childrenByParent(items);
-  const reached = /* @__PURE__ */ new Set();
-  const reach2 = (parentId) => {
-    for (const item of children.get(parentId) ?? []) {
-      reached.add(item.id);
-      reach2(item.id);
-    }
-  };
-  reach2(null);
-  for (const item of items) {
-    if (reached.has(item.id)) continue;
-    const siblings = children.get(String(item.parentId));
-    siblings.splice(siblings.indexOf(item), 1);
-    children.get(null).push(item);
-    reached.add(item.id);
-    reach2(item.id);
-  }
-  return children;
-}
-function visibleRows(children, expanded) {
-  const rows = [];
-  const walk = (parentId, level) => {
-    const siblings = children.get(parentId) ?? [];
-    siblings.forEach((item, index) => {
-      const hasChildren = (children.get(item.id) ?? []).length > 0;
-      const open = hasChildren && expanded.has(item.id);
-      rows.push({ id: item.id, item, parentId, level, position: index + 1, size: siblings.length, hasChildren, expanded: open });
-      if (open) walk(item.id, level + 1);
-    });
-  };
-  walk(null, 1);
-  return rows;
-}
-function tabStopId(state, children) {
-  const parents = /* @__PURE__ */ new Map();
-  for (const [parentId, items] of children) for (const item of items) parents.set(item.id, parentId);
-  const shown = new Set(state.rows.map((row) => row.id));
-  for (let id = state.focusId; id !== null && id !== void 0; id = parents.get(id) ?? null) {
-    if (shown.has(id)) return id;
-  }
-  return shown.has(state.selectedId) ? state.selectedId : state.rows[0]?.id ?? null;
-}
-var searched = (query) => query.trim() !== "";
-function rowNode(doc) {
-  const node = el(doc, "button", { className: `${CLASS16}-row`, attrs: { type: "button", role: "treeitem", tabindex: "-1" } });
-  const label = el(doc, "span", { className: `${CLASS16}-label` });
-  const count = el(doc, "span", { className: `${CLASS16}-count` });
-  node.append(
-    el(doc, "span", { className: `${CLASS16}-indent`, attrs: { "aria-hidden": "true" } }),
-    el(doc, "span", { className: `${CLASS16}-twisty`, attrs: { "aria-hidden": "true" } }),
-    label,
-    count
-  );
-  node._uiText = { label: textNode(doc, label), count: textNode(doc, count) };
-  node._uiLabel = label;
-  node._uiBadge = null;
-  return node;
-}
-function writeBadge3(node, badge) {
-  const had = node._uiBadge;
-  node._uiBadge = syncBadge(had, node, badge);
-  if (node._uiBadge && !had) node.insertBefore(node.lastChild, node._uiText.count.parentNode);
-}
-function writeRow2(node, row, state) {
-  const { item } = row;
-  const counted2 = item.count !== void 0 && item.count !== null;
-  node.setAttribute("data-ui-id", row.id);
-  node.setAttribute("aria-level", String(row.level));
-  node.setAttribute("aria-posinset", String(row.position));
-  node.setAttribute("aria-setsize", String(row.size));
-  if (state.selectedId === null) node.removeAttribute("aria-selected");
-  else node.setAttribute("aria-selected", String(row.id === state.selectedId));
-  if (row.hasChildren) node.setAttribute("aria-expanded", String(row.expanded));
-  else node.removeAttribute("aria-expanded");
-  if (item.tone) node.setAttribute("data-tone", String(item.tone));
-  else node.removeAttribute("data-tone");
-  node.style.setProperty("--tree-level", String(row.level - 1));
-  node.classList.toggle("is-unmatched", !state.nothingMatches && !matchesQuery(item.label ?? row.id, state.query));
-  writeText(node._uiText.label, item.label ?? row.id);
-  writeText(node._uiText.count, counted2 ? item.count : "");
-  node._uiText.count.parentNode.hidden = !counted2;
-  writeBadge3(node, item.badge);
-}
-function dropBadges(rows, root = null) {
-  for (const node of rows) {
-    if (root !== null && node.parentNode === root) continue;
-    node._uiBadge?.destroy();
-    node._uiBadge = null;
-  }
-}
-var isCut = (node) => node._uiLabel.scrollWidth > node._uiLabel.clientWidth;
-function titleCutLabels(root) {
-  const rows = Array.from(root.querySelectorAll(ROW2));
-  const cut = rows.map(isCut);
-  rows.forEach((node, at) => {
-    if (cut[at]) node.setAttribute("title", node._uiLabel.textContent);
-    else node.removeAttribute("title");
-  });
-}
-function watchWidth(tree) {
-  const Observer = tree.doc.defaultView?.ResizeObserver;
-  if (typeof Observer !== "function") return;
-  const observer = new Observer(() => {
-    if (!tree.life.dead) titleCutLabels(tree.root);
-  });
-  observer.observe(tree.root);
-  tree.life.add(() => observer.disconnect());
-}
-function moveStop(tree, id, { focus }) {
-  const nodes = Array.from(tree.root.querySelectorAll(ROW2));
-  const node = nodes.find((entry) => entry.getAttribute("data-ui-id") === id) ?? null;
-  tree.state.focusId = id;
-  setTabStop(nodes, node);
-  if (focus) node?.focus();
-}
-function draw2(tree) {
-  const { doc, root, state } = tree;
-  const had = root.contains(doc.activeElement);
-  const before = Array.from(root.querySelectorAll(ROW2));
-  reconcileKeyedList(root, state.rows, {
-    key: (row) => row.id,
-    create: () => rowNode(doc),
-    update: (node, row) => writeRow2(node, row, state)
-  });
-  dropBadges(before, root);
-  moveStop(tree, state.focusId, { focus: had && !root.contains(doc.activeElement) });
-  titleCutLabels(root);
-}
-function keyAction(key, index, rows) {
-  const row = rows[index];
-  if (key === "Enter") return { activate: row.id };
-  if (key === "ArrowRight") {
-    if (!row.hasChildren) return null;
-    return row.expanded ? { focus: rows[index + 1].id } : { toggle: row.id, expanded: true };
-  }
-  if (key === "ArrowLeft") {
-    if (row.expanded) return { toggle: row.id, expanded: false };
-    return row.parentId === null ? null : { focus: row.parentId };
-  }
-  const to = nextIndex(key, index, rows.length, { orientation: "vertical" });
-  return to === null ? null : { focus: rows[to].id };
-}
-function bindTree(tree) {
-  const { root, state, callbacks } = tree;
-  const rowOf = (event) => {
-    const node = event.target.closest?.(ROW2);
-    const index = node && root.contains(node) ? state.rows.findIndex((row) => row.id === node.getAttribute("data-ui-id")) : -1;
-    return index;
-  };
-  tree.life.on(root, "keydown", (event) => {
-    const index = rowOf(event);
-    const action2 = index < 0 ? null : keyAction(event.key, index, state.rows);
-    if (!action2) return;
-    event.preventDefault();
-    if (action2.focus !== void 0) moveStop(tree, action2.focus, { focus: true });
-    else if (action2.toggle !== void 0) callbacks.onToggle?.(action2.toggle, action2.expanded);
-    else callbacks.onActivate?.(action2.activate);
-  });
-  tree.life.on(root, "click", (event) => {
-    const row = state.rows[rowOf(event)];
-    if (!row) return;
-    moveStop(tree, row.id, { focus: false });
-    if (row.hasChildren && event.target.closest?.(`.${CLASS16}-twisty`)) callbacks.onToggle?.(row.id, !row.expanded);
-    else callbacks.onActivate?.(row.id);
-  });
-}
-function bindMove(tree) {
-  const { root, doc, callbacks } = tree;
-  let drag = null;
-  root.setAttribute("data-movable", "");
-  trackDrag(tree.life, root, {
-    selector: ROW2,
-    onStart(row) {
-      drag = { id: row.getAttribute("data-ui-id"), row, target: null };
-      row.classList.add("is-dragging");
-    },
-    onMove(point) {
-      if (!drag) return;
-      const hit = doc.elementFromPoint?.(point.x, point.y)?.closest?.(ROW2) ?? null;
-      setDropTarget(drag, hit && root.contains(hit) && hit !== drag.row ? hit : null);
-    },
-    onEnd(point) {
-      if (!drag) return;
-      const { id, row, target } = drag;
-      setDropTarget(drag, null);
-      drag = null;
-      row.classList.remove("is-dragging");
-      if (point && target) callbacks.onMove(id, target.getAttribute("data-ui-id"));
-    }
-  });
-}
-function createTree(host, callbacks = {}) {
-  const doc = documentOf(host);
-  injectUiStyles(doc);
-  const life = createLife();
-  const root = el(doc, "div", { className: CLASS16, attrs: { role: "tree", [CONTROL_ATTR]: true } });
-  host.append(root);
-  const status = el(doc, "p", { className: `${CLASS16}-status`, attrs: { "aria-live": "polite" } });
-  host.append(status);
-  const labels = { ...TREE_LABELS, ...callbacks.labels };
-  const tree = { doc, root, life, callbacks, state: { rows: [], focusId: null, selectedId: null, query: "", nothingMatches: false } };
-  const statusText = textNode(doc, status);
-  bindTree(tree);
-  watchWidth(tree);
-  if (typeof callbacks.onMove === "function") bindMove(tree);
-  return {
-    update(model = {}) {
-      if (life.dead) return;
-      const children = forestOf(uniqueItems(model.items ?? [], "tree"));
-      const selectedId = model.selectedId ?? null;
-      if (selectedId !== null && selectedId !== tree.state.selectedId) tree.state.focusId = selectedId;
-      tree.state.selectedId = selectedId;
-      tree.state.query = String(model.query ?? "");
-      tree.state.nothingMatches = searched(tree.state.query) && !(model.items ?? []).some((item) => matchesQuery(item.label ?? item.id, tree.state.query));
-      writeText(statusText, tree.state.nothingMatches ? labels.noMatches.replace("{query}", tree.state.query.trim()) : "");
-      tree.state.rows = visibleRows(children, new Set((model.expanded ?? []).map(String)));
-      tree.state.focusId = tabStopId(tree.state, children);
-      root.setAttribute("aria-label", String(model.label ?? "Tree"));
-      draw2(tree);
-    },
-    destroy() {
-      if (!life.destroy()) return;
-      dropBadges(Array.from(root.querySelectorAll(ROW2)));
-      root.remove();
-      status.remove();
-    }
-  };
-}
-
-// ui/progress.js
-var CLASS17 = "cloudcanvas-ui-progress";
-function numberOf(value) {
-  if (value === null || value === void 0 || value === "") return null;
-  const number = Number(value);
-  return Number.isFinite(number) ? number : null;
-}
-function progressOf(model) {
-  const limit = numberOf(model.max);
-  const max = limit !== null && limit > 0 ? limit : 1;
-  const value = numberOf(model.value);
-  return { max, value: value === null ? null : clamp(value, 0, max) };
-}
-function createProgress(host) {
-  const doc = documentOf(host);
-  injectUiStyles(doc);
-  const life = createLife();
-  const root = el(doc, "div", { className: CLASS17 });
-  const label = el(doc, "span", { className: `${CLASS17}-label`, attrs: { id: uniqueId(CLASS17) } });
-  const labelText = textNode(doc, label);
-  const bar = el(doc, "progress", { className: `${CLASS17}-bar`, attrs: { "aria-labelledby": label.id } });
-  root.append(label, bar);
-  host.append(root);
-  return {
-    update(model = {}) {
-      if (life.dead) return;
-      const words2 = String(model.label ?? "").trim();
-      if (words2 === "") throw new TypeError("A progress bar needs a label");
-      const { max, value } = progressOf(model);
-      writeText(labelText, words2);
-      bar.setAttribute("max", String(max));
-      if (value === null) bar.removeAttribute("value");
-      else bar.setAttribute("value", String(value));
-    },
-    destroy() {
-      if (life.destroy()) root.remove();
-    }
-  };
-}
-
-// ui/row-status.js
-var TONES2 = /* @__PURE__ */ new Set(["success", "warning", "danger", "muted"]);
-function statusSlot(doc, className) {
-  const node = el(doc, "span", { className, attrs: { id: uniqueId(className), role: "status", "aria-live": "polite", "aria-atomic": "true" } });
-  return { node, text: textNode(doc, node) };
-}
-function writeStatus(slot, status) {
-  const words2 = String(status?.text ?? "").trim();
-  const tone = TONES2.has(status?.tone) ? status.tone : "muted";
-  if (words2 === "") slot.node.removeAttribute("data-tone");
-  else slot.node.setAttribute("data-tone", tone);
-  slot.node.setAttribute("aria-live", tone === "danger" && words2 !== "" ? "assertive" : "polite");
-  writeText(slot.text, words2);
-  return words2 !== "";
-}
-
-// ui/switch.js
-var CLASS18 = "cloudcanvas-ui-switch";
-function switchNodes(doc) {
-  const root = el(doc, "label", { className: CLASS18 });
-  const text2 = el(doc, "span", { className: `${CLASS18}-text` });
-  const words2 = el(doc, "span", { className: `${CLASS18}-label`, attrs: { id: uniqueId(CLASS18) } });
-  const status = statusSlot(doc, `${CLASS18}-status`);
-  const detail = el(doc, "span", { className: `${CLASS18}-detail`, attrs: { id: uniqueId(`${CLASS18}-detail`) } });
-  const box = el(doc, "input", { className: `${CLASS18}-box`, attrs: { type: "checkbox", role: "switch" } });
-  text2.append(words2, status.node, detail);
-  root.append(text2, box);
-  return { root, box, words: words2, status, detail, texts: { words: textNode(doc, words2), detail: textNode(doc, detail) } };
-}
-function writeDescribed(nodes, model, hasStatus) {
-  const described = [model.detail ? nodes.detail.id : null, hasStatus ? nodes.status.node.id : null].filter(Boolean);
-  if (described.length > 0) nodes.box.setAttribute("aria-describedby", described.join(" "));
-  else nodes.box.removeAttribute("aria-describedby");
-}
-function createSwitch(host, { onChange } = {}) {
-  const doc = documentOf(host);
-  injectUiStyles(doc);
-  const life = createLife();
-  const nodes = switchNodes(doc);
-  const { root, box } = nodes;
-  host.append(root);
-  let shown = false;
-  life.on(box, "change", () => {
-    const asked = Boolean(box.checked);
-    box.checked = shown;
-    if (!life.dead && !box.disabled) onChange?.(asked);
-  });
-  return {
-    update(model = {}) {
-      if (life.dead) return;
-      const label = String(model.label ?? "").trim();
-      if (label === "") throw new TypeError("A switch needs a label");
-      shown = Boolean(model.checked);
-      writeText(nodes.texts.words, label);
-      writeText(nodes.texts.detail, String(model.detail ?? ""));
-      nodes.detail.hidden = !model.detail;
-      box.checked = shown;
-      box.disabled = Boolean(model.disabled);
-      box.setAttribute("aria-labelledby", nodes.words.id);
-      box.setAttribute("aria-checked", String(shown));
-      writeDescribed(nodes, model, writeStatus(nodes.status, model.status));
-    },
-    destroy() {
-      if (!life.destroy()) return;
-      root.remove();
-    }
-  };
-}
-
-// ui/select.js
-var CLASS19 = "cloudcanvas-ui-select";
-function selectNodes(doc) {
-  const root = el(doc, "div", { className: CLASS19 });
-  const control = el(doc, "select", { className: `${FIELD_CLASS} ${CLASS19}-control`, attrs: { id: uniqueId(CLASS19) } });
-  const label = el(doc, "label", { className: `${CLASS19}-label`, attrs: { for: control.id } });
-  const hint = el(doc, "p", { className: `${CLASS19}-hint`, attrs: { id: uniqueId(`${CLASS19}-hint`), hidden: true } });
-  const status = statusSlot(doc, `${CLASS19}-status`);
-  root.append(label, control, hint, status.node);
-  return { root, control, label, hint, status, texts: { label: textNode(doc, label), hint: textNode(doc, hint) } };
-}
-function checkedOptions(options) {
-  if (!Array.isArray(options)) throw new TypeError("A select needs options");
-  const seen = /* @__PURE__ */ new Set();
-  for (const option of options) {
-    const key = String(option?.value);
-    if (option?.value === void 0 || option?.value === null || seen.has(key)) throw new TypeError(`Missing or duplicate select value: ${key}`);
-    seen.add(key);
-  }
-  return options;
-}
-function optionNodes(doc, options) {
-  return options.map((option) => {
-    const node = el(doc, "option", { text: option.label ?? option.value });
-    node.value = String(option.value);
-    node.disabled = option.disabled === true;
-    return node;
-  });
-}
-function writeOptions(doc, select4, options) {
-  const signature = JSON.stringify(options.map((option) => [String(option.value), String(option.label ?? option.value), option.disabled === true]));
-  if (signature !== select4.signature) {
-    select4.control.replaceChildren(...optionNodes(doc, options));
-    select4.signature = signature;
-  }
-  select4.values = new Map(options.map((option) => [String(option.value), option.value]));
-}
-function writeDescribed2(nodes, hasHint, hasStatus) {
-  const described = [hasHint ? nodes.hint.id : null, hasStatus ? nodes.status.node.id : null].filter(Boolean);
-  if (described.length > 0) nodes.control.setAttribute("aria-describedby", described.join(" "));
-  else nodes.control.removeAttribute("aria-describedby");
-}
-function writeNotes(nodes, model) {
-  const words2 = String(model.hint ?? "").trim();
-  writeText(nodes.texts.hint, words2);
-  nodes.hint.hidden = words2 === "";
-  writeDescribed2(nodes, words2 !== "", writeStatus(nodes.status, model.status));
-  if (model.invalid === true) {
-    nodes.control.setAttribute("aria-invalid", "true");
-    nodes.root.setAttribute("data-invalid", "true");
-  } else {
-    nodes.control.removeAttribute("aria-invalid");
-    nodes.root.removeAttribute("data-invalid");
-  }
-}
-function createSelect(host, { onChange } = {}) {
-  const doc = documentOf(host);
-  injectUiStyles(doc);
-  const life = createLife();
-  const nodes = selectNodes(doc);
-  const { root, control } = nodes;
-  const select4 = { control, signature: null, values: /* @__PURE__ */ new Map(), shown: "" };
-  host.append(root);
-  life.on(control, "change", () => {
-    const asked = control.value;
-    control.value = select4.shown;
-    if (!life.dead && !control.disabled) onChange?.(select4.values.has(asked) ? select4.values.get(asked) : asked);
-  });
-  return {
-    update(model = {}) {
-      if (life.dead) return;
-      const label = String(model.label ?? "").trim();
-      if (label === "") throw new TypeError("A select needs a label");
-      writeOptions(doc, select4, checkedOptions(model.options));
-      writeText(nodes.texts.label, label);
-      select4.shown = String(model.value ?? "");
-      control.value = select4.shown;
-      control.disabled = Boolean(model.disabled);
-      writeNotes(nodes, model);
-    },
-    destroy() {
-      if (!life.destroy()) return;
-      root.remove();
-    }
-  };
-}
-
 // ui/chips.js
-var CLASS20 = "cloudcanvas-ui-chips";
-var CHIP = `.${CLASS20}-chip`;
-var TOGGLE = `.${CLASS20}-toggle`;
+var CLASS14 = "cloudcanvas-ui-chips";
+var CHIP = `.${CLASS14}-chip`;
+var TOGGLE = `.${CLASS14}-toggle`;
 function chipNode(doc, { toggles, removes }) {
-  const node = el(doc, "span", { className: `${CLASS20}-chip` });
-  const face = toggles ? el(doc, "button", { className: `${CLASS20}-toggle`, attrs: { type: "button" } }) : el(doc, "span", { className: `${CLASS20}-label` });
-  const remove = removes ? el(doc, "button", { className: `${CLASS20}-remove`, text: "×", attrs: { type: "button" } }) : null;
-  node.append(face);
-  if (remove) node.append(remove);
-  node._uiChip = { face, text: textNode(doc, face), remove };
-  return node;
+  const node2 = el(doc, "span", { className: `${CLASS14}-chip` });
+  const face = toggles ? el(doc, "button", { className: `${CLASS14}-toggle`, attrs: { type: "button" } }) : el(doc, "span", { className: `${CLASS14}-label` });
+  const remove = removes ? el(doc, "button", { className: `${CLASS14}-remove`, text: "×", attrs: { type: "button" } }) : null;
+  node2.append(face);
+  if (remove) node2.append(remove);
+  node2._uiChip = { face, text: textNode(doc, face), remove };
+  return node2;
 }
-function writeChip(node, item, chips) {
-  const { face, text: text2, remove } = node._uiChip;
+function writeChip(node2, item, chips) {
+  const { face, text: text2, remove } = node2._uiChip;
   const label = String(item.label ?? item.id);
   writeText(text2, label);
-  if (item.tone) node.setAttribute("data-tone", String(item.tone));
-  else node.removeAttribute("data-tone");
+  if (item.tone) node2.setAttribute("data-tone", String(item.tone));
+  else node2.removeAttribute("data-tone");
   if (chips.toggles) {
     face.setAttribute("data-ui-id", item.id);
     face.setAttribute("aria-pressed", String(chips.single ? item.id === chips.state.value : item.pressed === true));
@@ -4663,7 +4737,7 @@ function writeChip(node, item, chips) {
     remove.hidden = item.removable !== true;
   }
 }
-function draw3(chips) {
+function draw2(chips) {
   const { doc, root, state } = chips;
   const active = doc.activeElement;
   const chip = active?.closest?.(CHIP) ?? null;
@@ -4671,7 +4745,7 @@ function draw3(chips) {
   const nodes = reconcileKeyedList(root, state.items, {
     key: (item) => item.id,
     create: () => chipNode(doc, chips),
-    update: (node, item) => writeChip(node, item, chips)
+    update: (node2, item) => writeChip(node2, item, chips)
   });
   if (at >= 0 && !root.contains(doc.activeElement)) {
     const heir = nodes.includes(chip) ? chip : nodes[Math.min(at, nodes.length - 1)];
@@ -4727,7 +4801,7 @@ function createChips(host, callbacks = {}) {
   const doc = documentOf(host);
   injectUiStyles(doc);
   const life = createLife();
-  const root = el(doc, "div", { className: CLASS20, attrs: { role: "group" } });
+  const root = el(doc, "div", { className: CLASS14, attrs: { role: "group" } });
   host.append(root);
   const single = callbacks.single === true;
   const chips = {
@@ -4747,7 +4821,7 @@ function createChips(host, callbacks = {}) {
       chips.state.removeLabel = String(model.removeLabel ?? "Remove");
       chips.state.value = model.value ?? null;
       root.setAttribute("aria-label", String(model.label ?? "Chips"));
-      draw3(chips);
+      draw2(chips);
     },
     destroy() {
       if (life.destroy()) root.remove();
@@ -4755,16 +4829,1117 @@ function createChips(host, callbacks = {}) {
   };
 }
 
+// ui/scope-picker-bar.js
+var CLASS15 = "cloudcanvas-ui-scope";
+function pathPage(path, page) {
+  const end3 = path.length - page * 2;
+  const start3 = Math.max(0, end3 - 2);
+  const steps = [];
+  for (let i = Math.max(0, start3 - 3); i < end3; i++) {
+    const { id, label } = path[i];
+    const thin = i < start3;
+    steps.push({
+      key: `at:${id}`,
+      id,
+      label: thin ? ".." : label,
+      title: thin ? `Show ${label} · level ${i + 1}` : label,
+      thin,
+      current: i === path.length - 1,
+      page: thin ? Math.floor((path.length - i - 1) / 2) : null
+    });
+  }
+  if (page) steps.push({ key: "forward", label: "›", title: `Next levels: ${path.slice(end3, end3 + 2).map((item) => item.label).join(" / ")}`, page: page - 1 });
+  return steps;
+}
+function writeStep(node2, step) {
+  node2.textContent = step.label;
+  setLabel(node2, step.title);
+  node2.classList.toggle("is-thin", Boolean(step.thin));
+  node2.classList.toggle("is-forward", step.key === "forward");
+  if (step.current) node2.setAttribute("aria-current", "location");
+  else node2.removeAttribute("aria-current");
+  if (step.id) node2.setAttribute("data-ui-id", step.id);
+  node2._uiStep = step;
+}
+function pathControl(host, life, callbacks, label) {
+  const doc = host.ownerDocument;
+  const nav = el(doc, "nav", { className: `${CLASS15}-path`, attrs: { "aria-label": label } });
+  host.append(nav);
+  let path = [];
+  let page = 0;
+  function draw5() {
+    nav.hidden = !path.length;
+    return reconcileKeyedList(nav, pathPage(path, page), {
+      key: (step) => step.key,
+      create: () => button(doc, { className: `${CLASS15}-step` }),
+      update: writeStep
+    });
+  }
+  life.on(nav, "click", (event) => {
+    const step = event.target._uiStep;
+    if (!step) return;
+    if (step.page === null) return callbacks.onPick?.(step.id);
+    page = step.page;
+    const nodes = draw5();
+    const target = step.id ? nodes.find((node2) => node2._uiStep.id === step.id) : nodes.find((node2) => node2._uiStep.page === null);
+    target?.focus();
+  });
+  return (items) => {
+    if (path.length !== items.length || path.some((item, i) => item.id !== items[i].id)) page = 0;
+    path = items;
+    draw5();
+  };
+}
+function activeItems(model, callbacks) {
+  const items = model.chips.map(({ id, label }) => ({ id: `pick:${id}`, label, removable: Boolean(callbacks.onRemove) }));
+  if (model.query) items.push({ id: "query", label: `“${model.query}”`, removable: Boolean(callbacks.onQuery) });
+  return items;
+}
+function scopeSummary(host, life, callbacks, label) {
+  const doc = host.ownerDocument;
+  const path = pathControl(host, life, callbacks, label);
+  const stack = el(doc, "div", { className: `${CLASS15}-stack` });
+  const more = button(doc, { className: `${CLASS15}-more` });
+  const moreText = textNode(doc, more);
+  const clear = button(doc, {
+    label: "Clear",
+    ariaLabel: "Clear all filters",
+    className: `${CLASS15}-clear`,
+    signal: life.signal,
+    onClick: () => callbacks.onClear?.()
+  });
+  const chips = createChips(stack, {
+    onRemove: (id) => id === "query" ? callbacks.onQuery?.("") : callbacks.onRemove?.(id.slice(5))
+  });
+  life.add(() => chips.destroy());
+  stack.prepend(more);
+  host.append(stack, clear);
+  let expanded = false;
+  let items = [];
+  function draw5() {
+    const hidden = items.length - 2;
+    if (hidden <= 0) expanded = false;
+    more.hidden = hidden <= 0;
+    more.setAttribute("aria-expanded", String(expanded));
+    setLabel(more, expanded ? "Show fewer filters" : `Show ${hidden} more filters`);
+    writeText(moreText, expanded ? "Less" : `+${hidden}`);
+    chips.update({ label: "Active filters", items: expanded ? items : items.slice(-2) });
+    stack.hidden = !items.length;
+  }
+  life.on(more, "click", () => {
+    expanded = !expanded;
+    draw5();
+  });
+  return (model, fallback) => {
+    const active = doc.activeElement;
+    const held = host.contains(active);
+    path(model.trail);
+    items = activeItems(model, callbacks);
+    clear.hidden = !callbacks.onClear || !items.length && !model.trail.length;
+    draw5();
+    if (!held) return;
+    if (active?.closest("[hidden]")) fallback.focus();
+    else if (!host.contains(doc.activeElement) && !keepFocus(host, active)) fallback.focus();
+  };
+}
+
+// ui/row-status.js
+var TONES2 = /* @__PURE__ */ new Set(["success", "warning", "danger", "muted"]);
+function statusSlot(doc, className) {
+  const node2 = el(doc, "span", { className, attrs: { id: uniqueId(className), role: "status", "aria-live": "polite", "aria-atomic": "true" } });
+  return { node: node2, text: textNode(doc, node2) };
+}
+function writeStatus(slot, status) {
+  const words2 = String(status?.text ?? "").trim();
+  const tone = TONES2.has(status?.tone) ? status.tone : "muted";
+  if (words2 === "") slot.node.removeAttribute("data-tone");
+  else slot.node.setAttribute("data-tone", tone);
+  slot.node.setAttribute("aria-live", tone === "danger" && words2 !== "" ? "assertive" : "polite");
+  writeText(slot.text, words2);
+  return words2 !== "";
+}
+
+// ui/select.js
+var CLASS16 = "cloudcanvas-ui-select";
+function selectNodes(doc) {
+  const root = el(doc, "div", { className: CLASS16 });
+  const control = el(doc, "select", { className: `${FIELD_CLASS} ${CLASS16}-control`, attrs: { id: uniqueId(CLASS16) } });
+  const label = el(doc, "label", { className: `${CLASS16}-label`, attrs: { for: control.id } });
+  const hint = el(doc, "p", { className: `${CLASS16}-hint`, attrs: { id: uniqueId(`${CLASS16}-hint`), hidden: true } });
+  const status = statusSlot(doc, `${CLASS16}-status`);
+  root.append(label, control, hint, status.node);
+  return { root, control, label, hint, status, texts: { label: textNode(doc, label), hint: textNode(doc, hint) } };
+}
+function checkedOptions(options) {
+  if (!Array.isArray(options)) throw new TypeError("A select needs options");
+  const seen = /* @__PURE__ */ new Set();
+  for (const option of options) {
+    const key = String(option?.value);
+    if (option?.value === void 0 || option?.value === null || seen.has(key)) throw new TypeError(`Missing or duplicate select value: ${key}`);
+    seen.add(key);
+  }
+  return options;
+}
+function optionNodes(doc, options) {
+  return options.map((option) => {
+    const node2 = el(doc, "option", { text: option.label ?? option.value });
+    node2.value = String(option.value);
+    node2.disabled = option.disabled === true;
+    return node2;
+  });
+}
+function writeOptions(doc, select4, options) {
+  const signature = JSON.stringify(options.map((option) => [String(option.value), String(option.label ?? option.value), option.disabled === true]));
+  if (signature !== select4.signature) {
+    select4.control.replaceChildren(...optionNodes(doc, options));
+    select4.signature = signature;
+  }
+  select4.values = new Map(options.map((option) => [String(option.value), option.value]));
+}
+function writeDescribed(nodes, hasHint, hasStatus) {
+  const described = [hasHint ? nodes.hint.id : null, hasStatus ? nodes.status.node.id : null].filter(Boolean);
+  if (described.length > 0) nodes.control.setAttribute("aria-describedby", described.join(" "));
+  else nodes.control.removeAttribute("aria-describedby");
+}
+function writeNotes(nodes, model) {
+  const words2 = String(model.hint ?? "").trim();
+  writeText(nodes.texts.hint, words2);
+  nodes.hint.hidden = words2 === "";
+  writeDescribed(nodes, words2 !== "", writeStatus(nodes.status, model.status));
+  if (model.invalid === true) {
+    nodes.control.setAttribute("aria-invalid", "true");
+    nodes.root.setAttribute("data-invalid", "true");
+  } else {
+    nodes.control.removeAttribute("aria-invalid");
+    nodes.root.removeAttribute("data-invalid");
+  }
+}
+function createSelect(host, { onChange } = {}) {
+  const doc = documentOf(host);
+  injectUiStyles(doc);
+  const life = createLife();
+  const nodes = selectNodes(doc);
+  const { root, control } = nodes;
+  const select4 = { control, signature: null, values: /* @__PURE__ */ new Map(), shown: "" };
+  host.append(root);
+  life.on(control, "change", () => {
+    const asked = control.value;
+    control.value = select4.shown;
+    if (!life.dead && !control.disabled) onChange?.(select4.values.has(asked) ? select4.values.get(asked) : asked);
+  });
+  return {
+    update(model = {}) {
+      if (life.dead) return;
+      const label = String(model.label ?? "").trim();
+      if (label === "") throw new TypeError("A select needs a label");
+      writeOptions(doc, select4, checkedOptions(model.options));
+      writeText(nodes.texts.label, label);
+      select4.shown = String(model.value ?? "");
+      control.value = select4.shown;
+      control.disabled = Boolean(model.disabled);
+      writeNotes(nodes, model);
+    },
+    destroy() {
+      if (!life.destroy()) return;
+      root.remove();
+    }
+  };
+}
+
+// ui/marks.js
+function matchesQuery(label, query) {
+  const wanted = String(query ?? "").trim().toLowerCase();
+  return wanted === "" || String(label).toLowerCase().includes(wanted);
+}
+function setDropTarget(drag, target) {
+  if (target === drag.target) return;
+  drag.target?.classList.remove("is-drop-target");
+  target?.classList.add("is-drop-target");
+  drag.target = target;
+}
+
+// ui/tree.js
+var CLASS17 = "cloudcanvas-ui-tree";
+var ROW2 = '[role="treeitem"]';
+var TREE_LABELS = Object.freeze({ noMatches: "Nothing matches “{query}”" });
+function childrenByParent(items) {
+  const ids = new Set(items.map((item) => item.id));
+  const children = /* @__PURE__ */ new Map([[null, []]]);
+  for (const item of items) {
+    const named = item.parentId === null || item.parentId === void 0 ? null : String(item.parentId);
+    const parent = named !== null && named !== item.id && ids.has(named) ? named : null;
+    if (!children.has(parent)) children.set(parent, []);
+    children.get(parent).push(item);
+  }
+  return children;
+}
+function forestOf(items) {
+  const children = childrenByParent(items);
+  const reached = /* @__PURE__ */ new Set();
+  const reach2 = (parentId) => {
+    for (const item of children.get(parentId) ?? []) {
+      reached.add(item.id);
+      reach2(item.id);
+    }
+  };
+  reach2(null);
+  for (const item of items) {
+    if (reached.has(item.id)) continue;
+    const siblings = children.get(String(item.parentId));
+    siblings.splice(siblings.indexOf(item), 1);
+    children.get(null).push(item);
+    reached.add(item.id);
+    reach2(item.id);
+  }
+  return children;
+}
+function visibleRows(children, expanded) {
+  const rows = [];
+  const walk = (parentId, level) => {
+    const siblings = children.get(parentId) ?? [];
+    siblings.forEach((item, index) => {
+      const hasChildren = (children.get(item.id) ?? []).length > 0;
+      const open2 = hasChildren && expanded.has(item.id);
+      rows.push({ id: item.id, item, parentId, level, position: index + 1, size: siblings.length, hasChildren, expanded: open2 });
+      if (open2) walk(item.id, level + 1);
+    });
+  };
+  walk(null, 1);
+  return rows;
+}
+function tabStopId(state, children) {
+  const parents = /* @__PURE__ */ new Map();
+  for (const [parentId, items] of children) for (const item of items) parents.set(item.id, parentId);
+  const shown = new Set(state.rows.map((row) => row.id));
+  for (let id = state.focusId; id !== null && id !== void 0; id = parents.get(id) ?? null) {
+    if (shown.has(id)) return id;
+  }
+  return shown.has(state.selectedId) ? state.selectedId : state.rows[0]?.id ?? null;
+}
+var searched = (query) => query.trim() !== "";
+function rowNode(doc) {
+  const node2 = el(doc, "button", { className: `${CLASS17}-row`, attrs: { type: "button", role: "treeitem", tabindex: "-1" } });
+  const label = el(doc, "span", { className: `${CLASS17}-label` });
+  const count = el(doc, "span", { className: `${CLASS17}-count` });
+  node2.append(
+    el(doc, "span", { className: `${CLASS17}-indent`, attrs: { "aria-hidden": "true" } }),
+    el(doc, "span", { className: `${CLASS17}-twisty`, attrs: { "aria-hidden": "true" } }),
+    label,
+    count
+  );
+  node2._uiText = { label: textNode(doc, label), count: textNode(doc, count) };
+  node2._uiLabel = label;
+  node2._uiBadge = null;
+  return node2;
+}
+function writeBadge3(node2, badge) {
+  const had = node2._uiBadge;
+  node2._uiBadge = syncBadge(had, node2, badge);
+  if (node2._uiBadge && !had) node2.insertBefore(node2.lastChild, node2._uiText.count.parentNode);
+}
+function writeRow2(node2, row, state) {
+  const { item } = row;
+  const counted2 = item.count !== void 0 && item.count !== null;
+  node2.setAttribute("data-ui-id", row.id);
+  node2.setAttribute("aria-level", String(row.level));
+  node2.setAttribute("aria-posinset", String(row.position));
+  node2.setAttribute("aria-setsize", String(row.size));
+  if (state.selectedId === null) node2.removeAttribute("aria-selected");
+  else node2.setAttribute("aria-selected", String(row.id === state.selectedId));
+  if (row.hasChildren) node2.setAttribute("aria-expanded", String(row.expanded));
+  else node2.removeAttribute("aria-expanded");
+  if (item.tone) node2.setAttribute("data-tone", String(item.tone));
+  else node2.removeAttribute("data-tone");
+  node2.style.setProperty("--tree-level", String(row.level - 1));
+  node2.classList.toggle("is-unmatched", !state.nothingMatches && !matchesQuery(item.label ?? row.id, state.query));
+  writeText(node2._uiText.label, item.label ?? row.id);
+  writeText(node2._uiText.count, counted2 ? item.count : "");
+  node2._uiText.count.parentNode.hidden = !counted2;
+  writeBadge3(node2, item.badge);
+}
+function dropBadges(rows, root = null) {
+  for (const node2 of rows) {
+    if (root !== null && node2.parentNode === root) continue;
+    node2._uiBadge?.destroy();
+    node2._uiBadge = null;
+  }
+}
+var isCut = (node2) => node2._uiLabel.scrollWidth > node2._uiLabel.clientWidth;
+function titleCutLabels(root) {
+  const rows = Array.from(root.querySelectorAll(ROW2));
+  const cut = rows.map(isCut);
+  rows.forEach((node2, at) => {
+    if (cut[at]) node2.setAttribute("title", node2._uiLabel.textContent);
+    else node2.removeAttribute("title");
+  });
+}
+function watchWidth(tree) {
+  const Observer = tree.doc.defaultView?.ResizeObserver;
+  if (typeof Observer !== "function") return;
+  const observer = new Observer(() => {
+    if (!tree.life.dead) titleCutLabels(tree.root);
+  });
+  observer.observe(tree.root);
+  tree.life.add(() => observer.disconnect());
+}
+function moveStop(tree, id, { focus }) {
+  const nodes = Array.from(tree.root.querySelectorAll(ROW2));
+  const node2 = nodes.find((entry) => entry.getAttribute("data-ui-id") === id) ?? null;
+  tree.state.focusId = id;
+  setTabStop(nodes, node2);
+  if (focus) node2?.focus();
+}
+function draw3(tree) {
+  const { doc, root, state } = tree;
+  const had = root.contains(doc.activeElement);
+  const before = Array.from(root.querySelectorAll(ROW2));
+  reconcileKeyedList(root, state.rows, {
+    key: (row) => row.id,
+    create: () => rowNode(doc),
+    update: (node2, row) => writeRow2(node2, row, state)
+  });
+  dropBadges(before, root);
+  moveStop(tree, state.focusId, { focus: had && !root.contains(doc.activeElement) });
+  titleCutLabels(root);
+}
+function keyAction(key, index, rows) {
+  const row = rows[index];
+  if (key === "Enter") return { activate: row.id };
+  if (key === "ArrowRight") {
+    if (!row.hasChildren) return null;
+    return row.expanded ? { focus: rows[index + 1].id } : { toggle: row.id, expanded: true };
+  }
+  if (key === "ArrowLeft") {
+    if (row.expanded) return { toggle: row.id, expanded: false };
+    return row.parentId === null ? null : { focus: row.parentId };
+  }
+  const to = nextIndex(key, index, rows.length, { orientation: "vertical" });
+  return to === null ? null : { focus: rows[to].id };
+}
+function bindTree(tree) {
+  const { root, state, callbacks } = tree;
+  const rowOf = (event) => {
+    const node2 = event.target.closest?.(ROW2);
+    const index = node2 && root.contains(node2) ? state.rows.findIndex((row) => row.id === node2.getAttribute("data-ui-id")) : -1;
+    return index;
+  };
+  tree.life.on(root, "keydown", (event) => {
+    const index = rowOf(event);
+    const action2 = index < 0 ? null : keyAction(event.key, index, state.rows);
+    if (!action2) return;
+    event.preventDefault();
+    if (action2.focus !== void 0) moveStop(tree, action2.focus, { focus: true });
+    else if (action2.toggle !== void 0) callbacks.onToggle?.(action2.toggle, action2.expanded);
+    else callbacks.onActivate?.(action2.activate);
+  });
+  tree.life.on(root, "click", (event) => {
+    const row = state.rows[rowOf(event)];
+    if (!row) return;
+    moveStop(tree, row.id, { focus: false });
+    if (row.hasChildren && event.target.closest?.(`.${CLASS17}-twisty`)) callbacks.onToggle?.(row.id, !row.expanded);
+    else callbacks.onActivate?.(row.id);
+  });
+}
+function bindMove(tree) {
+  const { root, doc, callbacks } = tree;
+  let drag = null;
+  root.setAttribute("data-movable", "");
+  trackDrag(tree.life, root, {
+    selector: ROW2,
+    onStart(row) {
+      drag = { id: row.getAttribute("data-ui-id"), row, target: null };
+      row.classList.add("is-dragging");
+    },
+    onMove(point) {
+      if (!drag) return;
+      const hit = doc.elementFromPoint?.(point.x, point.y)?.closest?.(ROW2) ?? null;
+      setDropTarget(drag, hit && root.contains(hit) && hit !== drag.row ? hit : null);
+    },
+    onEnd(point) {
+      if (!drag) return;
+      const { id, row, target } = drag;
+      setDropTarget(drag, null);
+      drag = null;
+      row.classList.remove("is-dragging");
+      if (point && target) callbacks.onMove(id, target.getAttribute("data-ui-id"));
+    }
+  });
+}
+function createTree(host, callbacks = {}) {
+  const doc = documentOf(host);
+  injectUiStyles(doc);
+  const life = createLife();
+  const root = el(doc, "div", { className: CLASS17, attrs: { role: "tree", [CONTROL_ATTR]: true } });
+  host.append(root);
+  const status = el(doc, "p", { className: `${CLASS17}-status`, attrs: { "aria-live": "polite" } });
+  host.append(status);
+  const labels = { ...TREE_LABELS, ...callbacks.labels };
+  const tree = { doc, root, life, callbacks, state: { rows: [], focusId: null, selectedId: null, query: "", nothingMatches: false } };
+  const statusText = textNode(doc, status);
+  bindTree(tree);
+  watchWidth(tree);
+  if (typeof callbacks.onMove === "function") bindMove(tree);
+  return {
+    update(model = {}) {
+      if (life.dead) return;
+      const children = forestOf(uniqueItems(model.items ?? [], "tree"));
+      const selectedId = model.selectedId ?? null;
+      if (selectedId !== null && selectedId !== tree.state.selectedId) tree.state.focusId = selectedId;
+      tree.state.selectedId = selectedId;
+      tree.state.query = String(model.query ?? "");
+      tree.state.nothingMatches = searched(tree.state.query) && !(model.items ?? []).some((item) => matchesQuery(item.label ?? item.id, tree.state.query));
+      writeText(statusText, tree.state.nothingMatches ? labels.noMatches.replace("{query}", tree.state.query.trim()) : "");
+      tree.state.rows = visibleRows(children, new Set((model.expanded ?? []).map(String)));
+      tree.state.focusId = tabStopId(tree.state, children);
+      root.setAttribute("aria-label", String(model.label ?? "Tree"));
+      draw3(tree);
+    },
+    destroy() {
+      if (!life.destroy()) return;
+      dropBadges(Array.from(root.querySelectorAll(ROW2)));
+      root.remove();
+      status.remove();
+    }
+  };
+}
+
+// ui/scope-picker.js
+var CLASS18 = "cloudcanvas-ui-scope";
+var box = (doc, part) => el(doc, "div", { className: `${CLASS18}-${part}` });
+function checked(items, name) {
+  const rows = uniqueItems(items ?? [], name);
+  for (const row of rows) {
+    if (!String(row.label ?? "").trim()) throw new TypeError(`A ${name} needs a label: ${row.id}`);
+  }
+  return rows;
+}
+function flatten(items) {
+  const rows = [];
+  const ids = /* @__PURE__ */ new Set();
+  function visit2(nodes, parentId, path) {
+    for (const { id, label, count, selected, children, description } of checked(nodes, "scope")) {
+      if (ids.has(id)) throw new TypeError(`Duplicate scope id: ${id}`);
+      ids.add(id);
+      rows.push({ id, label, count, parentId, selected, description: [path, description].filter(Boolean).join(" · ") });
+      if (children) visit2(children, id, path ? `${path} / ${label}` : label);
+    }
+  }
+  visit2(items, null, "");
+  return { rows, ids };
+}
+function section(id, label, items) {
+  const rows = items.map(({ id: id2, label: name, count, description }) => ({
+    id: id2,
+    label: name,
+    count,
+    detail: description,
+    name: String(name).toLowerCase(),
+    words: [name, description, label].join(" ").toLowerCase()
+  }));
+  return { heading: { id, label, heading: true }, rows };
+}
+function readModel(model) {
+  const tree = flatten(model.tree);
+  const trail = checked(model.trail, "path step");
+  const chips = checked(model.chips, "filter");
+  const recents = checked(model.recents, "recent").slice(0, 3);
+  const groups = checked(model.groups, "group").map((group) => section(`group:${group.id}`, group.label, checked(group.items, "choice")));
+  const options = uniqueItems(tree.rows.concat((model.groups ?? []).flatMap((group) => group.items ?? [])), "choice");
+  const known = new Set(options.map((item) => item.id));
+  const extra = recents.filter((item) => !known.has(item.id));
+  const sections = [section("tree", "Browse", tree.rows), ...groups, section("recent", "Recent", extra)];
+  const current = trail.at(-1)?.id ?? tree.rows.find((item) => item.selected)?.id ?? null;
+  const picked = new Set(chips.map((item) => item.id));
+  for (const item of options.concat(recents)) if (item.selected) picked.add(item.id);
+  if (current) picked.add(current);
+  return {
+    tree,
+    current,
+    trail,
+    chips,
+    recents,
+    groups,
+    sections,
+    picked: [...picked],
+    groupBy: model.groupBy,
+    groupOptions: checked(model.groupOptions, "group option"),
+    sortBy: model.sortBy,
+    sortOptions: checked(model.sortOptions, "sort option"),
+    label: String(model.label ?? "").trim() || "Filters",
+    query: String(model.query ?? "").trim()
+  };
+}
+function score(row, term, words2) {
+  if (row.name === term) return 0;
+  if (row.name.startsWith(term)) return 1;
+  if (row.name.includes(term)) return 2;
+  return words2.every((word) => row.words.includes(word)) ? 3 : -1;
+}
+function narrow(model, draft) {
+  const term = draft.toLowerCase();
+  const words2 = term.split(/\s+/);
+  const hits = [[], [], [], []];
+  const matches = (row) => {
+    const rank = score(row, term, words2);
+    if (rank >= 0) hits[rank].push(row.id);
+    return rank >= 0;
+  };
+  const [tree, ...groups] = model.sections;
+  const keep = new Set(tree.rows.filter(matches).map((item) => item.id));
+  for (let index = tree.rows.length - 1; index >= 0; index--) {
+    const row = model.tree.rows[index];
+    if (keep.has(row.id) && row.parentId) keep.add(row.parentId);
+  }
+  const choices2 = groupRows(groups, matches);
+  return { rows: model.tree.rows.filter((row) => keep.has(row.id)), choices: choices2, hits: hits.flat() };
+}
+function groupRows(groups, matches) {
+  return groups.flatMap(({ heading, rows }) => {
+    const options = matches ? rows.filter(matches) : rows;
+    return options.length ? [heading, ...options] : [];
+  });
+}
+function edges({ browse, frame }) {
+  const { scrollTop, scrollHeight, clientHeight } = browse;
+  frame.classList.toggle("is-above", scrollTop > 1);
+  frame.classList.toggle("is-below", scrollHeight - clientHeight - scrollTop > 1);
+}
+function highlight2(picker, node2) {
+  const { field } = picker;
+  picker.highlight?.classList.remove("is-match");
+  picker.highlight = node2;
+  field.setAttribute("aria-expanded", String(Boolean(node2)));
+  if (!node2) {
+    field.removeAttribute("aria-activedescendant");
+    field.removeAttribute("aria-controls");
+    return;
+  }
+  const list2 = node2.closest('[role="tree"], [role="listbox"]');
+  if (!list2.id) list2.id = uniqueId(CLASS18);
+  if (!node2.id) node2.id = uniqueId(CLASS18);
+  field.setAttribute("aria-haspopup", list2.getAttribute("role"));
+  field.setAttribute("aria-controls", list2.id);
+  field.setAttribute("aria-activedescendant", node2.id);
+  node2.classList.add("is-match");
+  node2.scrollIntoView?.({ block: "nearest" });
+}
+function highlightMatches(picker, ids) {
+  const hits = new Set(ids);
+  const nodes = /* @__PURE__ */ new Map();
+  if (hits.size) {
+    for (const row of picker.browse.querySelectorAll('[role="treeitem"], [role="option"]')) {
+      const id = row.getAttribute("data-ui-id");
+      if (hits.has(id) && !row.closest("[hidden]")) nodes.set(id, row);
+    }
+  }
+  picker.candidates = [...nodes.values()];
+  const previous = picker.highlight?.getAttribute("data-ui-id");
+  const next = !picker.changed && nodes.has(previous) ? previous : ids.find((id) => nodes.has(id));
+  highlight2(picker, nodes.get(next));
+}
+function pick(picker, id) {
+  if (picker.draft && picker.model.tree.ids.has(id)) {
+    picker.refine = false;
+    clearDraft(picker);
+  }
+  picker.callbacks.onPick?.(id);
+}
+function createBrowse(picker) {
+  const { doc, life, panel } = picker;
+  const frame = box(doc, "frame");
+  const browse = box(doc, "browse");
+  const recent = box(doc, "recent");
+  const branches2 = box(doc, "branches");
+  const choices2 = box(doc, "choices");
+  const empty2 = el(doc, "p", { className: `${CLASS18}-empty`, attrs: { role: "status" } });
+  branches2.append(el(doc, "div", { className: `${CLASS18}-heading`, text: "Browse" }));
+  browse.append(recent, branches2, choices2, empty2);
+  frame.append(browse);
+  panel.append(frame);
+  const onActivate = (id) => pick(picker, id);
+  const recents = createResults(recent, { onActivate });
+  const groups = createResults(choices2, { onActivate });
+  const tree = createTree(branches2, {
+    onActivate,
+    onToggle(id, open2) {
+      const expanded = picker.draft ? picker.searchOpen : picker.expanded;
+      if (open2) expanded.add(id);
+      else expanded.delete(id);
+      syncDraft(picker);
+    }
+  });
+  life.on(browse, "scroll", () => edges(picker), { passive: true });
+  const Observer = doc.defaultView?.ResizeObserver;
+  if (Observer) {
+    const observer = new Observer(() => edges(picker));
+    observer.observe(browse);
+    life.add(() => observer.disconnect());
+  }
+  life.add(() => {
+    recents.destroy();
+    groups.destroy();
+    tree.destroy();
+  });
+  return { frame, browse, recent, branches: branches2, choices: choices2, empty: empty2, recents, tree, groups };
+}
+function drawBrowse(picker) {
+  const { model, recent, branches: branches2, choices: choices2, empty: empty2, draft } = picker;
+  const result = draft ? narrow(model, draft) : null;
+  const facets = picker.refine && !draft && model.groups.length;
+  const rows = result?.rows ?? model.tree.rows;
+  const items = result?.choices ?? (facets || !model.tree.rows.length ? groupRows(model.groups) : []);
+  recent.hidden = Boolean(facets || draft || !model.recents.length);
+  branches2.hidden = Boolean(facets || !rows.length);
+  choices2.hidden = !items.length;
+  const options = model.recents.map(({ id, label, count, description }) => ({ id, label, count, detail: description }));
+  const recentItems = recent.hidden ? [] : [{ id: "recent", label: "Recent", heading: true }, ...options];
+  picker.recents.update({ label: "Recent", items: recentItems, picked: model.picked });
+  const expanded = draft ? picker.searchOpen : picker.expanded;
+  picker.tree.update({ label: "Browse", items: rows, expanded: [...expanded], selectedId: model.current });
+  picker.groups.update({ label: "Filter choices", items, picked: model.picked });
+  empty2.hidden = !recent.hidden || !branches2.hidden || !choices2.hidden;
+  empty2.textContent = draft ? "No matching filters" : "No filters available";
+  highlightMatches(picker, result?.hits ?? []);
+}
+function setting(picker, host, label, callback) {
+  const slot = box(picker.doc, "setting");
+  host.append(slot);
+  const select4 = createSelect(slot, { onChange: (value) => callback?.(value || null) });
+  picker.life.add(() => select4.destroy());
+  return (items, value) => {
+    slot.hidden = !items.length || !callback;
+    const options = items.map(({ id, label: label2 }) => ({ value: id, label: label2 }));
+    select4.update({ label, value: value ?? "", options: [{ value: "", label: "None" }, ...options] });
+    return !slot.hidden;
+  };
+}
+function createSettings(picker) {
+  const row = box(picker.doc, "settings");
+  picker.panel.append(row);
+  const group = setting(picker, row, "Group by", picker.callbacks.onGroup);
+  const sort = setting(picker, row, "Sort by", picker.callbacks.onSort);
+  const refine = button(picker.doc, { className: `${CLASS18}-refine`, signal: picker.life.signal, onClick() {
+    picker.refine = !picker.refine;
+    picker.browse.scrollTop = 0;
+    syncDraft(picker);
+  } });
+  row.prepend(refine);
+  return (model) => {
+    const grouped = group(model.groupOptions, model.groupBy);
+    const sorted = sort(model.sortOptions, model.sortBy);
+    refine.hidden = Boolean(picker.draft) || !model.groups.length || !model.tree.rows.length;
+    refine.textContent = picker.refine ? "Browse" : "Refine";
+    row.hidden = !grouped && !sorted && refine.hidden;
+  };
+}
+function syncDraft(picker) {
+  const { field, reset, apply: apply2, callbacks, model } = picker;
+  const draft = field.value.trim();
+  picker.changed = picker.draft !== draft;
+  if (picker.changed) {
+    picker.searchOpen = new Set(model.tree.ids);
+    picker.browse.scrollTop = 0;
+  }
+  picker.draft = draft;
+  reset.hidden = !field.value;
+  apply2.hidden = !draft || !callbacks.onQuery;
+  writeText(picker.applyText, draft ? `Search content for “${draft}”` : "");
+  picker.settings(model);
+  drawBrowse(picker);
+  place2(picker);
+  edges(picker);
+}
+function clearDraft(picker) {
+  picker.field.value = "";
+  syncDraft(picker);
+  picker.field.focus();
+}
+function applyDraft(picker) {
+  const query = picker.field.value.trim();
+  if (!query || !picker.callbacks.onQuery) return;
+  clearDraft(picker);
+  picker.callbacks.onQuery(query);
+}
+function onKey4(picker, event) {
+  if (event.defaultPrevented || event.isComposing) return;
+  const { highlight: current, candidates, browse } = picker;
+  if (event.key === "Enter") {
+    event.preventDefault();
+    if (current) pick(picker, current.getAttribute("data-ui-id"));
+    else applyDraft(picker);
+  } else if (event.key === "ArrowDown" || event.key === "ArrowUp") {
+    event.preventDefault();
+    if (!picker.draft) return [...browse.querySelectorAll('[tabindex="0"]')].find((row) => !row.closest("[hidden]"))?.focus();
+    const at = candidates.indexOf(current) + (event.key === "ArrowDown" ? 1 : -1);
+    if (candidates[at]) highlight2(picker, candidates[at]);
+  }
+}
+function createSearch(picker) {
+  const { doc, life, panel } = picker;
+  const row = box(doc, "search");
+  const field = input(doc, {
+    label: "Search filters",
+    placeholder: picker.callbacks.onQuery ? "Search filters or content" : "Search filters",
+    value: "",
+    attrs: { autocomplete: "off", enterkeyhint: "search", role: "combobox", "aria-autocomplete": "list" },
+    signal: life.signal,
+    onInput: () => syncDraft(picker)
+  });
+  const reset = button(doc, { className: `${CLASS18}-reset`, ariaLabel: "Clear search", signal: life.signal, onClick: () => clearDraft(picker) });
+  reset.append(createIcon(doc, "close"));
+  const done = button(doc, { className: `${CLASS18}-done`, label: "Done", signal: life.signal, onClick: () => close3(picker) });
+  life.on(field, "keydown", (event) => onKey4(picker, event));
+  row.append(createIcon(doc, "search"), field, reset, done);
+  const apply2 = button(doc, { className: `${CLASS18}-apply`, signal: life.signal, onClick: () => applyDraft(picker) });
+  const applyText = textNode(doc, apply2);
+  panel.append(row, apply2);
+  return { field, reset, apply: apply2, applyText };
+}
+function open(picker) {
+  const { doc, life, trigger, field } = picker;
+  if (life.dead) return;
+  if (!picker.surface) {
+    trigger.focus({ preventScroll: true });
+    trigger.setAttribute("aria-expanded", "true");
+    trigger.setAttribute("aria-controls", picker.panel.id);
+    const onClose = () => close3(picker);
+    picker.sheet = doc.defaultView?.innerWidth <= 600;
+    picker.surface = picker.sheet ? createDialog(doc.body, { onClose }) : createPopover(trigger, { onClose });
+    if (picker.sheet) picker.surface.body.closest("dialog").classList.add(`${CLASS18}-sheet`);
+    drawPanel(picker);
+  }
+  field.focus({ preventScroll: true });
+}
+function close3(picker) {
+  const { surface: surface2, trigger, field } = picker;
+  if (!surface2) return;
+  picker.surface = null;
+  picker.refine = false;
+  picker.browse.scrollTop = 0;
+  surface2.destroy();
+  trigger.setAttribute("aria-expanded", "false");
+  trigger.removeAttribute("aria-controls");
+  field.value = "";
+}
+function place2({ surface: surface2, panel, model }) {
+  surface2?.update({ open: true, title: model.label, label: model.label, closeButton: false, content: panel });
+}
+function drawPanel(picker) {
+  const { doc, panel, field, model } = picker;
+  const held = panel.contains(doc.activeElement);
+  picker.summary(model, field);
+  syncDraft(picker);
+  if (held && (!panel.contains(doc.activeElement) || doc.activeElement?.closest("[hidden]"))) field.focus();
+}
+function makePanel(picker) {
+  const { doc, life, callbacks } = picker;
+  picker.panel = box(doc, "panel");
+  picker.panel.id = uniqueId(CLASS18);
+  Object.assign(picker, createSearch(picker));
+  const summary = box(doc, "summary");
+  picker.panel.append(summary);
+  picker.summary = scopeSummary(summary, life, callbacks, "Filter path");
+  Object.assign(picker, createBrowse(picker));
+  picker.settings = createSettings(picker);
+}
+function makeBar(picker) {
+  const { doc, life, callbacks } = picker;
+  const bar = box(doc, "bar");
+  const trigger = button(doc, {
+    className: `${CLASS18}-trigger`,
+    attrs: { "aria-haspopup": "dialog", "aria-expanded": "false" },
+    onClick: () => picker.surface ? close3(picker) : open(picker),
+    signal: life.signal
+  });
+  trigger.append(createIcon(doc, "search"));
+  const title = textNode(doc, trigger);
+  const indicator = el(doc, "span", { className: `${CLASS18}-indicator` });
+  const status = el(doc, "span", { className: SR_ONLY_CLASS, attrs: { "aria-live": "polite", "aria-atomic": "true" } });
+  bar.append(trigger);
+  const summary = scopeSummary(bar, life, callbacks, "Current path");
+  bar.append(indicator, status);
+  return { bar, trigger, title, indicator, summaryBar: summary, status: textNode(doc, status) };
+}
+function update(picker, next) {
+  if (picker.life.dead) return;
+  const model = readModel(next);
+  const { expanded, trigger, indicator } = picker;
+  for (const id of expanded) if (!model.tree.ids.has(id)) expanded.delete(id);
+  if (model.current !== picker.model?.current) for (const step of model.trail) expanded.add(step.id);
+  for (const id of model.tree.ids) {
+    if (picker.model?.tree.ids.has(id)) continue;
+    expanded.add(id);
+    if (picker.draft) picker.searchOpen.add(id);
+  }
+  picker.model = model;
+  writeText(picker.title, model.label);
+  picker.summaryBar(model, trigger);
+  const group = model.groupOptions.find((item) => item.id === model.groupBy);
+  indicator.textContent = group ? `By ${group.label}` : "";
+  indicator.hidden = !group;
+  const total = model.chips.length + Number(Boolean(model.query));
+  writeText(picker.status, [model.trail.at(-1)?.label, `${total} active ${total === 1 ? "filter" : "filters"}`].filter(Boolean).join(", "));
+  if (picker.surface) drawPanel(picker);
+}
+function createScopePicker(host, callbacks = {}) {
+  const doc = documentOf(host);
+  injectUiStyles(doc);
+  const life = createLife();
+  const picker = { doc, life, callbacks, expanded: /* @__PURE__ */ new Set(), surface: null };
+  Object.assign(picker, makeBar(picker));
+  makePanel(picker);
+  host.append(picker.bar);
+  update(picker, {});
+  life.add(() => {
+    close3(picker);
+    picker.bar.remove();
+  });
+  return { update: (model = {}) => update(picker, model), open: () => open(picker), close: () => close3(picker), destroy: () => {
+    life.destroy();
+  } };
+}
+
+// ui/status.js
+var CLASS19 = "cloudcanvas-ui-status";
+var STATUS_LABELS = /* @__PURE__ */ Object.freeze({
+  idle: "",
+  loading: "Loading",
+  empty: "Nothing here yet",
+  error: "Something went wrong",
+  unavailable: "Unavailable",
+  ready: ""
+});
+function statusNodes(doc, life, state) {
+  const root = el(doc, "div", { className: CLASS19, attrs: { role: "status", "aria-live": "polite" } });
+  const label = el(doc, "strong", { className: `${CLASS19}-label` });
+  const message = el(doc, "span", { className: `${CLASS19}-message` });
+  const retry = button(doc, {
+    className: `${CLASS19}-retry`,
+    label: "Retry",
+    signal: life.signal,
+    onClick: () => state.retry?.()
+  });
+  root.append(label, message, retry);
+  return { root, label, labelText: textNode(doc, label), message, messageText: textNode(doc, message), retry };
+}
+function createStatus(host, options) {
+  const doc = documentOf(host);
+  injectUiStyles(doc);
+  const { labels, retryLabel } = options ?? {};
+  const life = createLife();
+  const state = { retry: null };
+  const nodes = statusNodes(doc, life, state);
+  host.append(nodes.root);
+  const write = (model) => {
+    const status = model.status ?? "idle";
+    if (!Object.hasOwn(STATUS_LABELS, status)) throw new TypeError(`Unknown status: ${String(status)}`);
+    const word = String(model.labels?.[status] ?? labels?.[status] ?? STATUS_LABELS[status]);
+    const message = String(model.message ?? "");
+    nodes.root.setAttribute("data-status", status);
+    nodes.root.setAttribute("aria-live", status === "error" ? "assertive" : "polite");
+    nodes.root.classList.toggle("is-quiet", word === "" && message === "");
+    writeText(nodes.labelText, word);
+    nodes.label.hidden = word === "";
+    writeText(nodes.messageText, message);
+    nodes.message.hidden = message === "";
+    const canRetry = (status === "error" || status === "unavailable") && typeof model.retry === "function";
+    state.retry = canRetry ? model.retry : null;
+    nodes.retry.hidden = !canRetry;
+    writeText(nodes.retry.firstChild, model.retryLabel ?? retryLabel ?? "Retry");
+  };
+  write({});
+  return {
+    update(model = {}) {
+      if (life.dead) return;
+      write(model);
+    },
+    destroy() {
+      if (!life.destroy()) return;
+      state.retry = null;
+      nodes.root.remove();
+    }
+  };
+}
+
+// ui/breadcrumbs.js
+var CLASS20 = "cloudcanvas-ui-breadcrumbs";
+function ancestorsOf(model) {
+  const items = uniqueItems(model.items ?? [], "breadcrumb");
+  for (const item of items) {
+    if (String(item.label ?? "").trim() === "") throw new TypeError(`A breadcrumb needs a label: ${item.id}`);
+  }
+  return items;
+}
+function entriesOf(state) {
+  if (state.message) return [{ kind: "message", key: "message", label: state.message }];
+  if (state.items.length === 0) return [];
+  const entries = state.items.map((item) => ({ kind: "crumb", key: `crumb:${item.id}`, id: item.id, label: item.label }));
+  if (!state.complete) entries.unshift({ kind: "more", key: "more", label: state.moreLabel });
+  if (state.current) entries.push({ kind: "current", key: "current", label: state.current });
+  return entries;
+}
+function entryNode(doc, entry, opens) {
+  const node2 = el(doc, "li", { className: `${CLASS20}-item` });
+  let holder = node2;
+  if (entry.kind === "more") {
+    node2.append(el(doc, "span", { text: "…", attrs: { "aria-hidden": "true" } }));
+    holder = el(doc, "span", { className: SR_ONLY_CLASS });
+  } else if (entry.kind === "crumb" && opens) {
+    holder = el(doc, "button", { className: `${CLASS20}-open`, attrs: { type: "button", "data-ui-id": entry.id } });
+  } else if (entry.kind === "current") {
+    node2.setAttribute("aria-current", "page");
+  }
+  if (holder !== node2) node2.append(holder);
+  node2._uiText = textNode(doc, holder);
+  return node2;
+}
+function writeModel4(root, state, model) {
+  state.items = ancestorsOf(model);
+  state.current = String(model.current ?? "");
+  state.complete = model.complete !== false;
+  state.message = String(model.message ?? "");
+  state.moreLabel = String(model.moreLabel ?? "Earlier levels are not shown");
+  root.setAttribute("aria-label", String(model.label ?? "Breadcrumb"));
+}
+function createBreadcrumbs(host, { onOpen } = {}) {
+  const doc = documentOf(host);
+  injectUiStyles(doc);
+  const life = createLife();
+  const opens = typeof onOpen === "function";
+  const root = el(doc, "nav", { className: CLASS20, attrs: { hidden: true } });
+  const list2 = el(doc, "ol", { className: `${CLASS20}-list` });
+  root.append(list2);
+  host.append(root);
+  const state = { items: [], current: "", complete: true, message: "", moreLabel: "" };
+  if (opens) {
+    life.on(list2, "click", (event) => {
+      const crumb = event.target.closest?.(`.${CLASS20}-open`);
+      if (!crumb || !list2.contains(crumb)) return;
+      const id = crumb.getAttribute("data-ui-id");
+      onOpen(id, state.items.find((item) => item.id === id));
+    });
+  }
+  return {
+    update(model = {}) {
+      if (life.dead) return;
+      writeModel4(root, state, model);
+      const entries = entriesOf(state);
+      root.hidden = entries.length === 0;
+      reconcileKeyedList(list2, entries, {
+        key: (entry) => entry.key,
+        create: (entry) => entryNode(doc, entry, opens),
+        update: (node2, entry) => writeText(node2._uiText, entry.label)
+      });
+    },
+    destroy() {
+      if (life.destroy()) root.remove();
+    }
+  };
+}
+
+// ui/progress.js
+var CLASS21 = "cloudcanvas-ui-progress";
+function numberOf(value) {
+  if (value === null || value === void 0 || value === "") return null;
+  const number = Number(value);
+  return Number.isFinite(number) ? number : null;
+}
+function progressOf(model) {
+  const limit = numberOf(model.max);
+  const max = limit !== null && limit > 0 ? limit : 1;
+  const value = numberOf(model.value);
+  return { max, value: value === null ? null : clamp(value, 0, max) };
+}
+function createProgress(host) {
+  const doc = documentOf(host);
+  injectUiStyles(doc);
+  const life = createLife();
+  const root = el(doc, "div", { className: CLASS21 });
+  const label = el(doc, "span", { className: `${CLASS21}-label`, attrs: { id: uniqueId(CLASS21) } });
+  const labelText = textNode(doc, label);
+  const bar = el(doc, "progress", { className: `${CLASS21}-bar`, attrs: { "aria-labelledby": label.id } });
+  root.append(label, bar);
+  host.append(root);
+  return {
+    update(model = {}) {
+      if (life.dead) return;
+      const words2 = String(model.label ?? "").trim();
+      if (words2 === "") throw new TypeError("A progress bar needs a label");
+      const { max, value } = progressOf(model);
+      writeText(labelText, words2);
+      bar.setAttribute("max", String(max));
+      if (value === null) bar.removeAttribute("value");
+      else bar.setAttribute("value", String(value));
+    },
+    destroy() {
+      if (life.destroy()) root.remove();
+    }
+  };
+}
+
+// ui/switch.js
+var CLASS22 = "cloudcanvas-ui-switch";
+function switchNodes(doc) {
+  const root = el(doc, "label", { className: CLASS22 });
+  const text2 = el(doc, "span", { className: `${CLASS22}-text` });
+  const words2 = el(doc, "span", { className: `${CLASS22}-label`, attrs: { id: uniqueId(CLASS22) } });
+  const status = statusSlot(doc, `${CLASS22}-status`);
+  const detail = el(doc, "span", { className: `${CLASS22}-detail`, attrs: { id: uniqueId(`${CLASS22}-detail`) } });
+  const box2 = el(doc, "input", { className: `${CLASS22}-box`, attrs: { type: "checkbox", role: "switch" } });
+  text2.append(words2, status.node, detail);
+  root.append(text2, box2);
+  return { root, box: box2, words: words2, status, detail, texts: { words: textNode(doc, words2), detail: textNode(doc, detail) } };
+}
+function writeDescribed2(nodes, model, hasStatus) {
+  const described = [model.detail ? nodes.detail.id : null, hasStatus ? nodes.status.node.id : null].filter(Boolean);
+  if (described.length > 0) nodes.box.setAttribute("aria-describedby", described.join(" "));
+  else nodes.box.removeAttribute("aria-describedby");
+}
+function createSwitch(host, { onChange } = {}) {
+  const doc = documentOf(host);
+  injectUiStyles(doc);
+  const life = createLife();
+  const nodes = switchNodes(doc);
+  const { root, box: box2 } = nodes;
+  host.append(root);
+  let shown = false;
+  life.on(box2, "change", () => {
+    const asked = Boolean(box2.checked);
+    box2.checked = shown;
+    if (!life.dead && !box2.disabled) onChange?.(asked);
+  });
+  return {
+    update(model = {}) {
+      if (life.dead) return;
+      const label = String(model.label ?? "").trim();
+      if (label === "") throw new TypeError("A switch needs a label");
+      shown = Boolean(model.checked);
+      writeText(nodes.texts.words, label);
+      writeText(nodes.texts.detail, String(model.detail ?? ""));
+      nodes.detail.hidden = !model.detail;
+      box2.checked = shown;
+      box2.disabled = Boolean(model.disabled);
+      box2.setAttribute("aria-labelledby", nodes.words.id);
+      box2.setAttribute("aria-checked", String(shown));
+      writeDescribed2(nodes, model, writeStatus(nodes.status, model.status));
+    },
+    destroy() {
+      if (!life.destroy()) return;
+      root.remove();
+    }
+  };
+}
+
 // ui/navbar.js
-var CLASS21 = "cloudcanvas-ui-navbar";
+var CLASS23 = "cloudcanvas-ui-navbar";
 function entryFor2(doc, id) {
-  const node = el(doc, "li", { className: `${CLASS21}-item` });
-  const link = el(doc, "button", { className: `${CLASS21}-link`, attrs: { type: "button", "data-ui-id": id } });
-  const slot = iconSlot(doc, `${CLASS21}-icon`);
-  const label = el(doc, "span", { className: `${CLASS21}-label` });
+  const node2 = el(doc, "li", { className: `${CLASS23}-item` });
+  const link = el(doc, "button", { className: `${CLASS23}-link`, attrs: { type: "button", "data-ui-id": id } });
+  const slot = iconSlot(doc, `${CLASS23}-icon`);
+  const label = el(doc, "span", { className: `${CLASS23}-label` });
   link.append(slot, label);
-  node.append(link);
-  return { node, link, slot, text: textNode(doc, label), badge: createBadge(link) };
+  node2.append(link);
+  return { node: node2, link, slot, text: textNode(doc, label), badge: createBadge(link) };
 }
 function draw4(nav, items, activeId) {
   const { doc, list: list2, entries } = nav;
@@ -4793,13 +5968,13 @@ function createNavBar(host, { onSelect } = {}) {
   const doc = documentOf(host);
   injectUiStyles(doc);
   const life = createLife();
-  const root = el(doc, "nav", { className: CLASS21 });
-  const list2 = el(doc, "ul", { className: `${CLASS21}-list`, attrs: { role: "list" } });
+  const root = el(doc, "nav", { className: CLASS23 });
+  const list2 = el(doc, "ul", { className: `${CLASS23}-list`, attrs: { role: "list" } });
   root.append(list2);
   host.append(root);
   const nav = { doc, list: list2, entries: /* @__PURE__ */ new Map() };
   life.on(list2, "click", (event) => {
-    const link = event.target.closest?.(`.${CLASS21}-link`);
+    const link = event.target.closest?.(`.${CLASS23}-link`);
     if (link && list2.contains(link)) onSelect?.(link.getAttribute("data-ui-id"));
   });
   life.add(() => {
@@ -4820,17 +5995,17 @@ function createNavBar(host, { onSelect } = {}) {
 }
 
 // ui/empty.js
-var CLASS22 = "cloudcanvas-ui-empty";
+var CLASS24 = "cloudcanvas-ui-empty";
 var KINDS = /* @__PURE__ */ new Set(["empty", "error", "locked", "loading"]);
 function kindOf(model) {
   if (model.kind === void 0 || model.kind === null) return null;
   if (!KINDS.has(model.kind)) throw new TypeError(`Unknown empty-state kind: ${String(model.kind)}`);
   return model.kind;
 }
-function writePart(node, text2, value) {
+function writePart(node2, text2, value) {
   const words2 = String(value ?? "").trim();
   writeText(text2, words2);
-  node.hidden = words2 === "";
+  node2.hidden = words2 === "";
   return words2 !== "";
 }
 function createEmptyState(host, { onAction } = {}) {
@@ -4838,11 +6013,11 @@ function createEmptyState(host, { onAction } = {}) {
   injectUiStyles(doc);
   const life = createLife();
   const acts = typeof onAction === "function";
-  const root = el(doc, "div", { className: CLASS22 });
-  const slot = iconSlot(doc, `${CLASS22}-icon`);
-  const title = el(doc, "p", { className: `${CLASS22}-title`, attrs: { hidden: true } });
-  const body = el(doc, "p", { className: `${CLASS22}-body`, attrs: { hidden: true } });
-  const action2 = button(doc, { className: `${CLASS22}-action`, label: "", signal: life.signal, onClick: () => onAction?.(), attrs: { hidden: true } });
+  const root = el(doc, "div", { className: CLASS24 });
+  const slot = iconSlot(doc, `${CLASS24}-icon`);
+  const title = el(doc, "p", { className: `${CLASS24}-title`, attrs: { hidden: true } });
+  const body = el(doc, "p", { className: `${CLASS24}-body`, attrs: { hidden: true } });
+  const action2 = button(doc, { className: `${CLASS24}-action`, label: "", signal: life.signal, onClick: () => onAction?.(), attrs: { hidden: true } });
   const texts = { title: textNode(doc, title), body: textNode(doc, body) };
   root.append(slot, title, body, action2);
   host.append(root);
@@ -4867,19 +6042,19 @@ function createEmptyState(host, { onAction } = {}) {
 }
 
 // ui/combobox.js
-var CLASS23 = "cloudcanvas-ui-combobox";
+var CLASS25 = "cloudcanvas-ui-combobox";
 function createCombobox(input2, { onPick } = {}) {
   const doc = documentOf(input2);
   injectUiStyles(doc);
   const life = createLife();
-  const popup = el(doc, "div", { className: CLASS23, attrs: { hidden: true } });
+  const popup = el(doc, "div", { className: CLASS25, attrs: { hidden: true } });
   input2.after(popup);
   const state = { options: [] };
   const results = createResults(popup, { onActivate: (id) => onPick?.(id, state.options.find((option) => option.id === id)) });
-  const detach2 = results.attachInput(input2);
+  const detach3 = results.attachInput(input2);
   life.on(popup, "mousedown", (event) => event.preventDefault());
   life.add(() => {
-    detach2();
+    detach3();
     results.destroy();
     popup.remove();
   });
@@ -4898,7 +6073,7 @@ function createCombobox(input2, { onPick } = {}) {
 }
 
 // ui/toast.js
-var CLASS24 = "cloudcanvas-ui-toast";
+var CLASS26 = "cloudcanvas-ui-toast";
 var TONES3 = /* @__PURE__ */ new Set(["info", "success", "warning", "danger"]);
 var RESUME_FLOOR_MS = 1500;
 var MAX_ACTIONS = 2;
@@ -4906,7 +6081,7 @@ var REGIONS = /* @__PURE__ */ new WeakMap();
 function holdRegion(doc, host, label) {
   const named = REGIONS.get(doc) ?? /* @__PURE__ */ new Map();
   REGIONS.set(doc, named);
-  const region = named.get(label) ?? { node: el(doc, "section", { className: `${CLASS24}s`, attrs: { "aria-label": label } }), holders: 0, count: 0 };
+  const region = named.get(label) ?? { node: el(doc, "section", { className: `${CLASS26}s`, attrs: { "aria-label": label } }), holders: 0, count: 0 };
   named.set(label, region);
   region.holders += 1;
   if (!region.node.isConnected) host.append(region.node);
@@ -4919,29 +6094,29 @@ function releaseRegion(doc, label, region) {
   REGIONS.get(doc).delete(label);
 }
 function toastNode(doc, life, entry, labels, on) {
-  const node = el(doc, "div", { className: CLASS24, attrs: {
+  const node2 = el(doc, "div", { className: CLASS26, attrs: {
     role: entry.tone === "danger" ? "alert" : "status",
     "data-tone": entry.tone,
     "data-ui-id": entry.id
   } });
-  node.append(el(doc, "span", { className: `${CLASS24}-message`, text: entry.message }));
+  node2.append(el(doc, "span", { className: `${CLASS26}-message`, text: entry.message }));
   for (const action2 of entry.actions) {
-    node.append(button(doc, {
-      className: `${CLASS24}-action`,
+    node2.append(button(doc, {
+      className: `${CLASS26}-action`,
       label: action2.label,
       signal: life.signal,
       attrs: { "data-ui-action": action2.id },
       onClick: () => on.take(entry.id, action2)
     }));
   }
-  node.append(button(doc, {
-    className: `${CLASS24}-dismiss`,
+  node2.append(button(doc, {
+    className: `${CLASS26}-dismiss`,
     label: "×",
     ariaLabel: labels.dismiss,
     signal: life.signal,
     onClick: () => on.close(entry.id, "dismiss")
   }));
-  return node;
+  return node2;
 }
 function ownAction(action2) {
   if (typeof action2.run !== "function" || !String(action2.label ?? "").trim()) {
@@ -4966,15 +6141,15 @@ function validEntry(options, id, fallbackTimeout, onAction) {
   const timeout = Number.isFinite(options.timeout) && options.timeout >= 0 ? options.timeout : fallbackTimeout;
   return { id, message, tone, actions: actionsOf(options, id, onAction), timeout };
 }
-function armTimer(life, entry, close3) {
+function armTimer(life, entry, close4) {
   entry.cancel?.();
   entry.cancel = null;
   if (entry.timeout === 0 || entry.paused) return;
   const wait = Math.max(entry.remaining ?? entry.timeout, entry.remaining === void 0 ? 0 : RESUME_FLOOR_MS);
   entry.deadline = Date.now() + wait;
-  entry.cancel = life.later(() => close3(entry.id, "timeout"), wait);
+  entry.cancel = life.later(() => close4(entry.id, "timeout"), wait);
 }
-function bindPause(life, node, entry, close3) {
+function bindPause(life, node2, entry, close4) {
   const pause = () => {
     if (entry.paused) return;
     entry.paused = true;
@@ -4983,18 +6158,18 @@ function bindPause(life, node, entry, close3) {
     entry.cancel = null;
   };
   const resume = () => {
-    if (!entry.paused || node.matches(":hover") || node.contains(node.ownerDocument.activeElement)) return;
+    if (!entry.paused || node2.matches(":hover") || node2.contains(node2.ownerDocument.activeElement)) return;
     entry.paused = false;
-    armTimer(life, entry, close3);
+    armTimer(life, entry, close4);
   };
-  life.on(node, "pointerenter", pause);
-  life.on(node, "focusin", pause);
-  life.on(node, "pointerleave", resume);
-  life.on(node, "focusout", () => queueMicrotask(resume));
-  life.on(node, "keydown", (event) => {
+  life.on(node2, "pointerenter", pause);
+  life.on(node2, "focusin", pause);
+  life.on(node2, "pointerleave", resume);
+  life.on(node2, "focusout", () => queueMicrotask(resume));
+  life.on(node2, "keydown", (event) => {
     if (event.key === "Escape") {
       event.preventDefault();
-      close3(entry.id, "escape");
+      close4(entry.id, "escape");
     }
   });
 }
@@ -5005,7 +6180,7 @@ function createToaster(host, { max = 3, timeout = 6e3, labels = {}, onAction, on
   const words2 = { region: labels.region ?? "Notifications", dismiss: labels.dismiss ?? "Dismiss" };
   const region = holdRegion(doc, host, words2.region);
   const entries = /* @__PURE__ */ new Map();
-  const close3 = (id, reason = "api") => {
+  const close4 = (id, reason = "api") => {
     const entry = entries.get(id);
     if (!entry) return false;
     entry.cancel?.();
@@ -5019,7 +6194,7 @@ function createToaster(host, { max = 3, timeout = 6e3, labels = {}, onAction, on
     try {
       action2.run();
     } finally {
-      close3(id, "action");
+      close4(id, "action");
     }
   };
   return {
@@ -5027,18 +6202,18 @@ function createToaster(host, { max = 3, timeout = 6e3, labels = {}, onAction, on
       if (life.dead) return null;
       const entry = validEntry(options, `toast-${region.count + 1}`, timeout, onAction);
       region.count += 1;
-      entry.node = toastNode(doc, life, entry, words2, { close: close3, take });
+      entry.node = toastNode(doc, life, entry, words2, { close: close4, take });
       entries.set(entry.id, entry);
       if (!region.node.isConnected) host.append(region.node);
       region.node.append(entry.node);
-      bindPause(life, entry.node, entry, close3);
-      armTimer(life, entry, close3);
-      while (entries.size > Math.max(1, max)) close3(entries.keys().next().value, "max");
+      bindPause(life, entry.node, entry, close4);
+      armTimer(life, entry, close4);
+      while (entries.size > Math.max(1, max)) close4(entries.keys().next().value, "max");
       return entry.id;
     },
-    dismiss: (id) => close3(id, "api"),
+    dismiss: (id) => close4(id, "api"),
     clear() {
-      for (const id of [...entries.keys()]) close3(id, "clear");
+      for (const id of [...entries.keys()]) close4(id, "clear");
     },
     destroy() {
       if (!life.destroy()) return;
@@ -5112,7 +6287,7 @@ function start(owner, consent) {
   }
   owner.emit();
 }
-function update(owner, { contextKey, disabled = false } = {}, cancel) {
+function update2(owner, { contextKey, disabled = false } = {}, cancel) {
   if (owner.dead) return;
   const reset = contextKey !== owner.contextKey || disabled && !owner.disabled;
   owner.contextKey = contextKey;
@@ -5174,7 +6349,7 @@ function createVoiceDraft({ createRecognition, onApply, onEnd, messages = {} } =
       cancel();
       onApply?.(text2);
     },
-    update: (model) => update(owner, model, cancel),
+    update: (model) => update2(owner, model, cancel),
     cancel,
     subscribe(listener) {
       listeners.add(listener);
@@ -5192,7 +6367,7 @@ function createVoiceDraft({ createRecognition, onApply, onEnd, messages = {} } =
 }
 
 // ui/voice.js
-var CLASS25 = "cloudcanvas-ui-voice";
+var CLASS27 = "cloudcanvas-ui-voice";
 var VOICE_LABELS = /* @__PURE__ */ Object.freeze({
   voice: "Voice",
   stop: "Stop",
@@ -5204,23 +6379,23 @@ var VOICE_LABELS = /* @__PURE__ */ Object.freeze({
   consent: "Voice uses your browser’s speech service, which may process audio online. Nothing is sent or saved until you choose to."
 });
 function voiceNodes(doc, words2) {
-  const root = el(doc, "div", { className: CLASS25 });
-  const mic = button(doc, { className: `${CLASS25}-mic`, label: words2.voice, attrs: { "aria-pressed": "false" } });
-  const consent = el(doc, "div", { className: `${CLASS25}-consent`, attrs: { hidden: true } });
-  const consentText = el(doc, "p", { className: `${CLASS25}-consent-text`, text: words2.consent });
-  const allow = button(doc, { className: `${CLASS25}-allow is-primary`, label: words2.allow });
-  const decline = button(doc, { className: `${CLASS25}-decline`, label: words2.decline });
+  const root = el(doc, "div", { className: CLASS27 });
+  const mic = button(doc, { className: `${CLASS27}-mic`, label: words2.voice, attrs: { "aria-pressed": "false" } });
+  const consent = el(doc, "div", { className: `${CLASS27}-consent`, attrs: { hidden: true } });
+  const consentText = el(doc, "p", { className: `${CLASS27}-consent-text`, text: words2.consent });
+  const allow = button(doc, { className: `${CLASS27}-allow is-primary`, label: words2.allow });
+  const decline = button(doc, { className: `${CLASS27}-decline`, label: words2.decline });
   consent.append(consentText, allow, decline);
-  const status = el(doc, "p", { className: `${CLASS25}-status`, attrs: { role: "status" } });
+  const status = el(doc, "p", { className: `${CLASS27}-status`, attrs: { role: "status" } });
   const statusText = textNode(doc, status);
-  const review = el(doc, "div", { className: `${CLASS25}-review`, attrs: { hidden: true } });
-  const preview2 = input(doc, { type: "textarea", label: words2.preview, className: `${CLASS25}-preview` });
-  preview2.maxLength = VOICE_MAX_LENGTH;
-  const add = button(doc, { className: `${CLASS25}-add is-primary`, label: words2.add });
-  const discard = button(doc, { className: `${CLASS25}-discard`, label: words2.discard });
-  review.append(preview2, add, discard);
+  const review = el(doc, "div", { className: `${CLASS27}-review`, attrs: { hidden: true } });
+  const preview3 = input(doc, { type: "textarea", label: words2.preview, className: `${CLASS27}-preview` });
+  preview3.maxLength = VOICE_MAX_LENGTH;
+  const add = button(doc, { className: `${CLASS27}-add is-primary`, label: words2.add });
+  const discard = button(doc, { className: `${CLASS27}-discard`, label: words2.discard });
+  review.append(preview3, add, discard);
   root.append(mic, consent, status, review);
-  return { root, mic, consent, allow, decline, statusText, review, preview: preview2, add, discard };
+  return { root, mic, consent, allow, decline, statusText, review, preview: preview3, add, discard };
 }
 function render3(nodes, state, words2, view) {
   nodes.root.hidden = !state.supported;
@@ -5317,18 +6492,18 @@ function createVoiceInput(host, { onApply, createRecognition, review = false, la
 }
 
 // ui/composer.js
-var CLASS26 = "cloudcanvas-ui-composer";
+var CLASS28 = "cloudcanvas-ui-composer";
 function composerNodes(doc, maxLength) {
-  const root = el(doc, "div", { className: CLASS26 });
-  const field = input(doc, { type: "textarea", label: "Compose", className: `${CLASS26}-input` });
+  const root = el(doc, "div", { className: CLASS28 });
+  const field = input(doc, { type: "textarea", label: "Compose", className: `${CLASS28}-input` });
   field.maxLength = maxLength;
-  const actions = el(doc, "div", { className: `${CLASS26}-actions` });
-  const voiceSlot = el(doc, "div", { className: `${CLASS26}-voice` });
-  const cancel = button(doc, { className: `${CLASS26}-cancel`, label: "Cancel" });
-  const submit2 = button(doc, { className: `${CLASS26}-submit is-primary`, label: "Send" });
-  actions.append(voiceSlot, cancel, submit2);
+  const actions = el(doc, "div", { className: `${CLASS28}-actions` });
+  const voiceSlot = el(doc, "div", { className: `${CLASS28}-voice` });
+  const cancel = button(doc, { className: `${CLASS28}-cancel`, label: "Cancel" });
+  const submit3 = button(doc, { className: `${CLASS28}-submit is-primary`, label: "Send" });
+  actions.append(voiceSlot, cancel, submit3);
   root.append(field, actions);
-  return { root, field, voiceSlot, cancel, submit: submit2 };
+  return { root, field, voiceSlot, cancel, submit: submit3 };
 }
 function paint(nodes, state) {
   const blocked = state.disabled || state.pending || state.inFlight;
@@ -5471,7 +6646,7 @@ function createComposer(host, options = {}) {
 
 // ui/math.js
 var MATHML_NS = "http://www.w3.org/1998/Math/MathML";
-var CLASS27 = "cloudcanvas-ui-math";
+var CLASS29 = "cloudcanvas-ui-math";
 var MATH_STYLE_ID = "cloudcanvas-ui-math-styles";
 var engine = null;
 var loading = null;
@@ -5487,9 +6662,9 @@ function loadMath() {
   return loading;
 }
 function mathNode(doc, tag, text2) {
-  const node = doc.createElementNS(MATHML_NS, tag);
-  node.append(doc.createTextNode(text2));
-  return node;
+  const node2 = doc.createElementNS(MATHML_NS, tag);
+  node2.append(doc.createTextNode(text2));
+  return node2;
 }
 function fill(math, tex, display) {
   const doc = math.ownerDocument;
@@ -5499,16 +6674,16 @@ function fill(math, tex, display) {
     engine.temml.render(tex, math, { displayMode: display, throwOnError: true });
   } catch (error) {
     if (!(error instanceof engine.temml.ParseError)) (globalThis.reportError ?? console.error)(error);
-    const failed = doc.createElementNS(MATHML_NS, "merror");
-    failed.append(mathNode(doc, "mtext", tex));
-    math.replaceChildren(failed);
+    const failed2 = doc.createElementNS(MATHML_NS, "merror");
+    failed2.append(mathNode(doc, "mtext", tex));
+    math.replaceChildren(failed2);
   }
 }
 function renderMath(tex, { display = false, doc = globalThis.document } = {}) {
   const source = String(tex ?? "");
   const block2 = display === true;
   const math = doc.createElementNS(MATHML_NS, "math");
-  math.setAttribute("class", block2 ? `${CLASS27} tml-display` : CLASS27);
+  math.setAttribute("class", block2 ? `${CLASS29} tml-display` : CLASS29);
   if (block2) math.setAttribute("display", "block");
   math.setAttribute("alttext", source);
   injectUiStyles(doc);
@@ -5582,13 +6757,13 @@ function closingParen(text2, from) {
   return -1;
 }
 function readLink(text2, i, find) {
-  const close3 = find("](", i + 1);
-  if (close3 === -1 || close3 - i > MAX_LINK_TEXT || text2.slice(i + 1, close3).includes("\n")) return null;
-  const end3 = closingParen(text2, close3 + 2);
+  const close4 = find("](", i + 1);
+  if (close4 === -1 || close4 - i > MAX_LINK_TEXT || text2.slice(i + 1, close4).includes("\n")) return null;
+  const end3 = closingParen(text2, close4 + 2);
   if (end3 === -1) return null;
-  const inside = text2.slice(close3 + 2, end3).trim();
-  const titled = /^(\S+)\s+"([^"]*)"$/.exec(inside);
-  return { label: text2.slice(i + 1, close3), target: titled ? titled[1] : inside, title: titled?.[2] ?? "", next: end3 + 1 };
+  const inside2 = text2.slice(close4 + 2, end3).trim();
+  const titled = /^(\S+)\s+"([^"]*)"$/.exec(inside2);
+  return { label: text2.slice(i + 1, close4), target: titled ? titled[1] : inside2, title: titled?.[2] ?? "", next: end3 + 1 };
 }
 function readBareUrl(text2, i) {
   if (i > 0 && WORD.test(text2[i - 1])) return null;
@@ -5646,9 +6821,9 @@ function readDollar(text2, i, find) {
 }
 function readMath(text2, i, find) {
   if (text2[i] === "\\") {
-    const close3 = { "(": "\\)", "[": "\\]" }[text2[i + 1]];
-    const end4 = close3 ? find(close3, i + 2) : -1;
-    return end4 > i + 2 ? { tex: text2.slice(i + 2, end4), display: close3 === "\\]", next: end4 + 2 } : null;
+    const close4 = { "(": "\\)", "[": "\\]" }[text2[i + 1]];
+    const end4 = close4 ? find(close4, i + 2) : -1;
+    return end4 > i + 2 ? { tex: text2.slice(i + 2, end4), display: close4 === "\\]", next: end4 + 2 } : null;
   }
   if (text2[i + 1] !== "$") return readDollar(text2, i, find);
   const end3 = find("$$", i + 2);
@@ -5709,12 +6884,12 @@ function formatted(ctx, text2, i, parent, depth, find) {
     return mention.next;
   }
   if (depth >= MAX_INLINE_DEPTH || !"*_~".includes(char)) return -1;
-  const wrap = readWrap(text2, i, find);
-  if (!wrap) return -1;
-  const node = ctx.doc.createElement(wrap.tag);
-  appendInline(ctx, wrap.inner, node, depth + 1);
-  parent.append(node);
-  return wrap.next;
+  const wrap2 = readWrap(text2, i, find);
+  if (!wrap2) return -1;
+  const node2 = ctx.doc.createElement(wrap2.tag);
+  appendInline(ctx, wrap2.inner, node2, depth + 1);
+  parent.append(node2);
+  return wrap2.next;
 }
 var TRIGGERS = "\\`[<hH@*_~";
 var MATH_TRIGGERS = `${TRIGGERS}$`;
@@ -5740,7 +6915,7 @@ function appendInline(ctx, text2, parent, depth = 0) {
 }
 
 // ui/markdown.js
-var CLASS28 = "cloudcanvas-ui-markdown";
+var CLASS30 = "cloudcanvas-ui-markdown";
 var MAX_DEPTH = 6;
 var FENCE = /^ {0,3}(`{3,}|~{3,})\s*([\w+-]*)\s*$/;
 var HEADING = /^ {0,3}(#{1,6})\s+(.*?)\s*#*\s*$/;
@@ -5761,12 +6936,12 @@ function indentOf(line) {
   return line.length - line.trimStart().length;
 }
 function fenced(ctx, lines, i, parent) {
-  const open = FENCE.exec(lines[i]);
+  const open2 = FENCE.exec(lines[i]);
   let end3 = i + 1;
-  while (end3 < lines.length && !lines[end3].trim().startsWith(open[1])) end3 += 1;
+  while (end3 < lines.length && !lines[end3].trim().startsWith(open2[1])) end3 += 1;
   const pre = ctx.doc.createElement("pre");
   const code = ctx.doc.createElement("code");
-  if (open[2]) code.setAttribute("data-language", open[2]);
+  if (open2[2]) code.setAttribute("data-language", open2[2]);
   code.append(ctx.doc.createTextNode(lines.slice(i + 1, end3).join("\n")));
   pre.append(code);
   parent.append(pre);
@@ -5777,33 +6952,33 @@ function mathBlock(ctx, lines, i, parent) {
   let tex = line ? line[1] ?? line[2] : "";
   let next = i + 1;
   if (!line) {
-    const close3 = MATH_CLOSE[MATH_FENCE.exec(lines[i])[1]];
-    while (next < lines.length && !close3.test(lines[next])) next += 1;
+    const close4 = MATH_CLOSE[MATH_FENCE.exec(lines[i])[1]];
+    while (next < lines.length && !close4.test(lines[next])) next += 1;
     tex = lines.slice(i + 1, next).join("\n");
     next = Math.min(next + 1, lines.length);
   }
-  const node = el(ctx.doc, "div", { className: `${CLASS28}-math` });
-  node.append(renderMath(tex.trim(), { display: true, doc: ctx.doc }));
-  parent.append(node);
+  const node2 = el(ctx.doc, "div", { className: `${CLASS30}-math` });
+  node2.append(renderMath(tex.trim(), { display: true, doc: ctx.doc }));
+  parent.append(node2);
   return next;
 }
 function quote(ctx, lines, i, parent, depth, offset) {
   let end3 = i;
   while (end3 < lines.length && QUOTE.test(lines[end3])) end3 += 1;
-  const node = ctx.doc.createElement("blockquote");
-  renderBlocks(ctx, lines.slice(i, end3).map((line) => line.replace(QUOTE, "")), node, depth + 1, offset + i);
-  parent.append(node);
+  const node2 = ctx.doc.createElement("blockquote");
+  renderBlocks(ctx, lines.slice(i, end3).map((line) => line.replace(QUOTE, "")), node2, depth + 1, offset + i);
+  parent.append(node2);
   return end3;
 }
 function paragraph(ctx, lines, i, parent) {
   let end3 = i;
   while (end3 < lines.length && lines[end3].trim() !== "" && (end3 === i || !isBlockStart(ctx, lines[end3]))) end3 += 1;
-  const node = ctx.doc.createElement("p");
+  const node2 = ctx.doc.createElement("p");
   lines.slice(i, end3).forEach((line, index) => {
-    if (index > 0) node.append(ctx.doc.createElement("br"));
-    appendInline(ctx, line.trim(), node);
+    if (index > 0) node2.append(ctx.doc.createElement("br"));
+    appendInline(ctx, line.trim(), node2);
   });
-  parent.append(node);
+  parent.append(node2);
   return end3;
 }
 function listExtent(lines, i) {
@@ -5829,14 +7004,14 @@ function listExtent(lines, i) {
   }
   return { base, ordered, end: end3 };
 }
-function taskBox(ctx, checked, line) {
-  const box = ctx.doc.createElement("input");
-  box.type = "checkbox";
-  box.checked = checked;
-  box.className = `${CLASS28}-task`;
-  box.setAttribute("data-line", String(line));
-  box.disabled = !ctx.tasks;
-  return box;
+function taskBox(ctx, checked2, line) {
+  const box2 = ctx.doc.createElement("input");
+  box2.type = "checkbox";
+  box2.checked = checked2;
+  box2.className = `${CLASS30}-task`;
+  box2.setAttribute("data-line", String(line));
+  box2.disabled = !ctx.tasks;
+  return box2;
 }
 function listItem(ctx, lines, start3, end3, depth, offset, base) {
   const li = ctx.doc.createElement("li");
@@ -5844,7 +7019,7 @@ function listItem(ctx, lines, start3, end3, depth, offset, base) {
   const task = TASK.exec(first);
   const body = [task ? task[2] : first, ...lines.slice(start3 + 1, end3).map((line) => line.slice(Math.min(indentOf(line), base + 2)))];
   if (task) {
-    li.className = `${CLASS28}-task-item`;
+    li.className = `${CLASS30}-task-item`;
     const label = ctx.doc.createElement("label");
     label.append(taskBox(ctx, task[1] !== " ", offset + start3), ctx.doc.createTextNode(" "));
     appendInline(ctx, body[0], label);
@@ -5857,18 +7032,18 @@ function listItem(ctx, lines, start3, end3, depth, offset, base) {
 }
 function list(ctx, lines, i, parent, depth, offset) {
   const { base, ordered, end: end3 } = listExtent(lines, i);
-  const node = ctx.doc.createElement(ordered ? "ol" : "ul");
+  const node2 = ctx.doc.createElement(ordered ? "ol" : "ul");
   const number = Number.parseInt(ITEM.exec(lines[i])[2], 10);
-  if (ordered && number !== 1) node.setAttribute("start", String(number));
+  if (ordered && number !== 1) node2.setAttribute("start", String(number));
   let start3 = i;
   for (let line = i + 1; line <= end3; line += 1) {
     const next = line < end3 ? ITEM.exec(lines[line]) : null;
     if (line === end3 || next && indentOf(lines[line]) === base) {
-      node.append(listItem(ctx, lines, start3, line, depth, offset, base));
+      node2.append(listItem(ctx, lines, start3, line, depth, offset, base));
       start3 = line;
     }
   }
-  parent.append(node);
+  parent.append(node2);
   return end3;
 }
 function block(ctx, lines, i, parent, depth, offset) {
@@ -5878,9 +7053,9 @@ function block(ctx, lines, i, parent, depth, offset) {
   const heading = HEADING.exec(line);
   if (heading) {
     const level = Math.min(6, heading[1].length + ctx.headingOffset);
-    const node = el(ctx.doc, `h${level}`);
-    appendInline(ctx, heading[2], node);
-    parent.append(node);
+    const node2 = el(ctx.doc, `h${level}`);
+    appendInline(ctx, heading[2], node2);
+    parent.append(node2);
     return i + 1;
   }
   if (RULE.test(line)) {
@@ -5921,23 +7096,23 @@ function renderMarkdown(source, options = {}) {
   renderBlocks(ctx, text2.split("\n"), fragment, 0, 0);
   return fragment;
 }
-function toggleTaskLine(source, line, checked) {
+function toggleTaskLine(source, line, checked2) {
   const lines = String(source ?? "").split("\n");
   const match = /^(\s*(?:[-*+]|\d{1,9}[.)])\s+\[)([ xX])(\].*)$/.exec(lines[line] ?? "");
   if (!match) return String(source ?? "");
-  lines[line] = `${match[1]}${checked ? "x" : " "}${match[3]}`;
+  lines[line] = `${match[1]}${checked2 ? "x" : " "}${match[3]}`;
   return lines.join("\n");
 }
 function createMarkdownView(host, options = {}) {
   const doc = documentOf(host);
   injectUiStyles(doc);
   const life = createLife();
-  const root = el(doc, "div", { className: CLASS28 });
+  const root = el(doc, "div", { className: CLASS30 });
   host.append(root);
   let source = null;
   life.on(root, "change", (event) => {
-    const box = event.target.closest?.(`.${CLASS28}-task`);
-    if (box) options.onTaskToggle?.(Number(box.getAttribute("data-line")), box.checked);
+    const box2 = event.target.closest?.(`.${CLASS30}-task`);
+    if (box2) options.onTaskToggle?.(Number(box2.getAttribute("data-line")), box2.checked);
   });
   return {
     update(model = {}) {
@@ -5952,7 +7127,7 @@ function createMarkdownView(host, options = {}) {
 }
 
 // ui/sticky-scroll.js
-var CLASS29 = "cloudcanvas-ui-sticky-scroll";
+var CLASS31 = "cloudcanvas-ui-sticky-scroll";
 var DEFAULT_THRESHOLD = 48;
 var STICKY_SCROLL_LABELS = /* @__PURE__ */ Object.freeze({ jump: "Jump to bottom" });
 function atBottom(viewport, threshold) {
@@ -5997,10 +7172,10 @@ function createStickyScroll(host, options = {}) {
   const doc = documentOf(host);
   injectUiStyles(doc);
   const life = createLife();
-  const root = el(doc, "div", { className: CLASS29 });
-  const viewport = el(doc, "div", { className: `${CLASS29}-viewport`, attrs: { tabindex: "0" } });
-  const content = el(doc, "div", { className: `${CLASS29}-content` });
-  const jump = button(doc, { label: STICKY_SCROLL_LABELS.jump, className: `${CLASS29}-jump` });
+  const root = el(doc, "div", { className: CLASS31 });
+  const viewport = el(doc, "div", { className: `${CLASS31}-viewport`, attrs: { tabindex: "0" } });
+  const content = el(doc, "div", { className: `${CLASS31}-content` });
+  const jump = button(doc, { label: STICKY_SCROLL_LABELS.jump, className: `${CLASS31}-jump` });
   jump.hidden = true;
   viewport.append(content);
   root.append(viewport, jump);
@@ -6032,29 +7207,29 @@ function createStickyScroll(host, options = {}) {
 }
 
 // ui/spinner.js
-var CLASS30 = "cloudcanvas-ui-spinner";
+var CLASS32 = "cloudcanvas-ui-spinner";
 var DEFAULT_SIZE = 16;
 var DEFAULT_LABEL = "Loading";
 function ring(doc) {
-  const node = svg(doc, "svg", {
-    class: `${CLASS30}-ring`,
+  const node2 = svg(doc, "svg", {
+    class: `${CLASS32}-ring`,
     width: DEFAULT_SIZE,
     height: DEFAULT_SIZE,
     viewBox: "0 0 24 24",
     fill: "none",
     "aria-hidden": "true"
   });
-  node.append(
+  node2.append(
     svg(doc, "circle", { cx: 12, cy: 12, r: 9, stroke: "currentColor", "stroke-opacity": 0.22, "stroke-width": 2.5 }),
     svg(doc, "path", { d: "M21 12a9 9 0 0 0-9-9", stroke: "currentColor", "stroke-width": 2.5, "stroke-linecap": "round" })
   );
-  return node;
+  return node2;
 }
 function createSpinner(host) {
   const doc = documentOf(host);
   injectUiStyles(doc);
   const life = createLife();
-  const root = el(doc, "span", { className: CLASS30, attrs: { role: "status" } });
+  const root = el(doc, "span", { className: CLASS32, attrs: { role: "status" } });
   const face = ring(doc);
   const label = el(doc, "span", { className: SR_ONLY_CLASS });
   const labelText = textNode(doc, label, DEFAULT_LABEL);
@@ -6077,7 +7252,6 @@ function createSpinner(host) {
 
 // plugins/announce.js
 var LIVE_REGION_CLASS = "cloudcanvas-live-region";
-var HIDDEN_STYLE = "position:absolute;width:1px;height:1px;padding:0;overflow:hidden;clip-path:inset(50%);white-space:nowrap;border:0;";
 var NBSP = " ";
 function createLiveRegion(host) {
   if (typeof document === "undefined" || !host) return null;
@@ -6086,7 +7260,6 @@ function createLiveRegion(host) {
   region.setAttribute("role", "status");
   region.setAttribute("aria-live", "polite");
   region.setAttribute("aria-atomic", "true");
-  region.setAttribute("style", HIDDEN_STYLE);
   host.appendChild(region);
   return region;
 }
@@ -6100,6 +7273,7 @@ function say(region, text2) {
 
 // ui/kanban-keys.js
 var CARD = ".cloudcanvas-ui-kanban-card";
+var AUTO_ORDER = "Card order is automatic. Move to a different column.";
 function cardNodes(board) {
   return Array.from(board.lane.querySelectorAll(CARD));
 }
@@ -6112,7 +7286,7 @@ function placeOf(board, cardId) {
 }
 function focusCard(board, cardId, { move: move3 }) {
   const cards = cardNodes(board);
-  const card = cards.find((node) => node.getAttribute("data-ui-id") === cardId) ?? null;
+  const card = cards.find((node2) => node2.getAttribute("data-ui-id") === cardId) ?? null;
   board.state.focusId = card ? cardId : null;
   setTabStop(cards, card ?? cards[0] ?? null);
   if (move3) card?.focus();
@@ -6129,34 +7303,36 @@ function columnAt(board, columnId) {
   return { index, column: board.model.columns[index] };
 }
 function rove(board, key, cardId) {
-  const place2 = placeOf(board, cardId);
-  if (!place2) return null;
-  const { index: col, column } = columnAt(board, place2.columnId);
+  const place5 = placeOf(board, cardId);
+  if (!place5) return null;
+  const { index: col, column } = columnAt(board, place5.columnId);
   if (key === "ArrowUp" || key === "ArrowDown" || key === "Home" || key === "End") {
     const last = column.cards.length - 1;
-    const to = { ArrowUp: place2.index - 1, ArrowDown: place2.index + 1, Home: 0, End: last }[key];
+    const to = { ArrowUp: place5.index - 1, ArrowDown: place5.index + 1, Home: 0, End: last }[key];
     return column.cards[Math.max(0, Math.min(last, to))].id;
   }
   const step = key === "ArrowRight" ? 1 : -1;
   for (let next = col + step; next >= 0 && next < board.model.columns.length; next += step) {
     const cards = board.model.columns[next].cards;
-    if (cards.length) return cards[Math.min(place2.index, cards.length - 1)].id;
+    if (cards.length) return cards[Math.min(place5.index, cards.length - 1)].id;
   }
   return null;
 }
 function preview(board) {
   const grab = board.state.grab;
-  const section = Array.from(board.lane.children).find((node) => node.getAttribute("data-column-id") === grab.columnId);
-  const card = cardNodes(board).find((node) => node.getAttribute("data-ui-id") === grab.id);
-  if (!section || !card) return;
-  const list2 = section.lastChild;
+  const section2 = Array.from(board.lane.children).find((node2) => node2.getAttribute("data-column-id") === grab.columnId);
+  const card = cardNodes(board).find((node2) => node2.getAttribute("data-ui-id") === grab.id);
+  if (!section2 || !card) return;
+  const list2 = section2.lastChild;
   const others = Array.from(list2.children).filter((item) => item !== card.parentNode);
   list2.insertBefore(card.parentNode, others[grab.index] ?? null);
   card.focus();
   const { column } = columnAt(board, grab.columnId);
-  const where = `${String(column.label ?? column.id)}, position ${grab.index + 1} of ${others.length + 1}`;
+  const position2 = board.model.reorder === false ? "" : `, position ${grab.index + 1} of ${others.length + 1}`;
+  const where = String(column.label ?? column.id) + position2;
   const refusal = board.verdict(grab.id, grab.from, grab.columnId);
-  section.classList.toggle("is-refused", refusal !== true);
+  for (const old of board.lane.querySelectorAll(".is-refused")) old.classList.remove("is-refused");
+  section2.classList.toggle("is-refused", refusal !== true);
   board.say(refusal === true ? where : `${where}. ${refusal}`);
 }
 function moveInHand(board, key) {
@@ -6167,8 +7343,12 @@ function moveInHand(board, key) {
     if (!next) return;
     grab.columnId = next.id;
     const size = next.cards.filter((card) => card.id !== grab.id).length;
-    grab.index = Math.min(grab.index, size);
+    grab.index = Math.min(board.model.reorder === false ? grab.start : grab.index, size);
   } else {
+    if (board.model.reorder === false) {
+      board.say(AUTO_ORDER);
+      return;
+    }
     const size = columnAt(board, grab.columnId).column.cards.filter((card) => card.id !== grab.id).length;
     grab.index = Math.max(0, Math.min(size, grab.index + (key === "ArrowDown" ? 1 : -1)));
   }
@@ -6177,24 +7357,29 @@ function moveInHand(board, key) {
 function endGrab(board, drop) {
   const grab = board.state.grab;
   board.state.grab = null;
-  for (const node of board.lane.querySelectorAll(".is-grabbed, .is-refused")) node.classList.remove("is-grabbed", "is-refused");
-  if (drop && board.commit(grab.id, grab.from, grab.columnId, grab.index)) board.say(`Dropped ${titleOf(board, grab.id)}.`);
-  else if (!drop) {
+  for (const node2 of board.lane.querySelectorAll(".is-grabbed, .is-refused")) node2.classList.remove("is-grabbed", "is-refused");
+  if (grab.home !== grab.item.parentNode) grab.home.append(grab.item);
+  if (!drop) {
     board.render();
     board.say("Move cancelled.");
+  } else if (board.commit(grab.id, grab.from, grab.columnId, grab.index)) {
+    const words2 = board.model.reorder === false ? "Move requested for" : "Dropped";
+    board.say(`${words2} ${titleOf(board, grab.id)}.`);
   }
   focusCard(board, grab.id, { move: true });
 }
 function startGrab(board, cardId, card) {
-  const place2 = placeOf(board, cardId);
-  if (!place2) return;
-  board.state.grab = { id: cardId, from: place2.columnId, columnId: place2.columnId, index: place2.index };
-  card.parentNode.classList.add("is-grabbed");
-  board.say(`Picked up ${titleOf(board, cardId)}. Arrow keys move it, Space drops it, Escape cancels.`);
+  const place5 = placeOf(board, cardId);
+  if (!place5) return;
+  const item = card.parentNode;
+  board.state.grab = { id: cardId, from: place5.columnId, ...place5, start: place5.index, item, home: item.parentNode };
+  item.classList.add("is-grabbed");
+  const keys = board.model.reorder === false ? "Card order is automatic. Left and Right change columns" : "Arrow keys move it";
+  board.say(`Picked up ${titleOf(board, cardId)}. ${keys}, Space drops it, Escape cancels.`);
 }
 function onKeyDown(board, event) {
   const card = event.target.closest?.(CARD);
-  if (!card) return;
+  if (!card || board.drag) return;
   const cardId = card.getAttribute("data-ui-id");
   const arrows = ["ArrowLeft", "ArrowRight", "ArrowUp", "ArrowDown"];
   if (event.repeat && (event.key === " " || event.key === "Enter")) {
@@ -6220,7 +7405,6 @@ function onKeyDown(board, event) {
   focusCard(board, to, { move: true });
 }
 function bindBoardKeys(board) {
-  board.verdict = (cardId, from, to) => board.moveVerdict(board.callbacks.canMove, cardId, from, to);
   board.life.on(board.lane, "keydown", (event) => onKeyDown(board, event));
   board.life.on(board.lane, "keyup", (event) => {
     if (event.key === " " && event.target.closest?.(CARD)) event.preventDefault();
@@ -6232,14 +7416,14 @@ function bindBoardKeys(board) {
 }
 
 // ui/kanban.js
-var CLASS31 = "cloudcanvas-ui-kanban";
+var CLASS33 = "cloudcanvas-ui-kanban";
 function cardNode(doc) {
-  const item = el(doc, "li", { className: `${CLASS31}-item` });
-  const card = el(doc, "button", { className: `${CLASS31}-card`, attrs: { type: "button", tabindex: "-1" } });
+  const item = el(doc, "li", { className: `${CLASS33}-item` });
+  const card = el(doc, "button", { className: `${CLASS33}-card`, attrs: { type: "button", tabindex: "-1" } });
   card.append(
-    el(doc, "span", { className: `${CLASS31}-title` }),
-    el(doc, "span", { className: `${CLASS31}-detail` }),
-    el(doc, "span", { className: `${CLASS31}-meta` })
+    el(doc, "span", { className: `${CLASS33}-title` }),
+    el(doc, "span", { className: `${CLASS33}-detail` }),
+    el(doc, "span", { className: `${CLASS33}-meta` })
   );
   item.append(card);
   return item;
@@ -6248,11 +7432,11 @@ function writeDetail(detail, card) {
   const when = card.time?.iso && card.time?.text ? card.time : null;
   detail.textContent = when ? "" : String(card.detail ?? "");
   if (when) {
-    const node = detail.ownerDocument.createElement("time");
-    node.setAttribute("datetime", String(when.iso));
-    node.setAttribute("title", String(when.title ?? when.iso));
-    node.textContent = String(when.text);
-    detail.append(node);
+    const node2 = detail.ownerDocument.createElement("time");
+    node2.setAttribute("datetime", String(when.iso));
+    node2.setAttribute("title", String(when.title ?? when.iso));
+    node2.textContent = String(when.text);
+    detail.append(node2);
   }
   detail.hidden = !when && !card.detail;
 }
@@ -6270,32 +7454,32 @@ function writeCard(item, card, column, selectedId) {
   markSelected(button2, card.id === selectedId);
 }
 function columnNode(doc, column) {
-  const section = el(doc, "section", { className: `${CLASS31}-column` });
-  const heading = el(doc, "h3", { className: `${CLASS31}-heading`, attrs: { id: uniqueId(CLASS31) } });
-  heading.append(el(doc, "span", { className: `${CLASS31}-label` }), el(doc, "span", { className: `${CLASS31}-count` }));
-  const list2 = el(doc, "ul", { className: `${CLASS31}-cards`, attrs: { role: "list" } });
-  section.setAttribute("aria-labelledby", heading.id);
-  section.append(heading, list2);
-  section.setAttribute("data-column-id", column.id);
-  return section;
+  const section2 = el(doc, "section", { className: `${CLASS33}-column` });
+  const heading = el(doc, "h3", { className: `${CLASS33}-heading`, attrs: { id: uniqueId(CLASS33) } });
+  heading.append(el(doc, "span", { className: `${CLASS33}-label` }), el(doc, "span", { className: `${CLASS33}-count` }));
+  const list2 = el(doc, "ul", { className: `${CLASS33}-cards`, attrs: { role: "list" } });
+  section2.setAttribute("aria-labelledby", heading.id);
+  section2.append(heading, list2);
+  section2.setAttribute("data-column-id", column.id);
+  return section2;
 }
 function headingLabel(doc, heading, itemId) {
   const tag = itemId === null ? "span" : "button";
   let label = heading.firstChild;
   if (label.localName !== tag) {
-    label = el(doc, tag, { className: `${CLASS31}-label`, attrs: { type: itemId === null ? null : "button" } });
+    label = el(doc, tag, { className: `${CLASS33}-label`, attrs: { type: itemId === null ? null : "button" } });
     heading.firstChild.replaceWith(label);
   }
   if (itemId !== null) label.setAttribute("data-ui-id", itemId);
   return label;
 }
-function writeColumn(section, column, { doc, model }) {
-  const heading = section.firstChild;
+function writeColumn(section2, column, { doc, model }) {
+  const heading = section2.firstChild;
   const label = headingLabel(doc, heading, column.itemId);
   label.textContent = String(column.label ?? column.id);
   markSelected(label, column.itemId !== null && column.itemId === model.selectedId);
   heading.lastChild.textContent = String(column.cards.length);
-  reconcileKeyedList(section.lastChild, column.cards, {
+  reconcileKeyedList(section2.lastChild, column.cards, {
     key: (card) => card.id,
     create: () => cardNode(doc),
     update: (item, card) => writeCard(item, card, column, model.selectedId)
@@ -6312,7 +7496,7 @@ function normalize(model) {
   return { ...model, selectedId: model.selectedId ?? null, columns };
 }
 function restoreFocus2(board, held) {
-  const stays = held?.matches(`button.${CLASS31}-label`) === true && board.root.contains(held);
+  const stays = held !== null && !held.matches(`.${CLASS33}-card`) && board.root.contains(held);
   focusCard(board, board.state.focusId, { move: held !== null && !stays });
   if (stays) keepFocus(board.root, held);
 }
@@ -6320,11 +7504,13 @@ function render4(board, model) {
   const columns = model.columns;
   board.model = model;
   board.root.setAttribute("aria-label", String(model.label ?? "Board"));
+  if (model.scrollable === true) board.root.setAttribute("data-scrollable", "");
+  else board.root.removeAttribute("data-scrollable");
   const held = board.root.contains(board.doc.activeElement) ? board.doc.activeElement : null;
   reconcileKeyedList(board.lane, columns, {
     key: (column) => column.id,
     create: (column) => columnNode(board.doc, column),
-    update: (section, column) => writeColumn(section, column, board)
+    update: (section2, column) => writeColumn(section2, column, board)
   });
   const ids = cardNodes(board).map((card) => card.getAttribute("data-ui-id"));
   if (!ids.includes(board.state.focusId)) board.state.focusId = ids.includes(model.selectedId) ? model.selectedId : ids[0] ?? null;
@@ -6332,46 +7518,65 @@ function render4(board, model) {
 }
 function dropAt(board, point, draggedId) {
   const hit = board.doc.elementFromPoint?.(point.x, point.y);
-  const section = hit?.closest?.(`.${CLASS31}-column`);
-  if (!section || !board.lane.contains(section)) return null;
-  const cards = Array.from(section.querySelectorAll(`.${CLASS31}-card`)).filter((card) => card.getAttribute("data-ui-id") !== draggedId);
+  const section2 = hit?.closest?.(`.${CLASS33}-column`);
+  if (!section2 || !board.lane.contains(section2)) return null;
+  const cards = Array.from(section2.querySelectorAll(`.${CLASS33}-card`)).filter((card) => card.getAttribute("data-ui-id") !== draggedId);
   const index = cards.findIndex((card) => {
-    const box = card.getBoundingClientRect();
-    return point.y < box.top + box.height / 2;
+    const box2 = card.getBoundingClientRect();
+    return point.y < box2.top + box2.height / 2;
   });
-  return { columnId: section.getAttribute("data-column-id"), index: index === -1 ? cards.length : index, section };
+  return { columnId: section2.getAttribute("data-column-id"), index: index === -1 ? cards.length : index, section: section2 };
 }
-function moveVerdict(canMove, cardId, fromId, toId) {
-  if (fromId === toId || typeof canMove !== "function") return true;
+function moveVerdict(canMove, cardId, fromId, toId, reorder2 = true) {
+  if (fromId === toId) return reorder2 === false ? AUTO_ORDER : true;
+  if (typeof canMove !== "function") return true;
   const verdict = canMove(cardId, fromId, toId);
   if (verdict === true || verdict === void 0) return true;
   return typeof verdict === "string" && verdict.trim() ? verdict : "This move is not allowed.";
 }
 function clearDropMarks(board) {
-  for (const node of board.lane.querySelectorAll(".is-drop-target, .is-refused")) node.classList.remove("is-drop-target", "is-refused");
+  for (const node2 of board.lane.querySelectorAll(".is-drop-target, .is-refused")) node2.classList.remove("is-drop-target", "is-refused");
+}
+function lift(board, item) {
+  if (!board.model.scrollable) return null;
+  const { top, left, width, height } = item.getBoundingClientRect();
+  const gap = el(board.doc, "li", { attrs: { "aria-hidden": "true" } });
+  gap.style.height = `${height}px`;
+  item.before(gap);
+  item.style.setProperty("--kanban-drag-top", `${top}px`);
+  item.style.setProperty("--kanban-drag-left", `${left}px`);
+  item.style.setProperty("--kanban-drag-width", `${width}px`);
+  return () => {
+    gap.remove();
+    for (const part of ["top", "left", "width"]) item.style.removeProperty("--kanban-drag-" + part);
+  };
 }
 function bindPointer(board) {
   trackDrag(board.life, board.lane, {
-    selector: `.${CLASS31}-card`,
+    selector: `.${CLASS33}-card`,
+    canStart: () => !board.state.grab,
     onStart(card, point) {
-      board.drag = { id: card.getAttribute("data-ui-id"), from: card.getAttribute("data-column-id"), origin: point, card };
-      card.closest("li").classList.add("is-dragging");
+      const item = card.closest("li");
+      board.drag = { id: card.getAttribute("data-ui-id"), from: card.getAttribute("data-column-id"), origin: point, item, release: lift(board, item) };
+      item.classList.add("is-dragging");
+      if (board.model.reorder === false) board.say(AUTO_ORDER);
     },
     onMove(point) {
       const drag = board.drag;
-      drag.card.closest("li")?.style.setProperty("transform", `translate(${point.x - drag.origin.x}px, ${point.y - drag.origin.y}px)`);
-      const lane = board.lane.getBoundingClientRect();
-      if (point.x > lane.right - 32) board.lane.scrollLeft += 12;
-      else if (point.x < lane.left + 32) board.lane.scrollLeft -= 12;
+      drag.item.style.setProperty("transform", `translate(${point.x - drag.origin.x}px, ${point.y - drag.origin.y}px)`);
+      const lane2 = board.lane.getBoundingClientRect();
+      if (point.x > lane2.right - 32) board.lane.scrollLeft += 12;
+      else if (point.x < lane2.left + 32) board.lane.scrollLeft -= 12;
       clearDropMarks(board);
       const target = dropAt(board, point, drag.id);
-      if (target) target.section.classList.add(moveVerdict(board.callbacks.canMove, drag.id, drag.from, target.columnId) === true ? "is-drop-target" : "is-refused");
+      if (target) target.section.classList.add(board.verdict(drag.id, drag.from, target.columnId) === true ? "is-drop-target" : "is-refused");
     },
     onEnd(point) {
       const drag = board.drag;
       board.drag = null;
-      drag.card.closest("li")?.classList.remove("is-dragging");
-      drag.card.closest("li")?.style.removeProperty("transform");
+      drag.release?.();
+      drag.item.classList.remove("is-dragging");
+      drag.item.style.removeProperty("transform");
       clearDropMarks(board);
       const target = point ? dropAt(board, point, drag.id) : null;
       if (target) board.commit(drag.id, drag.from, target.columnId, target.index);
@@ -6383,26 +7588,26 @@ function createKanban(host, callbacks = {}) {
   const doc = documentOf(host);
   injectUiStyles(doc);
   const life = createLife();
-  const root = el(doc, "div", { className: CLASS31, attrs: { role: "group", [CONTROL_ATTR]: true } });
-  const lane = el(doc, "div", { className: `${CLASS31}-lane` });
-  root.append(lane);
+  const root = el(doc, "div", { className: CLASS33, attrs: { role: "group", [CONTROL_ATTR]: true } });
+  const lane2 = el(doc, "div", { className: `${CLASS33}-lane` });
+  root.append(lane2);
   host.append(root);
   const board = {
     doc,
     life,
     root,
-    lane,
+    lane: lane2,
     callbacks,
     model: { selectedId: null, columns: [] },
     state: { focusId: null, grab: null },
     drag: null,
-    region: createLiveRegion(root),
-    moveVerdict
+    region: createLiveRegion(root)
   };
   board.say = (text2) => say(board.region, text2);
   board.render = () => render4(board, board.model);
+  board.verdict = (id, from, to) => moveVerdict(callbacks.canMove, id, from, to, board.model.reorder);
   board.commit = (cardId, from, to, index) => {
-    const verdict = moveVerdict(callbacks.canMove, cardId, from, to);
+    const verdict = board.verdict(cardId, from, to);
     if (verdict !== true) {
       board.say(verdict);
       board.render();
@@ -6417,8 +7622,8 @@ function createKanban(host, callbacks = {}) {
     board.render();
     return true;
   };
-  life.on(lane, "click", (event) => {
-    const face = itemNodeOf(event.target, lane);
+  life.on(lane2, "click", (event) => {
+    const face = itemNodeOf(event.target, lane2);
     if (face && !board.state.grab) callbacks.onActivate?.(itemIdOf(face));
   });
   bindBoardKeys(board);
@@ -6444,20 +7649,20 @@ function roomForMore(itemWidth, buttonWidth) {
   return !(itemWidth > 0 && buttonWidth * MORE_SHARE > itemWidth);
 }
 function moreButton(doc, className) {
-  const node = el(doc, "button", { className: `${MORE_CLASS} ${className}`, attrs: { type: "button" } });
-  node.append(createIcon(doc, "more"));
-  return node;
+  const node2 = el(doc, "button", { className: `${MORE_CLASS} ${className}`, attrs: { type: "button" } });
+  node2.append(createIcon(doc, "more"));
+  return node2;
 }
-function nameMore(node, words2, title) {
+function nameMore(node2, words2, title) {
   const name = words2.replace("{title}", title);
-  node.setAttribute("aria-label", name);
-  node.setAttribute("title", name);
+  node2.setAttribute("aria-label", name);
+  node2.setAttribute("title", name);
 }
 function isMore(target) {
   return Boolean(target?.closest?.(`.${MORE_CLASS}`));
 }
-function belowMore(node) {
-  const rect = node.getBoundingClientRect();
+function belowMore(node2) {
+  const rect = node2.getBoundingClientRect();
   return { x: rect.left, y: rect.bottom };
 }
 
@@ -6531,9 +7736,9 @@ function viewDays(view, anchor, weekStartsOn = 0) {
   }
   return [startOfDay(anchor)];
 }
-function shiftAnchor(view, anchor, delta) {
-  if (view === "month") return addMonths(anchor, delta);
-  return addDays(startOfDay(anchor), delta * (view === "week" ? 7 : 1));
+function shiftAnchor(view, anchor, delta2) {
+  if (view === "month") return addMonths(anchor, delta2);
+  return addDays(startOfDay(anchor), delta2 * (view === "week" ? 7 : 1));
 }
 function touchesDay(start3, end3, day) {
   const from = startOfDay(day);
@@ -6583,23 +7788,23 @@ function isAllDayLike(event) {
   return event.allDay || dayKey(event.start) !== dayKey(addMinutes(endOf(event), -1));
 }
 function eventsByDay(events, days2) {
-  const map = new Map(days2.map((day) => [dayKey(day), []]));
+  const map2 = new Map(days2.map((day) => [dayKey(day), []]));
   for (const event of events) {
-    for (const day of days2) if (touchesDay(event.start, endOf(event), day)) map.get(dayKey(day)).push(event);
+    for (const day of days2) if (touchesDay(event.start, endOf(event), day)) map2.get(dayKey(day)).push(event);
   }
-  return map;
+  return map2;
 }
 function layoutLanes(events) {
   const ends = [];
-  const placed = events.map((event) => {
+  const placed2 = events.map((event) => {
     const start3 = minutesOfDay(event.start);
     const stop = Math.max(start3 + 15, start3 + (endOf(event) - event.start) / 6e4);
-    let lane = ends.findIndex((end3) => end3 <= start3);
-    if (lane === -1) lane = ends.length;
-    ends[lane] = stop;
-    return { event, lane, start: start3, stop };
+    let lane2 = ends.findIndex((end3) => end3 <= start3);
+    if (lane2 === -1) lane2 = ends.length;
+    ends[lane2] = stop;
+    return { event, lane: lane2, start: start3, stop };
   });
-  return { placed, lanes: Math.max(1, ends.length) };
+  return { placed: placed2, lanes: Math.max(1, ends.length) };
 }
 function formattersFor(locale) {
   const make = (options) => new Intl.DateTimeFormat(locale, options);
@@ -6734,7 +7939,7 @@ function hourLabels(cal) {
   }
   return column;
 }
-function placeChip(cal, chip, slot, lanes) {
+function placeChip(cal, chip, slot, lanes2) {
   const from = cal.state.hours.start * 60;
   const to = cal.state.hours.end * 60;
   const top = Math.max(0, Math.min(to - from - 15, slot.start - from));
@@ -6742,18 +7947,18 @@ function placeChip(cal, chip, slot, lanes) {
   chip.style.setProperty("--calendar-top", String(top));
   chip.style.setProperty("--calendar-length", String(length));
   chip.style.setProperty("--calendar-lane", String(slot.lane));
-  chip.style.setProperty("--calendar-lanes", String(lanes));
+  chip.style.setProperty("--calendar-lanes", String(lanes2));
 }
 function dayColumn(cal, day, events) {
   const column = el(cal.doc, "div", { className: `${CAL}-column`, attrs: { "data-date": dayKey(day) } });
   column.classList.toggle("is-today", sameDay(day, cal.state.now));
   const timed = events.filter((event) => !isAllDayLike(event));
-  const { placed, lanes } = layoutLanes(timed);
-  for (const slot of placed) {
+  const { placed: placed2, lanes: lanes2 } = layoutLanes(timed);
+  for (const slot of placed2) {
     const chip = eventChip(cal, slot.event, { showTime: true });
     chip.classList.add(`${CAL}-timed`);
     if (slot.event.movable && typeof cal.callbacks.onMove === "function") chip.append(el(cal.doc, "span", { className: `${CAL}-event-handle`, attrs: { "aria-hidden": "true" } }));
-    placeChip(cal, chip, slot, lanes);
+    placeChip(cal, chip, slot, lanes2);
     column.append(chip);
   }
   return column;
@@ -6773,17 +7978,17 @@ function initialScroll(cal, scroller, grid, events, previous) {
   scroller.scrollTop = (target - cal.state.hours.start) * hourHeight;
 }
 function renderTimeGrid(cal, days2, events) {
-  const wrap = el(cal.doc, "div", { className: `${CAL}-time`, attrs: { role: "group", "aria-label": cal.title } });
-  wrap.style.setProperty("--calendar-days", String(days2.length));
+  const wrap2 = el(cal.doc, "div", { className: `${CAL}-time`, attrs: { role: "group", "aria-label": cal.title } });
+  wrap2.style.setProperty("--calendar-days", String(days2.length));
   const byDay = eventsByDay(events, days2);
   const scroller = el(cal.doc, "div", { className: `${CAL}-scroller`, attrs: { tabindex: "0", role: "group", "aria-label": cal.labels.hours } });
   const grid = el(cal.doc, "div", { className: `${CAL}-time-grid` });
   grid.style.setProperty("--calendar-hours", String(cal.state.hours.end - cal.state.hours.start));
   grid.append(hourLabels(cal), ...days2.map((day) => dayColumn(cal, day, byDay.get(dayKey(day)))));
   scroller.append(grid);
-  wrap.append(head(cal, days2), allDayStrip(cal, days2, byDay), scroller);
+  wrap2.append(head(cal, days2), allDayStrip(cal, days2, byDay), scroller);
   const previous = cal.body.querySelector(`.${CAL}-scroller`)?.scrollTop ?? null;
-  cal.body.replaceChildren(wrap);
+  cal.body.replaceChildren(wrap2);
   initialScroll(cal, scroller, grid, events, previous);
 }
 function minutesAt(cal, column, clientY, { slot = false, edge = false } = {}) {
@@ -6822,7 +8027,7 @@ function chipOf(cal, id) {
   return Array.from(cal.body.querySelectorAll(`.${CAL}-event`)).find((chip) => chip.getAttribute("data-ui-id") === id) ?? null;
 }
 function placeInList(button2, chip) {
-  const row = Array.from(chip.parentElement.children).filter((node) => node !== button2).indexOf(chip) + 1;
+  const row = Array.from(chip.parentElement.children).filter((node2) => node2 !== button2).indexOf(chip) + 1;
   button2.style.setProperty("grid-row", `${row} / ${row + 1}`);
   for (const name of PLACE) button2.style.removeProperty(name);
 }
@@ -6842,7 +8047,7 @@ function syncMore(cal) {
   const taken = typeof cal.callbacks.onMenu === "function" && !state.pending && !state.creating;
   const chip = taken && state.selectedId !== null ? chipOf(cal, state.selectedId) : null;
   if (cal.pressing && chip) return;
-  for (const node of cal.body.querySelectorAll(".is-holding-more")) if (node !== chip) node.classList.remove("is-holding-more");
+  for (const node2 of cal.body.querySelectorAll(".is-holding-more")) if (node2 !== chip) node2.classList.remove("is-holding-more");
   cal.crowded = false;
   if (!chip) {
     dropMore(cal, null);
@@ -7032,16 +8237,16 @@ function keepInView(cal) {
 function placeBand(cal) {
   cal.drawBand?.remove();
   const key = dayKey(cal.state.focusDate);
-  const column = Array.from(cal.body.querySelectorAll(`.${CAL}-column`)).find((node) => node.getAttribute("data-date") === key);
+  const column = Array.from(cal.body.querySelectorAll(`.${CAL}-column`)).find((node2) => node2.getAttribute("data-date") === key);
   if (!column) return;
   const { from, to } = slots(cal);
-  const band = el(cal.doc, "div", { className: `${CAL}-draft is-keyboard`, attrs: { "aria-hidden": "true" } });
-  band.style.setProperty("--calendar-top", String(from - cal.state.hours.start * 60));
-  band.style.setProperty("--calendar-length", String(to - from));
+  const band2 = el(cal.doc, "div", { className: `${CAL}-draft is-keyboard`, attrs: { "aria-hidden": "true" } });
+  band2.style.setProperty("--calendar-top", String(from - cal.state.hours.start * 60));
+  band2.style.setProperty("--calendar-length", String(to - from));
   const time = (minutes) => cal.format.time.format(atMinutes(cal.state.focusDate, minutes));
-  band.textContent = `${time(from)} – ${time(to)}`;
-  column.append(band);
-  cal.drawBand = band;
+  band2.textContent = `${time(from)} – ${time(to)}`;
+  column.append(band2);
+  cal.drawBand = band2;
 }
 function lightDays(cal, range) {
   const [first, last] = range ?? ["", ""];
@@ -7146,20 +8351,20 @@ function empty(item, target) {
 function startSpan(cal, column, point) {
   const from = minutesAt(cal, column, point.y, { slot: true });
   if (from === null) return null;
-  const band = el(cal.doc, "div", { className: `${CAL}-draft`, attrs: { "aria-hidden": "true" } });
-  column.append(band);
-  return { kind: "time", column, band, from, date: column.getAttribute("data-date"), range: null };
+  const band2 = el(cal.doc, "div", { className: `${CAL}-draft`, attrs: { "aria-hidden": "true" } });
+  column.append(band2);
+  return { kind: "time", column, band: band2, from, date: column.getAttribute("data-date"), range: null };
 }
 function drawSpan(cal, creating, point) {
   const here = minutesAt(cal, creating.column, point.y, { slot: true });
   if (here === null) return;
   const start3 = Math.min(creating.from, here);
   const end3 = Math.min(cal.state.hours.end * 60, Math.max(creating.from, here) + cal.state.snap);
-  const { band } = creating;
-  band.style.setProperty("--calendar-top", String(start3 - cal.state.hours.start * 60));
-  band.style.setProperty("--calendar-length", String(end3 - start3));
+  const { band: band2 } = creating;
+  band2.style.setProperty("--calendar-top", String(start3 - cal.state.hours.start * 60));
+  band2.style.setProperty("--calendar-length", String(end3 - start3));
   const day = fromDayKey(creating.date);
-  band.textContent = `${cal.format.time.format(atMinutes(day, start3))} – ${cal.format.time.format(atMinutes(day, end3))}`;
+  band2.textContent = `${cal.format.time.format(atMinutes(day, start3))} – ${cal.format.time.format(atMinutes(day, end3))}`;
   creating.range = { date: creating.date, start: atMinutes(day, start3), end: atMinutes(day, end3) };
 }
 function startDays(cal, cell) {
@@ -7169,9 +8374,9 @@ function startDays(cal, cell) {
 function drawDays(cal, creating, point) {
   const key = cal.doc.elementFromPoint?.(point.x, point.y)?.closest?.("[data-date]")?.getAttribute("data-date") ?? creating.from;
   const [first, last] = [creating.from, key].sort();
-  for (const node of cal.body.querySelectorAll(`${CELL}`)) {
-    const day = node.getAttribute("data-date");
-    node.classList.toggle("is-range", day >= first && day <= last);
+  for (const node2 of cal.body.querySelectorAll(`${CELL}`)) {
+    const day = node2.getAttribute("data-date");
+    node2.classList.toggle("is-range", day >= first && day <= last);
   }
   creating.range = { date: first, start: fromDayKey(first), end: addDays(fromDayKey(last), 1), allDay: true };
 }
@@ -7179,7 +8384,7 @@ function endRange(cal, point) {
   const creating = cal.state.creating;
   cal.state.creating = null;
   creating.band?.remove();
-  for (const node of cal.body.querySelectorAll(".is-range")) node.classList.remove("is-range");
+  for (const node2 of cal.body.querySelectorAll(".is-range")) node2.classList.remove("is-range");
   if (point !== null && creating.range) cal.callbacks.onPick({ ...creating.range });
   cal.render();
 }
@@ -7205,7 +8410,7 @@ function bindRange(cal) {
 // ui/calendar/interact.js
 var CHIP3 = `.${CAL}-event`;
 var DAY = `.${CAL}-day, .${CAL}-day-head`;
-function pick(cal, key, start3) {
+function pick2(cal, key, start3) {
   const date = fromDayKey(key);
   if (!date) return;
   cal.state.focusDate = date;
@@ -7228,18 +8433,18 @@ function onClick(cal, event) {
   }
   const day = target.closest?.(DAY);
   if (day) {
-    pick(cal, day.getAttribute("data-date"));
+    pick2(cal, day.getAttribute("data-date"));
     return;
   }
   const column = target.closest?.(`.${CAL}-column`);
   if (column && target === column) {
     const minutes = minutesAt(cal, column, event.clientY);
     const key = column.getAttribute("data-date");
-    pick(cal, key, minutes === null ? void 0 : atMinutes(fromDayKey(key), minutes));
+    pick2(cal, key, minutes === null ? void 0 : atMinutes(fromDayKey(key), minutes));
     return;
   }
   const cell = target.closest?.(`.${CAL}-cell, .${CAL}-allday-cell`);
-  if (cell && (target === cell || target.classList.contains(`${CAL}-events`))) pick(cal, cell.getAttribute("data-date"));
+  if (cell && (target === cell || target.classList.contains(`${CAL}-events`))) pick2(cal, cell.getAttribute("data-date"));
 }
 function dayTarget(cal, key) {
   const { view, focusDate, weekStartsOn } = cal.state;
@@ -7470,7 +8675,7 @@ function toolbar(cal) {
 function writeViews(cal) {
   const { views } = cal.state;
   const group = cal.viewGroup;
-  const stands = Array.from(group.children, (node) => node.getAttribute("data-view")).join() === views.join();
+  const stands = Array.from(group.children, (node2) => node2.getAttribute("data-view")).join() === views.join();
   const held = !stands && group.contains(cal.doc.activeElement) ? cal.doc.activeElement.getAttribute("data-view") : null;
   if (!stands) {
     group.replaceChildren(...views.map((view) => button(cal.doc, {
@@ -7481,21 +8686,21 @@ function writeViews(cal) {
       onClick: () => cal.navigate(view, cal.state.focusDate, { focus: false })
     })));
   }
-  for (const node of group.children) {
-    const view = node.getAttribute("data-view");
-    writeText(node.firstChild, cal.labels[view] ?? view);
-    node.setAttribute("aria-pressed", String(view === cal.state.view));
-    if (view === held) node.focus({ preventScroll: true });
+  for (const node2 of group.children) {
+    const view = node2.getAttribute("data-view");
+    writeText(node2.firstChild, cal.labels[view] ?? view);
+    node2.setAttribute("aria-pressed", String(view === cal.state.view));
+    if (view === held) node2.focus({ preventScroll: true });
   }
 }
 function writeTabStops(cal) {
   const key = dayKey(cal.state.focusDate);
   const days2 = Array.from(cal.body.querySelectorAll(`.${CAL}-day, .${CAL}-day-head`));
-  const target = days2.find((node) => node.getAttribute("data-date") === key) ?? days2.find((node) => !node.closest(".is-outside")) ?? days2[0];
-  for (const node of days2) node.setAttribute("tabindex", node === target ? "0" : "-1");
+  const target = days2.find((node2) => node2.getAttribute("data-date") === key) ?? days2.find((node2) => !node2.closest(".is-outside")) ?? days2[0];
+  for (const node2 of days2) node2.setAttribute("tabindex", node2 === target ? "0" : "-1");
   const focusKey = target?.getAttribute("data-date");
-  for (const node of cal.body.querySelectorAll(`.${CAL}-event, .${CAL}-more`)) {
-    node.setAttribute("tabindex", node.closest("[data-date]")?.getAttribute("data-date") === focusKey ? "0" : "-1");
+  for (const node2 of cal.body.querySelectorAll(`.${CAL}-event, .${CAL}-more`)) {
+    node2.setAttribute("tabindex", node2.closest("[data-date]")?.getAttribute("data-date") === focusKey ? "0" : "-1");
   }
 }
 function heldFocus(cal) {
@@ -7515,7 +8720,7 @@ function restoreFocus3(cal) {
     return;
   }
   const selector = want.eventId ? `.${CAL}-event` : `.${CAL}-day, .${CAL}-day-head`;
-  const match = Array.from(cal.body.querySelectorAll(selector)).find((node) => want.eventId ? node.getAttribute("data-ui-id") === want.eventId : node.getAttribute("data-date") === dayKey(cal.state.focusDate));
+  const match = Array.from(cal.body.querySelectorAll(selector)).find((node2) => want.eventId ? node2.getAttribute("data-ui-id") === want.eventId : node2.getAttribute("data-date") === dayKey(cal.state.focusDate));
   if (match) {
     match.setAttribute("tabindex", "0");
     match.focus(options);
@@ -7622,7 +8827,7 @@ function createCalendar(host, callbacks = {}) {
     const days2 = cal.render();
     callbacks.onNavigate?.({ view, date: dayKey(cal.state.anchor), start: days2[0], end: addDays(days2[days2.length - 1], 1) });
   };
-  cal.shift = (delta) => cal.navigate(cal.state.view, shiftAnchor(cal.state.view, cal.state.anchor, delta), { focus: false });
+  cal.shift = (delta2) => cal.navigate(cal.state.view, shiftAnchor(cal.state.view, cal.state.anchor, delta2), { focus: false });
   bindCalendar(cal);
   watchWidth2(cal);
   host.append(cal.root);
@@ -7783,10 +8988,10 @@ function widthNow(tl) {
   return measured > 0 ? measured : GUTTER_DEFAULT;
 }
 function writeHandle(tl) {
-  const node = tl.gutterNode;
-  if (!node) return;
-  node.setAttribute("aria-valuenow", String(Math.round(widthNow(tl))));
-  node.setAttribute("aria-valuemax", String(Math.round(limitOf(tl))));
+  const node2 = tl.gutterNode;
+  if (!node2) return;
+  node2.setAttribute("aria-valuenow", String(Math.round(widthNow(tl))));
+  node2.setAttribute("aria-valuemax", String(Math.round(limitOf(tl))));
 }
 function applyGutter(tl, px) {
   const width = Math.round(clamp(px, GUTTER_MIN, limitOf(tl)));
@@ -7810,7 +9015,7 @@ function gutterHandle(tl) {
   writeHandle(tl);
   return handle;
 }
-function onKey4(tl, event) {
+function onKey5(tl, event) {
   const handle = event.target.closest?.(HANDLE);
   if (!handle) return;
   const step = event.shiftKey ? GUTTER_STEP_BIG : GUTTER_STEP;
@@ -7839,7 +9044,7 @@ function bindGutter(tl) {
       origin2 = null;
     }
   });
-  tl.life.on(tl.sheet, "keydown", (event) => onKey4(tl, event));
+  tl.life.on(tl.sheet, "keydown", (event) => onKey5(tl, event));
 }
 
 // ui/timeline/create.js
@@ -7851,16 +9056,16 @@ function spanOf(tl, from, to) {
   return { start: start3, end: addDays(start3, days2), first, days: days2 };
 }
 function bandNode(tl, className = `${TL}-draft`) {
-  const band = el(tl.doc, "div", { className, attrs: { "aria-hidden": "true" } });
-  band.append(el(tl.doc, "span", { className: `${TL}-draft-words` }));
-  return band;
+  const band2 = el(tl.doc, "div", { className, attrs: { "aria-hidden": "true" } });
+  band2.append(el(tl.doc, "span", { className: `${TL}-draft-words` }));
+  return band2;
 }
-function writeBand(tl, band, span) {
+function writeBand(tl, band2, span) {
   const perDay = TIMELINE_SCALES[tl.state.scale].perDay;
-  band.style.setProperty("--timeline-x", `${span.first * perDay}px`);
-  band.style.setProperty("--timeline-w", `${span.days * perDay}px`);
+  band2.style.setProperty("--timeline-x", `${span.first * perDay}px`);
+  band2.style.setProperty("--timeline-w", `${span.days * perDay}px`);
   const last = addDays(span.end, -1);
-  band.firstChild.textContent = span.days === 1 ? tl.format.format(span.start) : `${tl.format.format(span.start)} – ${tl.format.format(last)}`;
+  band2.firstChild.textContent = span.days === 1 ? tl.format.format(span.start) : `${tl.format.format(span.start)} – ${tl.format.format(last)}`;
 }
 function dayUnder(tl, creating, point) {
   const day = dayAt(point.x - creating.track.getBoundingClientRect().left, tl.state.scale);
@@ -7888,9 +9093,9 @@ function bindCreate(tl) {
     selector: TRACK,
     canStart: (track, event) => typeof tl.callbacks.onCreate === "function" && !tl.state.pending && event.target === track,
     onStart(track, point) {
-      const band = bandNode(tl);
-      track.append(band);
-      tl.state.creating = { track, band, groupId: track.getAttribute("data-group-id"), span: null, from: 0 };
+      const band2 = bandNode(tl);
+      track.append(band2);
+      tl.state.creating = { track, band: band2, groupId: track.getAttribute("data-group-id"), span: null, from: 0 };
       tl.state.creating.from = dayUnder(tl, tl.state.creating, point);
       tl.paint();
     },
@@ -7921,14 +9126,14 @@ function describeItem(tl, item) {
   const needs = item.depends.filter((id) => tl.byId.has(id)).map((id) => tl.byId.get(id).title);
   return `${item.title}, ${when}${clamped}${status}${done}${needs.length ? `, ${tl.labels.dependsOn} ${needs.join(", ")}` : ""}`;
 }
-function writeGeometry(node, geometry) {
-  node.style.setProperty("--timeline-x", `${geometry.left}px`);
-  node.style.setProperty("--timeline-w", `${geometry.width}px`);
+function writeGeometry(node2, geometry) {
+  node2.style.setProperty("--timeline-x", `${geometry.left}px`);
+  node2.style.setProperty("--timeline-w", `${geometry.width}px`);
 }
-function barNode(tl, item, geometry, inside) {
+function barNode(tl, item, geometry, inside2) {
   const { doc } = tl;
   const name = describeItem(tl, item);
-  const node = el(doc, "button", { className: `${TL}-bar`, attrs: {
+  const node2 = el(doc, "button", { className: `${TL}-bar`, attrs: {
     type: "button",
     tabindex: "-1",
     "data-ui-id": item.id,
@@ -7938,38 +9143,38 @@ function barNode(tl, item, geometry, inside) {
     "data-status-tone": item.statusTone || null,
     "data-movable": item.movable ? "true" : null
   } });
-  node.classList.toggle("is-point", geometry.point);
-  node.classList.toggle("is-short", !geometry.point && !inside);
-  node.classList.toggle("is-grabbed", tl.state.pending?.id === item.id);
-  writeGeometry(node, geometry);
-  if (item.progress !== null) node.style.setProperty("--timeline-progress", String(item.progress));
-  if (inside) node.append(el(doc, "span", { className: `${TL}-bar-title`, text: item.title }));
+  node2.classList.toggle("is-point", geometry.point);
+  node2.classList.toggle("is-short", !geometry.point && !inside2);
+  node2.classList.toggle("is-grabbed", tl.state.pending?.id === item.id);
+  writeGeometry(node2, geometry);
+  if (item.progress !== null) node2.style.setProperty("--timeline-progress", String(item.progress));
+  if (inside2) node2.append(el(doc, "span", { className: `${TL}-bar-title`, text: item.title }));
   if (item.movable && !geometry.point) {
-    for (const name2 of ["handle-start", "handle"]) node.append(el(doc, "span", { className: `${TL}-${name2}`, attrs: { "aria-hidden": "true" } }));
+    for (const name2 of ["handle-start", "handle"]) node2.append(el(doc, "span", { className: `${TL}-${name2}`, attrs: { "aria-hidden": "true" } }));
   }
-  return node;
+  return node2;
 }
 function outsideTitle(tl, item, geometry) {
-  const node = el(tl.doc, "span", { className: `${TL}-outside`, text: item.title, attrs: { "aria-hidden": "true", "data-ui-for": item.id } });
-  node.classList.toggle("is-point", geometry.point);
-  writeGeometry(node, geometry);
-  return node;
+  const node2 = el(tl.doc, "span", { className: `${TL}-outside`, text: item.title, attrs: { "aria-hidden": "true", "data-ui-for": item.id } });
+  node2.classList.toggle("is-point", geometry.point);
+  writeGeometry(node2, geometry);
+  return node2;
 }
 var NARROW_PX = 88;
 function linkHandle(tl, item, geometry) {
-  const node = el(tl.doc, "span", { className: `${TL}-link`, attrs: { "aria-hidden": "true", "data-link-from": item.id, title: tl.labels.link } });
-  node.classList.toggle("is-point", geometry.point);
-  node.classList.toggle("is-narrow", geometry.width < NARROW_PX);
-  writeGeometry(node, geometry);
-  return node;
+  const node2 = el(tl.doc, "span", { className: `${TL}-link`, attrs: { "aria-hidden": "true", "data-link-from": item.id, title: tl.labels.link } });
+  node2.classList.toggle("is-point", geometry.point);
+  node2.classList.toggle("is-narrow", geometry.width < NARROW_PX);
+  writeGeometry(node2, geometry);
+  return node2;
 }
 function trackNode(tl, item) {
   const track = el(tl.doc, "div", { className: `${TL}-track`, attrs: { role: "gridcell", "data-group-id": item.groupId } });
   const geometry = barOf(item, tl.domain, tl.state.scale);
-  const inside = !geometry.point && geometry.width >= INSIDE_MIN_PX;
-  track.append(barNode(tl, item, geometry, inside));
+  const inside2 = !geometry.point && geometry.width >= INSIDE_MIN_PX;
+  track.append(barNode(tl, item, geometry, inside2));
   if (typeof tl.callbacks.onLink === "function") track.append(linkHandle(tl, item, geometry));
-  if (!inside) track.append(outsideTitle(tl, item, geometry));
+  if (!inside2) track.append(outsideTitle(tl, item, geometry));
   return track;
 }
 function rowNode2(tl, item) {
@@ -8009,17 +9214,17 @@ function groupSpan(tl, item) {
 function summaryNode(tl, item) {
   const span = groupSpan(tl, item);
   const words2 = (span.count === 1 ? tl.labels.summaryOne : tl.labels.summary).replace("{group}", item.group).replace("{count}", String(span.count));
-  const node = el(tl.doc, "span", { className: `${TL}-summary`, attrs: { "aria-hidden": "true", title: words2, "data-ui-for": item.groupId } });
-  node.append(el(tl.doc, "span", { className: `${TL}-summary-title`, text: words2 }));
-  writeGeometry(node, span);
-  return node;
+  const node2 = el(tl.doc, "span", { className: `${TL}-summary`, attrs: { "aria-hidden": "true", title: words2, "data-ui-for": item.groupId } });
+  node2.append(el(tl.doc, "span", { className: `${TL}-summary-title`, text: words2 }));
+  writeGeometry(node2, span);
+  return node2;
 }
 function headingTrack(tl, item) {
   const track = el(tl.doc, "div", { className: `${TL}-track`, attrs: { role: "gridcell", "aria-hidden": "true", "data-group-id": item.groupId } });
   if (item.collapsed) track.append(summaryNode(tl, item));
   return track;
 }
-function groupNode(tl, item) {
+function groupNode2(tl, item) {
   const row = el(tl.doc, "div", { className: `${TL}-group`, attrs: { role: "row", "aria-level": 1 } });
   const cell = el(tl.doc, "div", { className: `${TL}-group-cell`, attrs: { role: "gridcell" } });
   row.append(cell);
@@ -8040,7 +9245,7 @@ function rowsNode(tl, items) {
   const rows = el(tl.doc, "div", { className: `${TL}-rows`, attrs: { role: "treegrid", "aria-label": tl.root.getAttribute("aria-label") } });
   let last = null;
   for (const item of items) {
-    if (startsGroup(item, last) && item.group) rows.append(groupNode(tl, item));
+    if (startsGroup(item, last) && item.group) rows.append(groupNode2(tl, item));
     last = item;
     if (!item.collapsed) rows.append(rowNode2(tl, item));
   }
@@ -8085,17 +9290,17 @@ function revealDays(tl, left, right, { centre = false } = {}) {
 function revealRow(tl, row, { centre = false } = {}) {
   const { sheet } = tl;
   const height = sheet.clientHeight || 0;
-  const box = row?.getBoundingClientRect();
-  if (!(height > 0) || !box || !(box.height > 0)) return;
+  const box2 = row?.getBoundingClientRect();
+  if (!(height > 0) || !box2 || !(box2.height > 0)) return;
   const axis = sheet.querySelector(`.${TL}-axis`)?.getBoundingClientRect().height || 0;
   const from = sheet.scrollTop;
-  const top = box.top - sheet.getBoundingClientRect().top + from;
+  const top = box2.top - sheet.getBoundingClientRect().top + from;
   const room = height - axis;
-  if (top >= from + axis && top + box.height <= from + height) return;
-  sheet.scrollTop = Math.max(0, aim2(from, room, [top - axis, top + box.height - axis], centre));
+  if (top >= from + axis && top + box2.height <= from + height) return;
+  sheet.scrollTop = Math.max(0, aim2(from, room, [top - axis, top + box2.height - axis], centre));
 }
 function faceOf2(tl, kind, id) {
-  return Array.from(tl.sheet.querySelectorAll(`.${TL}-${kind}`)).find((node) => node.getAttribute("data-ui-id") === id) ?? null;
+  return Array.from(tl.sheet.querySelectorAll(`.${TL}-${kind}`)).find((node2) => node2.getAttribute("data-ui-id") === id) ?? null;
 }
 function revealItem(tl, id) {
   const item = tl.byId.get(id) ?? null;
@@ -8197,12 +9402,12 @@ function startDraw2(tl, face) {
   return true;
 }
 function stepped(tl, { row = false } = {}) {
-  const placed = placeCursor(tl);
-  if (!placed) return;
+  const placed2 = placeCursor(tl);
+  if (!placed2) return;
   const cursor = tl.state.cursor;
-  keepInView2(tl, placed.track);
-  const what = cursor.anchor ? spanWords(tl, placed.span) : tl.format.format(cursor.at);
-  tl.say(row ? `${groupNameOf(tl, placed.track)}: ${what}` : what);
+  keepInView2(tl, placed2.track);
+  const what = cursor.anchor ? spanWords(tl, placed2.span) : tl.format.format(cursor.at);
+  tl.say(row ? `${groupNameOf(tl, placed2.track)}: ${what}` : what);
 }
 function moveRow(tl, step) {
   const cursor = tl.state.cursor;
@@ -8220,9 +9425,9 @@ function anchorOrAdd2(tl) {
     tl.say(`${tl.labels.drawAnchor.replace("{date}", tl.format.format(cursor.at))} ${asSentence(tl.labels.hintSpanning)}`);
     return;
   }
-  const placed = placeCursor(tl);
-  if (!placed) return;
-  const { span, track } = placed;
+  const placed2 = placeCursor(tl);
+  if (!placed2) return;
+  const { span, track } = placed2;
   const group = groupNameOf(tl, track);
   end2(tl);
   tl.callbacks.onCreate({ groupId: track.getAttribute("data-group-id"), start: span.start, end: span.end });
@@ -8275,27 +9480,27 @@ function stepAt(tl, depth, reduced) {
   return Math.sign(depth) * perDay * Math.max(1, Math.round(STEP_PX / perDay));
 }
 function bindEdge(tl) {
-  const run = { point: null, onScroll: null, cancel: null };
+  const run2 = { point: null, onScroll: null, cancel: null };
   const pace = () => prefersReducedMotion() ? STEP_MS : FRAME_MS;
   const tick = () => {
-    run.cancel = null;
-    const depth = run.point ? depthAt(tl, run.point.x) : 0;
+    run2.cancel = null;
+    const depth = run2.point ? depthAt(tl, run2.point.x) : 0;
     if (depth === 0) return;
     const before = tl.sheet.scrollLeft;
     tl.sheet.scrollLeft = clamp(before + stepAt(tl, depth, prefersReducedMotion()), 0, maxScrollLeft(tl));
     if (tl.sheet.scrollLeft === before) return;
-    run.onScroll(run.point);
+    run2.onScroll(run2.point);
     tl.windowMoved();
-    run.cancel = tl.life.later(tick, pace());
+    run2.cancel = tl.life.later(tick, pace());
   };
   tl.edge = {
     follow(point, onScroll) {
-      Object.assign(run, { point, onScroll });
-      if (run.cancel === null && depthAt(tl, point.x) !== 0) run.cancel = tl.life.later(tick, pace());
+      Object.assign(run2, { point, onScroll });
+      if (run2.cancel === null && depthAt(tl, point.x) !== 0) run2.cancel = tl.life.later(tick, pace());
     },
     stop() {
-      run.cancel?.();
-      Object.assign(run, { point: null, onScroll: null, cancel: null });
+      run2.cancel?.();
+      Object.assign(run2, { point: null, onScroll: null, cancel: null });
     }
   };
 }
@@ -8439,7 +9644,7 @@ function crowdedBy(tl, bar) {
 }
 function syncMore2(tl) {
   const id = tl.state.selectedId;
-  const bar = id !== null && typeof tl.callbacks.onMenu === "function" && !tl.busy() ? bars(tl).find((node) => node.getAttribute("data-ui-id") === id) : null;
+  const bar = id !== null && typeof tl.callbacks.onMenu === "function" && !tl.busy() ? bars(tl).find((node2) => node2.getAttribute("data-ui-id") === id) : null;
   tl.crowded = null;
   for (const row of tl.sheet.querySelectorAll(`.${ROW3}.is-crowded`)) row.classList.remove("is-crowded");
   if (!bar) {
@@ -8468,8 +9673,8 @@ function pressMore2(tl, target) {
 // ui/timeline/select.js
 function paint3(tl) {
   const { selectedId } = tl.state;
-  for (const node of tl.sheet.querySelectorAll(`.${TL}-bar, .${TL}-group-label`)) {
-    markSelected(node, node.getAttribute("data-ui-id") === selectedId);
+  for (const node2 of tl.sheet.querySelectorAll(`.${TL}-bar, .${TL}-group-label`)) {
+    markSelected(node2, node2.getAttribute("data-ui-id") === selectedId);
   }
   for (const row of tl.sheet.querySelectorAll(`.${TL}-row`)) row.classList.toggle("is-current", row.getAttribute("data-row-id") === selectedId);
   syncMore2(tl);
@@ -8512,7 +9717,7 @@ function walkTime(tl, bar, event) {
   if (step === void 0) return false;
   event.preventDefault();
   const nodes = bars(tl);
-  const start3 = (node) => tl.byId.get(node.getAttribute("data-ui-id")).start.getTime();
+  const start3 = (node2) => tl.byId.get(node2.getAttribute("data-ui-id")).start.getTime();
   const ordered = [...nodes].sort((a, b) => start3(a) - start3(b) || nodes.indexOf(a) - nodes.indexOf(b));
   const next = ordered[Math.max(0, Math.min(ordered.length - 1, ordered.indexOf(bar) + step))];
   goTo(tl, next);
@@ -8603,9 +9808,9 @@ function elbowPath(a, b) {
   return `M${a.x} ${a.y} H${a.x + GAP2} V${between} H${b.x - GAP2} V${b.y} H${b.x}`;
 }
 function placeOf2(layerBox, bar) {
-  const box = bar.getBoundingClientRect();
-  const y = Math.round(box.top - layerBox.top + box.height / 2);
-  return { end: { x: Math.round(box.right - layerBox.left), y }, start: { x: Math.round(box.left - layerBox.left), y } };
+  const box2 = bar.getBoundingClientRect();
+  const y = Math.round(box2.top - layerBox.top + box2.height / 2);
+  return { end: { x: Math.round(box2.right - layerBox.left), y }, start: { x: Math.round(box2.left - layerBox.left), y } };
 }
 function pairsOf(tl, places) {
   return tl.state.items.flatMap((item) => item.depends.filter((id) => places.has(id) && places.has(item.id)).map((id) => [id, item.id]));
@@ -8639,12 +9844,12 @@ function light(tl, id) {
   for (const bar of bars(tl)) bar.classList.toggle("is-drop-target", bar.getAttribute("data-ui-id") === id);
 }
 function drawDraft(tl, linking, point) {
-  const box = tl.links.getBoundingClientRect();
-  linking.draft.setAttribute("d", `M${linking.from.x} ${linking.from.y} L${Math.round(point.x - box.left)} ${Math.round(point.y - box.top)}`);
+  const box2 = tl.links.getBoundingClientRect();
+  linking.draft.setAttribute("d", `M${linking.from.x} ${linking.from.y} L${Math.round(point.x - box2.left)} ${Math.round(point.y - box2.top)}`);
 }
 function startLink(tl, handle) {
   const fromId = handle.getAttribute("data-link-from");
-  const bar = bars(tl).find((node) => node.getAttribute("data-ui-id") === fromId);
+  const bar = bars(tl).find((node2) => node2.getAttribute("data-ui-id") === fromId);
   const from = placeOf2(tl.links.getBoundingClientRect(), bar).end;
   const draft = svg(tl.doc, "path", { class: `${TL}-draft-link`, d: `M${from.x} ${from.y}` });
   tl.links.append(draft);
@@ -8748,8 +9953,8 @@ function notePlace(tl) {
   if (tl.domain && hasBox(tl)) tl.held = placeNow(tl);
 }
 function visibleStart(tl) {
-  const place2 = tl.asked ?? (hasBox(tl) ? placeNow(tl) : tl.held);
-  return place2 && { date: new Date(place2.date.getTime()), top: place2.top ?? tl.sheet.scrollTop };
+  const place5 = tl.asked ?? (hasBox(tl) ? placeNow(tl) : tl.held);
+  return place5 && { date: new Date(place5.date.getTime()), top: place5.top ?? tl.sheet.scrollTop };
 }
 function scrollToDate(tl, date, top) {
   const at = toDate(date);
@@ -8766,9 +9971,9 @@ function placeToKeep(tl) {
   reachTo(tl, asked.date);
   return asked;
 }
-function putPlace(tl, place2) {
-  tl.sheet.scrollLeft = Math.max(0, xOf(place2.date, tl.domain, tl.state.scale));
-  if (place2.top !== null) tl.sheet.scrollTop = place2.top;
+function putPlace(tl, place5) {
+  tl.sheet.scrollLeft = Math.max(0, xOf(place5.date, tl.domain, tl.state.scale));
+  if (place5.top !== null) tl.sheet.scrollTop = place5.top;
 }
 function drawIfBack(tl) {
   if (!tl.life.dead && tl.away && hasBox(tl) && !tl.busy()) tl.render();
@@ -8948,7 +10153,7 @@ function bindZoom(tl) {
 // ui/timeline/interact.js
 function writeTabStops2(tl) {
   const nodes = bars(tl);
-  const barOf2 = (id) => nodes.find((node) => node.getAttribute("data-ui-id") === id);
+  const barOf2 = (id) => nodes.find((node2) => node2.getAttribute("data-ui-id") === id);
   const current = barOf2(tl.state.focusId) ?? barOf2(tl.state.selectedId) ?? nodes[0] ?? null;
   tl.state.focusId = current?.getAttribute("data-ui-id") ?? null;
   setTabStop(nodes, current);
@@ -9070,10 +10275,10 @@ function writeScales(tl) {
       onClick: () => tl.setScale(scale)
     })));
   }
-  for (const node of tl.scaleGroup.children) {
-    const scale = node.getAttribute("data-scale");
-    writeText(node.firstChild, tl.labels[scale]);
-    node.setAttribute("aria-pressed", String(scale === tl.state.scale));
+  for (const node2 of tl.scaleGroup.children) {
+    const scale = node2.getAttribute("data-scale");
+    writeText(node2.firstChild, tl.labels[scale]);
+    node2.setAttribute("aria-pressed", String(scale === tl.state.scale));
   }
 }
 function heldFocus2(tl) {
@@ -9087,7 +10292,7 @@ function heldFocus2(tl) {
 }
 function headingOf(tl, groupId) {
   if (groupId === null) return null;
-  return Array.from(tl.sheet.querySelectorAll(`.${TL}-group-label`)).find((node) => node.getAttribute("data-ui-id") === groupId) ?? null;
+  return Array.from(tl.sheet.querySelectorAll(`.${TL}-group-label`)).find((node2) => node2.getAttribute("data-ui-id") === groupId) ?? null;
 }
 function drawnItems(state) {
   const { pending } = state;
@@ -9246,6 +10451,574 @@ function createTimeline(host, callbacks = {}) {
   };
 }
 
+// ui/graph/geometry.js
+var MIND_SPACE = { root: 76, level: 48, branch: 26, gap: 10, widths: [3.5, 2.5, 2] };
+function mindHeight(ids, bands, gap) {
+  return ids.reduce((sum, id) => sum + bands.get(id), 0) + gap * Math.max(0, ids.length - 1);
+}
+function visit(ids, tree, see) {
+  const pending = ids.map((id) => [id, 1]).reverse();
+  while (pending.length) {
+    const [id, depth] = pending.pop();
+    see(id, depth);
+    const children = tree.get(id) ?? [];
+    for (let i = children.length - 1; i >= 0; i--) pending.push([children[i], depth + 1]);
+  }
+}
+function mindBands(tree, looks, centre, space = MIND_SPACE) {
+  const order = [];
+  visit(tree.get(centre) ?? [], tree, (id) => order.push(id));
+  const bands = /* @__PURE__ */ new Map();
+  for (const id of order.reverse()) {
+    bands.set(id, Math.max(looks.get(id).h, mindHeight(tree.get(id) ?? [], bands, space.gap)));
+  }
+  return bands;
+}
+function mindSplit(mains, bands) {
+  const total = mains.reduce((sum, id) => sum + bands.get(id), 0);
+  let [best, right, run2] = [Infinity, 0, 0];
+  for (let k = 0; k <= mains.length; k += 1) {
+    const off = Math.abs(2 * run2 - total);
+    if (off <= best) [best, right] = [off, k];
+    run2 += k < mains.length ? bands.get(mains[k]) : 0;
+  }
+  return right;
+}
+function mindPlan(ids, tree, looks, bands, space = MIND_SPACE) {
+  const widths = [0];
+  visit(ids, tree, (id, depth) => {
+    widths[depth] = Math.max(widths[depth] ?? 0, looks.get(id).w);
+  });
+  const offsets = [0, space.root];
+  for (let d = 1; d < widths.length - 1; d++) offsets.push(offsets[d] + widths[d] + space.level);
+  const reach2 = ids.length ? offsets[widths.length - 1] + widths.at(-1) : 0;
+  return { ids, offsets, reach: reach2, height: mindHeight(ids, bands, space.branch) };
+}
+function mindStack(ids, top, depth, side) {
+  const { looks, bands, tree, offsets, at, edge, sign, space = MIND_SPACE } = side;
+  const nextY = [];
+  nextY[depth] = top;
+  visit(ids, tree, (id, level) => {
+    const d = level + depth - 1;
+    const { w, h } = looks.get(id);
+    const middle3 = nextY[d] + bands.get(id) / 2;
+    const inner = edge + sign * offsets[d];
+    at.set(id, { x: sign > 0 ? inner : inner - w, y: middle3 - h / 2, w, h, depth: d, sign });
+    nextY[d + 1] = middle3 - mindHeight(tree.get(id) ?? [], bands, space.gap) / 2;
+    nextY[d] += bands.get(id) + (d === 1 ? space.branch : space.gap);
+  });
+}
+function mindLayout(centre, mains, tree, looks, bothSides = true, space = MIND_SPACE) {
+  const bands = mindBands(tree, looks, centre, space);
+  const k = bothSides ? mindSplit(mains, bands) : mains.length;
+  const right = mindPlan(mains.slice(0, k), tree, looks, bands, space);
+  const left = mindPlan(mains.slice(k).reverse(), tree, looks, bands, space);
+  const root = looks.get(centre);
+  const tall = Math.max(root.h, right.height, left.height);
+  const at = /* @__PURE__ */ new Map([[centre, { x: left.reach, y: (tall - root.h) / 2, w: root.w, h: root.h, depth: 0, sign: 0 }]]);
+  for (const [plan, sign, edge] of [[right, 1, left.reach + root.w], [left, -1, left.reach]]) {
+    mindStack(plan.ids, (tall - plan.height) / 2, 1, { tree, looks, bands, at, sign, edge, space, offsets: plan.offsets });
+  }
+  return at;
+}
+function mindTones(mains, tree) {
+  const tones = /* @__PURE__ */ new Map();
+  mains.forEach((id, k) => visit([id], tree, (kid) => tones.set(kid, k)));
+  return tones;
+}
+function mindCurve([x0, y0], [x1, y1]) {
+  const mid = (x0 + x1) / 2;
+  const at = (t) => {
+    const [a, b, c, d] = [(1 - t) ** 3, 3 * (1 - t) ** 2 * t, 3 * (1 - t) * t ** 2, t ** 3];
+    return [Math.round((a * x0 + (b + c) * mid + d * x1) * 10) / 10, Math.round(((a + b) * y0 + (c + d) * y1) * 10) / 10];
+  };
+  return Array.from({ length: 17 }, (_, k) => at(k / 16));
+}
+function mindRim(root, [, ty], sign) {
+  const [cx, cy, a, b] = [root.x + root.w / 2, root.y + root.h / 2, root.w / 2, root.h / 2];
+  const dy = Math.max(-b * 0.6, Math.min(b * 0.6, (ty - cy) * 0.3));
+  return [cx + sign * a * Math.sqrt(1 - (dy / b) ** 2), cy + dy];
+}
+function mindTaper(points, widthAt) {
+  const normal = (k) => {
+    const [a, b] = [points[Math.max(0, k - 1)], points[Math.min(points.length - 1, k + 1)]];
+    const l = Math.hypot(b[0] - a[0], b[1] - a[1]) || 1;
+    return [-(b[1] - a[1]) / l, (b[0] - a[0]) / l];
+  };
+  const side = (sign) => points.map(([x, y], k) => {
+    const [nx, ny] = normal(k);
+    const half = sign * widthAt(k) / 2;
+    return [Math.round((x + nx * half) * 10) / 10, Math.round((y + ny * half) * 10) / 10];
+  });
+  return [...side(1), ...side(-1).reverse()];
+}
+
+// ui/graph/organic.js
+var SPACE = { root: 88, level: 72, branch: 26, gap: 20 };
+function organicMetrics(g) {
+  const view = g.doc.defaultView;
+  const scale = (parseFloat(view?.getComputedStyle?.(g.doc.documentElement).fontSize) || 16) / 16;
+  const family = view?.getComputedStyle?.(g.nodeLayer).fontFamily || "sans-serif";
+  const coarse = view?.matchMedia?.("(pointer: coarse)").matches;
+  const key = [scale, family, coarse, g.doc.fonts?.status].join(":");
+  if (g.metrics?.key === key && g.metrics.session === g.sessionKey) return g.metrics;
+  const ctx = g.doc.createElement("canvas").getContext?.("2d");
+  const widths = /* @__PURE__ */ new Map();
+  function width(text2, px, weight) {
+    const font = weight + " " + px * scale + "px " + family;
+    const id = font + ":" + text2;
+    if (widths.has(id)) return widths.get(id);
+    if (!ctx) return text2.length * px * 0.55 * scale;
+    ctx.font = font;
+    const measured = ctx.measureText(text2).width;
+    if (widths.size >= 24e3) widths.clear();
+    widths.set(id, measured);
+    return measured;
+  }
+  g.metrics = { key, session: g.sessionKey, width, scale, coarse };
+  return g.metrics;
+}
+function wrap(text2, limit, measure3) {
+  const length = measure3(text2);
+  if (length <= limit) return { width: length, lines: 1 };
+  let best = Infinity;
+  if (length < 2.6 * limit) {
+    const middle3 = Math.floor(text2.length / 2);
+    for (const i of [text2.lastIndexOf(" ", middle3), text2.indexOf(" ", middle3)]) {
+      if (i > 0) best = Math.min(best, Math.max(measure3(text2.slice(0, i)), measure3(text2.slice(i + 1))));
+    }
+  }
+  return { width: best < 1.3 * limit ? best : limit, lines: 2 };
+}
+function organicSize(node2, shape, depth, count, compact, metrics = {}) {
+  const { scale = 1, coarse, width = (text2, px2) => text2.length * px2 * 0.55 } = metrics;
+  const title = (node2.icon ? node2.icon + " " : "") + String(node2.label ?? node2.id);
+  const px = depth === 0 ? 20 : depth === 1 ? 17 : 15;
+  const limit = (depth === 0 ? 248 : depth === 1 ? 202 : 176) * scale;
+  const step = coarse ? 55 : 32;
+  const toggle2 = (n) => n ? Math.max(step, 22 + width(String(n), 14, 500)) + 5 : 0;
+  const time = !compact && node2.time ? Math.min(116 * scale, width(node2.time.text, 14, 500) + 6) : 0;
+  const cues = toggle2(count) + toggle2(node2.activityCount) + time;
+  const status = !compact && (node2.status || node2.priority) ? 14 : 0;
+  const padding = depth === 0 || shape === "ellipse" ? 48 : 24;
+  const measure3 = (text2) => width(text2, px, depth <= 1 || node2.emphasis ? 600 : 500) + 3;
+  const label = wrap(title.slice(0, 512), Math.max(limit, cues + status), measure3);
+  const w = Math.max(depth ? 88 : 160, Math.max(label.width + (cues ? 0 : status), cues + status) + padding);
+  const row = cues ? Math.max(22, 16 * scale) + 3 : 0;
+  const h = label.lines * px * scale * 1.25 + row + (depth ? compact ? 11 : 16 : 24);
+  return { w: Math.ceil(w), h: Math.max(coarse ? 55 : 44, Math.ceil(h)), shape };
+}
+function sector(kind) {
+  if (kind === "related") return { sign: -1, lane: 0 };
+  if (kind === "needed-by") return { sign: -1, lane: 2 };
+  if (kind === "depends-on") return { sign: 1, lane: 2 };
+  if (kind === "parent") return { sign: -1, lane: 1 };
+  if (kind === "child") return { sign: 1, lane: 1 };
+}
+function partition(mains, bands, prior, sectors) {
+  const split2 = mindSplit(mains, bands);
+  const peers = sectors && mains.every((id) => sectors.get(id) === "related");
+  const side = peers && prior?.get(mains[0])?.sign;
+  const regroup = side && mains.length > 1 && mains.every((id) => prior.get(id)?.sign === side);
+  if (peers) sectors = null;
+  const right = [[], [], []], left = [[], [], []], used = /* @__PURE__ */ new Set(), sides2 = /* @__PURE__ */ new Map();
+  let balance = 0, next = 0;
+  for (const [i, id] of mains.entries()) {
+    const old = prior?.get(id);
+    if (old?.depth !== 1) continue;
+    const sign = regroup ? i < split2 ? 1 : -1 : sector(sectors?.get(id))?.sign ?? old.sign;
+    sides2.set(id, { sign, branch: old.branch });
+    used.add(old.branch);
+    balance += sign * (bands.get(id) + SPACE.branch);
+  }
+  const initial = !sectors && !sides2.size;
+  for (const [i, id] of mains.entries()) {
+    const target = sector(sectors?.get(id));
+    if (!sides2.has(id)) {
+      const sign = target?.sign ?? ((initial ? i < split2 : balance <= 0) ? 1 : -1);
+      while (used.has(next)) next++;
+      sides2.set(id, { sign, branch: next++ });
+      balance += sign * (bands.get(id) + SPACE.branch);
+    }
+    (sides2.get(id).sign > 0 ? right : left)[target?.lane ?? 1].push(id);
+  }
+  return { right: right.flat(), left: sectors ? left.flat() : left.flat().reverse(), sides: sides2 };
+}
+function prepend(line, width, y) {
+  const span = { width, dy: y, next: line?.first };
+  if (!line) return { first: span, last: span, end: y };
+  line.first.dy -= y;
+  line.first = span;
+  return line;
+}
+function shift2(line, dy) {
+  line.first.dy += dy;
+  line.end += dy;
+}
+function append(line, tail, first, y, offset) {
+  first.dy = y + offset - line.end;
+  line.last.next = first;
+  line.last = tail.last;
+  line.end = tail.end + offset;
+}
+function pack(group, next, gap) {
+  let a = group.bottom.first, b = next.top.first;
+  let above = a.dy, below = b.dy, drop = -Infinity;
+  while (a && b) {
+    drop = Math.max(drop, above - below + gap);
+    const width = Math.min(a.width, b.width);
+    a.width -= width;
+    b.width -= width;
+    if (!a.width) {
+      a = a.next;
+      above += a?.dy ?? 0;
+    }
+    if (!b.width) {
+      b = b.next;
+      below += b?.dy ?? 0;
+    }
+  }
+  shift2(next.bottom, drop);
+  if (a) append(next.bottom, group.bottom, a, above, 0);
+  if (b) append(group.top, next.top, b, below, drop);
+  group.bottom = next.bottom;
+  return drop;
+}
+function fan(ids, contours, offsets, main, outlet = 0) {
+  if (!ids.length) return null;
+  const reach2 = main ? SPACE.root : SPACE.level;
+  const gap = main ? SPACE.branch : SPACE.gap;
+  const height = ids.reduce((h, id) => h + gap + 2 * contours.get(id).bottom.first.dy, -gap);
+  const bow = Math.min(144, Math.max(0, (height - 265) / 4));
+  let group, drop = 0;
+  for (const [index, id] of ids.entries()) {
+    const next = contours.get(id);
+    const t = ids.length < 3 ? 1 : 2 * index / (ids.length - 1) - 1;
+    const arc = Math.round(24 * (1 - t * t) + bow * (1 - 0.72 * t * t));
+    next.top.first.width += arc;
+    next.bottom.first.width += arc;
+    if (group) drop = pack(group, next, gap);
+    else group = next;
+    offsets.set(id, { x: reach2 + arc, y: drop });
+    contours.delete(id);
+  }
+  const middle3 = drop / 2;
+  for (const id of ids) offsets.get(id).y -= middle3;
+  shift2(group.top, -middle3);
+  shift2(group.bottom, -middle3);
+  group.top = prepend(group.top, reach2, group.top.first.dy);
+  group.bottom = prepend(group.bottom, reach2, Math.max(outlet, group.bottom.first.dy));
+  return group;
+}
+function outlines(centre, tree, sizes, offsets) {
+  const queue = [centre], contours = /* @__PURE__ */ new Map();
+  for (const parent of queue) for (const child of tree.get(parent)) queue.push(child);
+  for (let i = queue.length - 1; i > 0; i--) {
+    const id = queue[i], { w, h } = sizes.get(id);
+    const group = fan(tree.get(id), contours, offsets, false, h / 2);
+    const top = prepend(group?.top, w, -h / 2);
+    const bottom = prepend(group?.bottom, w, h / 2);
+    contours.set(id, { top, bottom });
+  }
+  return contours;
+}
+function organicLayout({ centre, tree, sizes, sectors }, prior) {
+  const bands = mindBands(tree, sizes, centre, SPACE);
+  const { right, left, sides: sides2 } = partition(tree.get(centre), bands, prior, sectors);
+  const offsets = /* @__PURE__ */ new Map();
+  const contours = outlines(centre, tree, sizes, offsets);
+  fan(right, contours, offsets, true);
+  fan(left, contours, offsets, true);
+  const root = { x: 0, y: 0, ...sizes.get(centre), sign: 0 };
+  const at = /* @__PURE__ */ new Map([[centre, root]]);
+  for (const [source, parent] of at) for (const id of tree.get(source)) {
+    const { w, h } = sizes.get(id);
+    const { sign, branch } = parent === root ? sides2.get(id) : parent;
+    const offset = offsets.get(id);
+    const x = parent.x + (sign > 0 ? parent.w + offset.x : -w - offset.x);
+    const y = parent.y + (parent.h - h) / 2 + offset.y;
+    at.set(id, { x, y, w, h, sign, branch });
+  }
+  return at;
+}
+function occupied() {
+  const cells = /* @__PURE__ */ new Map();
+  const gap = SPACE.gap;
+  function* keys(box2) {
+    const right = Math.floor((box2.x + box2.width + gap) / 256);
+    const bottom = Math.floor((box2.y + box2.height + gap) / 128);
+    for (let x = Math.floor(box2.x / 256); x <= right; x++) {
+      for (let y = Math.floor(box2.y / 128); y <= bottom; y++) yield x + ":" + y;
+    }
+  }
+  function add(box2) {
+    for (const key of keys(box2)) {
+      if (!cells.has(key)) cells.set(key, []);
+      cells.get(key).push(box2);
+    }
+  }
+  function hit(box2) {
+    const overlaps2 = (b) => b.x < box2.x + box2.width + gap && box2.x < b.x + b.width + gap && b.y < box2.y + box2.height + gap && box2.y < b.y + b.height + gap;
+    for (const key of keys(box2)) {
+      const other = cells.get(key)?.find(overlaps2);
+      if (other) return other;
+    }
+  }
+  return { add, hit };
+}
+function clearPins(cache, positions) {
+  const room = occupied(), shifts = /* @__PURE__ */ new Map();
+  if (cache.center) room.add(cache.center);
+  for (const [id, box2] of positions) if (box2 !== cache.base.get(id)) room.add(box2);
+  for (const [id, base] of cache.base) {
+    let box2 = positions.get(id);
+    if (box2 === base) {
+      const shift3 = shifts.get(id);
+      if (shift3) box2 = { ...base, x: base.x + shift3.x, y: base.y + shift3.y };
+      for (let hit = room.hit(box2); hit; hit = room.hit(box2)) box2 = { ...box2, y: hit.y + hit.height + SPACE.gap };
+      room.add(box2);
+      positions.set(id, box2);
+    }
+    if (box2 === base) continue;
+    const move3 = { x: box2.x - base.x, y: box2.y - base.y };
+    for (const child of cache.tree.get(id)) shifts.set(child, move3);
+  }
+}
+
+// ui/graph/strategies.js
+var CENTER = /* @__PURE__ */ Symbol("scope");
+var TWO_PI = Math.PI * 2;
+var GOLDEN = Math.PI * (3 - Math.sqrt(5));
+var SPACE2 = { root: 84, level: 60, branch: 32, gap: 18 };
+var SHAPES = ["plain", "round", "box", "ellipse"];
+function shapeOf(node2, depth, state) {
+  if (SHAPES.includes(node2.shape)) return node2.shape;
+  const shape = state.appearance?.shape;
+  if (SHAPES.includes(shape)) return shape;
+  if (!depth && ["organic", "radial"].includes(state.layout)) return "ellipse";
+  return state.layout === "organic" ? "plain" : "round";
+}
+function dimension(value, fallback, low, high) {
+  return Number.isFinite(value) && value > 0 ? Math.max(low, Math.min(value, high)) : fallback;
+}
+function sizeOf(node2, depth, state) {
+  const shape = shapeOf(node2, depth, state);
+  const compact = state.appearance?.density === "compact";
+  const letters = Math.min(36, String(node2.label ?? node2.id).length);
+  const room = (node2.icon ? 24 : 0) + (shape === "ellipse" ? 72 : 38);
+  const line = Math.round(letters * (depth === 0 ? 9 : 7.7)) + room;
+  const meta = node2.time || node2.priority || node2.status || node2.childCount;
+  const minimum = !depth ? 186 : compact || !meta ? 120 : node2.time ? 210 : 168;
+  const w = dimension(node2.width, Math.max(minimum, Math.min(278, line)), 64, 1024);
+  const extra = shape === "ellipse" ? 16 : 0;
+  const h = dimension(node2.height, (compact ? 56 : 68) + extra, 44, 512);
+  return { w, h, shape };
+}
+var radiusOf = (item) => Math.hypot(item.w, item.h) / 2 + 12;
+function weightsOf(centre, tree) {
+  const walk = [centre];
+  for (const id of walk) for (const child of tree.get(id)) walk.push(child);
+  const weights = /* @__PURE__ */ new Map();
+  for (const id of walk.reverse()) {
+    const sum = tree.get(id).reduce((n, kid) => n + weights.get(kid), 0);
+    weights.set(id, sum || 1);
+  }
+  return weights;
+}
+function nextRing(parent, arc, footprint) {
+  const clearance = footprint / Math.sin(Math.min(Math.PI, arc) / 2);
+  return Math.max(parent.outer + footprint + 20, clearance);
+}
+function radial(centre, tree, sizes) {
+  const weights = weightsOf(centre, tree);
+  const at = /* @__PURE__ */ new Map();
+  const root = sizes.get(centre);
+  at.set(centre, { x: -root.w / 2, y: -root.h / 2, depth: 0, start: -Math.PI / 2, arc: TWO_PI, outer: radiusOf(root) });
+  for (const [parent, sector2] of at) {
+    let start3 = sector2.start;
+    for (const id of tree.get(parent)) {
+      const size = sizes.get(id);
+      const arc = sector2.arc * (weights.get(id) / weights.get(parent));
+      const angle = start3 + arc / 2;
+      const footprint = radiusOf(size);
+      const radius = nextRing(sector2, arc, footprint);
+      const x = Math.cos(angle) * radius - size.w / 2;
+      const y = Math.sin(angle) * radius - size.h / 2;
+      at.set(id, { x, y, start: start3, arc, outer: radius + footprint, depth: sector2.depth + 1 });
+      start3 += arc;
+    }
+  }
+  return at;
+}
+function network(sizes, edges2) {
+  const degree = /* @__PURE__ */ new Map();
+  for (const edge of edges2) {
+    degree.set(edge.from, (degree.get(edge.from) ?? 0) + 1);
+    degree.set(edge.to, (degree.get(edge.to) ?? 0) + 1);
+  }
+  if (sizes.has(CENTER)) degree.set(CENTER, Infinity);
+  const ids = [...sizes.keys()].sort((a, b) => (degree.get(b) || 0) - (degree.get(a) || 0) || (a < b ? -1 : 1));
+  const pitch = { x: 0, y: 0 };
+  for (const { w, h } of sizes.values()) {
+    pitch.x = Math.max(pitch.x, w + 32);
+    pitch.y = Math.max(pitch.y, h + 36);
+  }
+  const at = /* @__PURE__ */ new Map();
+  ids.forEach((id, index) => {
+    const { w, h } = sizes.get(id);
+    const radius = index ? Math.sqrt(index + 0.5) * 1.2 : 0;
+    const angle = index * GOLDEN;
+    const x = Math.cos(angle) * radius * pitch.x - w / 2;
+    const y = Math.sin(angle) * radius * pitch.y - h / 2;
+    at.set(id, { x, y });
+  });
+  return at;
+}
+function branchMap(map2, state, last) {
+  const { centre, tree, sizes } = map2;
+  if (map2.live) {
+    const same2 = last?.live && last.centre === centre && Boolean(last.inward) === Boolean(map2.inward);
+    return organicLayout(map2, same2 ? last.base : null);
+  }
+  if (state.layout === "radial") return radial(centre, tree, sizes);
+  if (state.layout === "network") return network(sizes, state.edges);
+  const organic = state.layout === "organic";
+  const vertical = !organic && state.orientation === "vertical";
+  const looks = vertical ? new Map([...sizes].map(([id, { w, h }]) => [id, { w: h, h: w }])) : sizes;
+  const at = mindLayout(centre, tree.get(centre), tree, looks, organic, SPACE2);
+  if (vertical) for (const box2 of at.values()) [box2.x, box2.y] = [box2.y, box2.x];
+  return at;
+}
+function adjacency(state) {
+  const around = new Map(state.nodes.map(({ id }) => [id, /* @__PURE__ */ new Map()]));
+  for (const { from, to, kind } of state.edges) {
+    const a = around.get(from), b = around.get(to);
+    if (!a.has(to) || kind === "parent") a.set(to, kind === "parent" ? "child" : kind);
+    if (!b.has(from) || kind === "parent") b.set(from, kind === "depends-on" ? "needed-by" : kind);
+  }
+  return around;
+}
+function aroundSubject(forest, state) {
+  const centre = state.subjectId;
+  const around = adjacency(state);
+  const tree = new Map(state.nodes.map(({ id }) => [id, []]));
+  const levels = /* @__PURE__ */ new Map([[centre, 0]]), inward = /* @__PURE__ */ new Map(), sectors = /* @__PURE__ */ new Map();
+  function place5(from, to, kind) {
+    tree.get(from).push(to);
+    levels.set(to, levels.get(from) + 1);
+    if (kind) inward.set(to, from);
+    if (kind && from === centre) sectors.set(to, kind);
+  }
+  function walk(start3) {
+    const queue = [start3];
+    for (const id of queue) for (const [next, kind] of around.get(id)) {
+      if (levels.has(next)) continue;
+      place5(id, next, kind);
+      queue.push(next);
+    }
+  }
+  walk(centre);
+  for (const root of forest.roots) {
+    if (levels.has(root)) continue;
+    place5(centre, root);
+    walk(root);
+  }
+  return { centre, tree, levels, inward, sectors };
+}
+function hierarchy(forest, state, rows, live) {
+  if (live && forest.children.has(state.subjectId)) return aroundSubject(forest, state);
+  const neutral = forest.roots.length > 1;
+  const centre = neutral ? CENTER : forest.roots[0];
+  const tree = neutral ? new Map(forest.children).set(CENTER, forest.roots) : forest.children;
+  const levels = new Map(rows.map((row) => [row.id, row.level - (neutral ? 0 : 1)]));
+  if (neutral) levels.set(CENTER, 0);
+  return { centre, tree, levels };
+}
+function measure2(forest, state, rows, metrics) {
+  const live = Boolean(state.organicEditing && state.layout === "organic");
+  const shape = hierarchy(forest, state, rows, live);
+  const sizes = /* @__PURE__ */ new Map();
+  if (shape.centre === CENTER) {
+    const w = Math.min(256, Math.max(144, String(state.centerLabel ?? "").length * 8 + 58));
+    sizes.set(CENTER, live ? organicSize({ label: state.centerLabel ?? metrics?.title ?? "" }, "ellipse", 0, 0, false, metrics) : { w, h: 66, shape: "ellipse" });
+  }
+  for (const node2 of state.nodes) {
+    const depth = shape.levels.get(node2.id);
+    if (!live) {
+      sizes.set(node2.id, sizeOf(node2, depth, state));
+      continue;
+    }
+    const count = node2.childCount ?? forest.children.get(node2.id).length;
+    const size = organicSize(node2, shapeOf(node2, depth, state), depth, count, state.appearance?.density === "compact", metrics);
+    sizes.set(node2.id, { shape: size.shape, w: dimension(node2.width, size.w, 64, 1024), h: dimension(node2.height, size.h, 44, 512) });
+  }
+  return { ...shape, sizes, live };
+}
+function reusable(last, map2, state) {
+  if (!last || last.live !== map2.live || last.layout !== state.layout || last.orientation !== state.orientation) return false;
+  if (last.sizes.size !== map2.sizes.size || last.centre !== map2.centre) return false;
+  if (Boolean(last.inward) !== Boolean(map2.inward)) return false;
+  const order = last.sizes.keys();
+  for (const [id, size] of map2.sizes) {
+    if (order.next().value !== id) return false;
+    if (map2.sectors?.get(id) !== last.sectors?.get(id)) return false;
+    const old = last.sizes.get(id);
+    if (old.w !== size.w || old.h !== size.h || old.shape !== size.shape) return false;
+    const children = last.tree.get(id), next = map2.tree.get(id);
+    if (children.length !== next.length || children.some((kid, i) => next[i] !== kid)) return false;
+  }
+  if (state.layout !== "network") return true;
+  return state.edges.length === last.edges.length && state.edges.every((edge, i) => edge.from === last.edges[i].from && edge.to === last.edges[i].to);
+}
+function measuredLayout(map2, state, last) {
+  const { tree, sizes, centre, levels } = map2;
+  const base = /* @__PURE__ */ new Map();
+  const at = branchMap(map2, state, last);
+  const tones = map2.live ? null : mindTones(tree.get(centre), tree);
+  const origin2 = at.get(centre);
+  let center = null;
+  for (const [id, { x, y, sign, branch }] of at) {
+    const { w, h, shape } = sizes.get(id);
+    const box2 = { x: x - origin2.x, y: y - origin2.y, width: w, height: h, depth: levels.get(id), shape, sign, branch: branch ?? tones?.get(id) };
+    if (id === CENTER) center = box2;
+    else base.set(id, box2);
+  }
+  return {
+    centre,
+    tree,
+    sizes,
+    center,
+    base,
+    inward: map2.inward,
+    sectors: map2.sectors,
+    live: map2.live,
+    layout: state.layout,
+    orientation: state.orientation,
+    edges: state.layout === "network" ? state.edges.map(({ from, to }) => ({ from, to })) : []
+  };
+}
+function placed(point, value) {
+  if (!Number.isFinite(value?.x) || !Number.isFinite(value?.y)) return point;
+  if (Math.max(Math.abs(value.x), Math.abs(value.y)) > 1e7) return point;
+  return { ...point, x: value.x, y: value.y };
+}
+function arrangeGraph(forest, state, rows, last, metrics) {
+  if (state.nodes.length === 0) return { positions: /* @__PURE__ */ new Map(), center: null };
+  const map2 = measure2(forest, state, rows, metrics);
+  const cache = reusable(last, map2, state) ? last : measuredLayout(map2, state, last);
+  const positions = new Map(cache.base);
+  const overrides = state.placements;
+  let pinned = false;
+  if (overrides) for (const [id, box2] of positions) {
+    if (!Object.hasOwn(overrides, id)) continue;
+    const next = placed(box2, overrides[id]);
+    positions.set(id, next);
+    pinned ||= next !== box2;
+  }
+  if (pinned && cache.live) clearPins(cache, positions);
+  return { cache, positions, center: cache.center };
+}
+
 // ui/graph/layout.js
 var NODE_WIDTH = 208;
 var NODE_HEIGHT = 68;
@@ -9259,28 +11032,39 @@ function timeOf(time) {
   if (!time || typeof time !== "object" || !time.text) return null;
   return { iso: text(time.iso), text: String(time.text), title: text(time.title ?? time.iso) };
 }
-function nodeOf(node, ids) {
-  const id = node?.id;
+function nodeOf(node2, ids) {
+  const id = node2?.id;
   if (typeof id !== "string" || id.trim() === "" || ids.has(id)) throw new TypeError(`Invalid or duplicate graph node id: ${String(id)}`);
   ids.add(id);
-  const count = Number(node.childCount);
+  const count = Number(node2.childCount);
+  const activities = Number(node2.activityCount);
+  const activityCount = Number.isSafeInteger(activities) && activities > 0 ? activities : 0;
   return {
     id,
-    label: text(node.label ?? id),
-    detail: text(node.detail),
-    status: text(node.status),
-    tone: text(node.tone),
-    time: timeOf(node.time),
-    childCount: Number.isInteger(count) && count > 0 ? count : null,
-    collapsed: Boolean(node.collapsed)
+    label: text(node2.label ?? id),
+    detail: text(node2.detail),
+    status: text(node2.status),
+    tone: text(node2.tone),
+    icon: text(node2.icon).slice(0, 32),
+    priority: text(node2.priority).slice(0, 48),
+    match: typeof node2.match === "boolean" ? node2.match : void 0,
+    shape: text(node2.shape),
+    emphasis: Boolean(node2.emphasis),
+    width: node2.width,
+    height: node2.height,
+    capabilities: node2.capabilities && typeof node2.capabilities === "object" ? { ...node2.capabilities } : {},
+    ...activityCount ? { activityCount, activitiesOpen: Boolean(node2.activitiesOpen) } : {},
+    time: timeOf(node2.time),
+    childCount: Number.isInteger(count) && count > 0 ? count : activityCount ? 0 : null,
+    collapsed: Boolean(node2.collapsed)
   };
 }
-function normalizeGraph(nodes, edges) {
-  if (!Array.isArray(nodes) || !Array.isArray(edges)) throw new TypeError("Graph nodes and edges must be arrays");
+function normalizeGraph(nodes, edges2) {
+  if (!Array.isArray(nodes) || !Array.isArray(edges2)) throw new TypeError("Graph nodes and edges must be arrays");
   const ids = /* @__PURE__ */ new Set();
-  const clean = nodes.map((node) => nodeOf(node, ids));
+  const clean = nodes.map((node2) => nodeOf(node2, ids));
   const links = [];
-  edges.forEach((edge, index) => {
+  edges2.forEach((edge, index) => {
     if (!ids.has(edge?.from) || !ids.has(edge?.to) || edge.from === edge.to) return;
     const kind = EDGE_KINDS.includes(edge.kind) ? edge.kind : "related";
     links.push({ id: String(edge.id ?? `${edge.from}->${edge.to}#${index}`), from: edge.from, to: edge.to, kind, label: text(edge.label) });
@@ -9288,12 +11072,15 @@ function normalizeGraph(nodes, edges) {
   return { nodes: clean, edges: links };
 }
 function cutLoops(nodes, parent) {
-  const order = new Map(nodes.map((node, index) => [node.id, index]));
-  for (const node of nodes) {
+  const order = new Map(nodes.map((node2, index) => [node2.id, index]));
+  const checked2 = /* @__PURE__ */ new Set();
+  for (const node2 of nodes) {
+    if (checked2.has(node2.id)) continue;
     const path = [];
     const seen = /* @__PURE__ */ new Set();
-    let at = node.id;
-    while (parent.has(at) && !seen.has(at)) {
+    let at = node2.id;
+    while (parent.has(at) && !checked2.has(at)) {
+      checked2.add(at);
       seen.add(at);
       path.push(at);
       at = parent.get(at);
@@ -9303,54 +11090,65 @@ function cutLoops(nodes, parent) {
     parent.delete(loop.reduce((first, id) => order.get(id) < order.get(first) ? id : first));
   }
 }
-function forestOf2(nodes, edges) {
+function forestOf2(nodes, edges2) {
   const parent = /* @__PURE__ */ new Map();
-  for (const edge of edges) if (edge.kind === "parent" && !parent.has(edge.to)) parent.set(edge.to, edge.from);
+  for (const edge of edges2) if (edge.kind === "parent" && !parent.has(edge.to)) parent.set(edge.to, edge.from);
   cutLoops(nodes, parent);
-  const children = new Map(nodes.map((node) => [node.id, []]));
+  const children = new Map(nodes.map((node2) => [node2.id, []]));
   const roots = [];
-  for (const node of nodes) (parent.has(node.id) ? children.get(parent.get(node.id)) : roots).push(node.id);
+  for (const node2 of nodes) (parent.has(node2.id) ? children.get(parent.get(node2.id)) : roots).push(node2.id);
   return { parent, children, roots };
 }
 function treeRows(forest) {
   const rows = [];
-  const walk = (ids, level, parentId) => ids.forEach((id, index) => {
-    rows.push({ id, level, position: index + 1, size: ids.length, parentId });
-    walk(forest.children.get(id), level + 1, id);
-  });
-  walk(forest.roots, 1, null);
+  const stack = [];
+  function push(ids, level, parentId) {
+    for (let i = ids.length - 1; i >= 0; i--) stack.push({ id: ids[i], level, position: i + 1, size: ids.length, parentId });
+  }
+  push(forest.roots, 1, null);
+  while (stack.length) {
+    const row = stack.pop();
+    rows.push(row);
+    push(forest.children.get(row.id), row.level + 1, row.id);
+  }
   return rows;
 }
 function layoutForest(forest) {
   const positions = /* @__PURE__ */ new Map();
   let cursor = 0;
-  const place2 = (id, depth) => {
+  const pending = [];
+  function finish2() {
+    const { id, level } = pending.pop();
     const kids = forest.children.get(id);
-    for (const kid of kids) place2(kid, depth + 1);
     const y = kids.length === 0 ? cursor : (positions.get(kids[0]).y + positions.get(kids.at(-1)).y) / 2;
     if (kids.length === 0) cursor += ROW_GAP;
-    positions.set(id, { x: depth * LAYER_GAP, y });
-  };
-  forest.roots.forEach((root, index) => {
-    if (index > 0) cursor += ROOT_GAP;
-    place2(root, 0);
-  });
+    positions.set(id, { x: (level - 1) * LAYER_GAP, y });
+  }
+  for (const row of treeRows(forest)) {
+    while (pending.length >= row.level) finish2();
+    if (row.level === 1 && row.position > 1) cursor += ROOT_GAP;
+    pending.push(row);
+  }
+  while (pending.length) finish2();
   return positions;
 }
-function layoutGraph(nodes, edges) {
-  return layoutForest(forestOf2(nodes, edges));
+function layoutGraph(nodes, edges2, options = {}) {
+  if (!options.layout) return layoutForest(forestOf2(nodes, edges2));
+  const state = { ...options, ...normalizeGraph(nodes, edges2) };
+  const forest = forestOf2(state.nodes, state.edges);
+  return arrangeGraph(forest, state, treeRows(forest)).positions;
 }
 var round = (value) => Math.round(value * 10) / 10;
 function anchorsOf(a, b) {
   const ay = a.y + NODE_HEIGHT / 2;
   const by = b.y + NODE_HEIGHT / 2;
   if (b.x >= a.x + NODE_WIDTH) {
-    const bend = Math.max(24, (b.x - a.x - NODE_WIDTH) / 2);
-    return [{ x: a.x + NODE_WIDTH, y: ay }, { x: a.x + NODE_WIDTH + bend, y: ay }, { x: b.x - bend, y: by }, { x: b.x, y: by }];
+    const bend2 = Math.max(24, (b.x - a.x - NODE_WIDTH) / 2);
+    return [{ x: a.x + NODE_WIDTH, y: ay }, { x: a.x + NODE_WIDTH + bend2, y: ay }, { x: b.x - bend2, y: by }, { x: b.x, y: by }];
   }
   if (b.x + NODE_WIDTH <= a.x) {
-    const bend = Math.max(24, (a.x - b.x - NODE_WIDTH) / 2);
-    return [{ x: a.x, y: ay }, { x: a.x - bend, y: ay }, { x: b.x + NODE_WIDTH + bend, y: by }, { x: b.x + NODE_WIDTH, y: by }];
+    const bend2 = Math.max(24, (a.x - b.x - NODE_WIDTH) / 2);
+    return [{ x: a.x, y: ay }, { x: a.x - bend2, y: ay }, { x: b.x + NODE_WIDTH + bend2, y: by }, { x: b.x + NODE_WIDTH, y: by }];
   }
   const out = Math.max(a.x, b.x) + NODE_WIDTH + 40 + Math.abs(by - ay) / 4;
   return [{ x: a.x + NODE_WIDTH, y: ay }, { x: out, y: ay }, { x: out, y: by }, { x: b.x + NODE_WIDTH, y: by }];
@@ -9358,26 +11156,31 @@ function anchorsOf(a, b) {
 function edgePoint(a, b, t) {
   const [p0, p1, p2, p3] = anchorsOf(a, b);
   const u = 1 - t;
-  const along = (axis) => round(u * u * u * p0[axis] + 3 * u * u * t * p1[axis] + 3 * u * t * t * p2[axis] + t * t * t * p3[axis]);
-  return { x: along("x"), y: along("y") };
+  const along2 = (axis) => round(u * u * u * p0[axis] + 3 * u * u * t * p1[axis] + 3 * u * t * t * p2[axis] + t * t * t * p3[axis]);
+  return { x: along2("x"), y: along2("y") };
 }
 function edgePath(a, b) {
   const [p0, p1, p2, p3] = anchorsOf(a, b).map((point) => ({ x: round(point.x), y: round(point.y) }));
   return { d: `M${p0.x} ${p0.y} C${p1.x} ${p1.y} ${p2.x} ${p2.y} ${p3.x} ${p3.y}`, mid: edgePoint(a, b, 0.5) };
 }
-function boundsOf(positions) {
-  const all = [...positions.values()];
-  if (all.length === 0) return null;
-  const xs = all.map((point) => point.x);
-  const ys = all.map((point) => point.y);
-  return { left: Math.min(...xs), top: Math.min(...ys), right: Math.max(...xs) + NODE_WIDTH, bottom: Math.max(...ys) + NODE_HEIGHT };
+function boundsOf(positions, center = null) {
+  let left = Infinity, top = Infinity, right = -Infinity, bottom = -Infinity;
+  function include({ x, y, width = NODE_WIDTH, height = NODE_HEIGHT }) {
+    left = Math.min(left, x);
+    top = Math.min(top, y);
+    right = Math.max(right, x + width);
+    bottom = Math.max(bottom, y + height);
+  }
+  if (center) include(center);
+  for (const point of positions.values()) include(point);
+  return left === Infinity ? null : { left, top, right, bottom };
 }
-function emphasisOf(selectedId, forest, edges) {
+function emphasisOf(selectedId, forest, edges2) {
   if (selectedId === null || !forest.children.has(selectedId)) return null;
   const path = /* @__PURE__ */ new Set([selectedId]);
   for (let at = forest.parent.get(selectedId); at !== void 0; at = forest.parent.get(at)) path.add(at);
   const lit = new Set(path);
-  for (const edge of edges) {
+  for (const edge of edges2) {
     if (edge.from === selectedId) lit.add(edge.to);
     if (edge.to === selectedId) lit.add(edge.from);
   }
@@ -9408,15 +11211,45 @@ var STEP = 0.025;
 var labelSize = (text2) => ({ width: Math.ceil(text2.length * CHAR_PX) + PAD_PX * 2, height: HEIGHT_PX });
 var lap = (a, b) => Math.max(0, Math.min(a.x + a.width / 2, b.x + b.width / 2) - Math.max(a.x - a.width / 2, b.x - b.width / 2) + GAP_PX) * Math.max(0, Math.min(a.y + a.height / 2, b.y + b.height / 2) - Math.max(a.y - a.height / 2, b.y - b.height / 2) + GAP_PX);
 var OFFSETS = Array.from({ length: Math.round(REACH / STEP) * 2 + 1 }, (_, at) => at === 0 ? 0 : (at % 2 === 1 ? 1 : -1) * Math.ceil(at / 2) * STEP);
-function placeLabels(labels) {
-  const placed = [];
+function placeLabels(labels, obstacles2 = []) {
+  const placed2 = [];
+  const taken = [...obstacles2];
   for (const { text: text2, at } of labels) {
     const size = labelSize(text2);
-    const chips = OFFSETS.map((offset) => ({ ...at(0.5 + offset), ...size }));
-    const overlap = (chip) => placed.reduce((sum, other) => sum + lap(chip, other), 0);
-    placed.push(chips.find((chip) => overlap(chip) === 0) ?? chips.reduce((best, chip) => overlap(chip) < overlap(best) ? chip : best));
+    let best, cost = Infinity;
+    for (const offset of OFFSETS) {
+      const chip = { ...at(0.5 + offset), ...size };
+      const overlap = taken.reduce((sum, other) => sum + lap(chip, other), 0);
+      if (overlap < cost) {
+        cost = overlap;
+        best = chip;
+      }
+      if (!cost) break;
+    }
+    placed2.push(best);
+    taken.push(best);
   }
-  return placed;
+  return placed2;
+}
+
+// ui/graph/marks.js
+function searchPaths(nodes, edges2, query, supplied) {
+  const wanted = query.trim().toLowerCase();
+  if (!wanted) return null;
+  const matches = /* @__PURE__ */ new Set();
+  for (const node2 of nodes) {
+    const hit = supplied && typeof node2.match === "boolean" ? node2.match : node2.label.toLowerCase().includes(wanted);
+    if (hit) matches.add(node2.id);
+  }
+  const parents = /* @__PURE__ */ new Map();
+  for (const { from, to, kind } of edges2) {
+    if (kind !== "parent") continue;
+    if (!parents.has(to)) parents.set(to, []);
+    parents.get(to).push(from);
+  }
+  const path = new Set(matches);
+  for (const id of path) for (const parent of parents.get(id) ?? []) path.add(parent);
+  return { matches, path };
 }
 
 // ui/graph/edges.js
@@ -9429,19 +11262,195 @@ function arrowDefs2(g) {
   return defs;
 }
 function dimmed(g, edge, emphasis) {
+  const hits = g.searchHits;
+  if (hits) return hits.matches.size > 0 && !(hits.path.has(edge.from) && hits.path.has(edge.to));
   if (emphasis && !edgeLit(edge, g.state.selectedId, emphasis)) return true;
   const label = (id) => g.byId.get(id)?.label ?? "";
   return !matchesQuery(label(edge.from), g.state.query) && !matchesQuery(label(edge.to), g.state.query);
 }
-function edgeShapes(g, edge, emphasis) {
+var coords = ([x, y]) => Math.round(x * 10) / 10 + " " + Math.round(y * 10) / 10;
+function hubPort(box2, side, toward) {
+  const a = box2.width / 2, b = box2.height / 2, r = Math.min(a, b);
+  const dy = 0.84 * b * Math.tanh((toward - box2.y - b) / (100 + b));
+  const cap = Math.max(0, Math.abs(dy) - (b - r));
+  const dx = a - r + Math.sqrt(r * r - cap * cap);
+  return [box2.x + a + side * dx, box2.y + b + dy];
+}
+function sides(a, b, underline, live) {
+  const ay = a.y + a.height / 2;
+  const by = b.y + b.height / 2;
+  const sign = b.x + b.width / 2 >= a.x + a.width / 2 ? 1 : -1;
+  function end3(box2, side, toward) {
+    if (box2.shape === "ellipse") {
+      if (live) return hubPort(box2, side, toward);
+      return mindRim({ ...box2, w: box2.width, h: box2.height }, [0, toward], side);
+    }
+    const line = underline && box2.shape === "plain" && box2.depth > 0;
+    return [side > 0 ? box2.x + box2.width : box2.x, box2.y + box2.height / (line ? 1 : 2)];
+  }
+  return [end3(a, sign, by), end3(b, -sign, ay)];
+}
+function ports(g, a, b, primary) {
+  const horizontal = b.x >= a.x + a.width || a.x >= b.x + b.width;
+  const vertical = b.y >= a.y + a.height || a.y >= b.y + b.height;
+  const treeDown = g.state.layout === "tree" && g.state.orientation === "vertical";
+  const below = vertical && (!horizontal || treeDown && primary);
+  if (!below) return sides(a, b, primary && g.state.layout === "organic", g.layoutCache?.live);
+  const down = b.y > a.y;
+  return [[a.x + a.width / 2, down ? a.y + a.height : a.y], [b.x + b.width / 2, down ? b.y : b.y + b.height]];
+}
+function bend(start3, end3, vertical, elbow) {
+  const [x, y] = start3, [u, v] = end3;
+  const mx = (x + u) / 2, my = (y + v) / 2;
+  const path = vertical ? [[x, my], [u, my]] : [[mx, y], [mx, v]];
+  if (elbow) return { d: "M" + [start3, ...path, end3].map(coords).join(" L"), points: [start3, ...path, end3] };
+  const flip = ([a, b]) => [b, a];
+  const points = vertical ? mindCurve(flip(start3), flip(end3)).map(flip) : mindCurve(start3, end3);
+  return { d: "M" + coords(start3) + " C" + [...path, end3].map(coords).join(" "), points };
+}
+function along(points, t) {
+  const n = (points.length - 1) * t;
+  const a = points[Math.floor(n)], b = points[Math.ceil(n)];
+  const f = n - Math.floor(n);
+  return { x: a[0] + (b[0] - a[0]) * f, y: a[1] + (b[1] - a[1]) * f };
+}
+function taper(points, to, live) {
+  const path = points.slice();
+  const start3 = live ? Math.max(1.5, 6 / 2 ** (to.depth - 1)) : to.depth === 1 ? 9 : to.depth === 2 ? 4 : 2.5;
+  const end3 = to.depth === 1 ? 3 : live ? 1.5 : 1.8;
+  const width = (i) => start3 + (end3 - start3) * Math.min(1, i / (points.length - 1));
+  if (to.shape === "plain") {
+    const [x, y] = path.at(-1);
+    path.push([x < to.x + to.width / 2 ? to.x + to.width : to.x, y]);
+  }
+  return "M" + mindTaper(path, width).map(coords).join(" L") + " Z";
+}
+function lane(box2, sign, boxes) {
+  const x = sign > 0 ? box2.r : box2.l, y = (box2.t + box2.b) / 2;
+  const outer = x + sign * 14;
+  let top = -Infinity, bottom = Infinity;
+  for (const other of boxes) {
+    if (outer < other.l - 6 || outer > other.r + 6) continue;
+    if (other.b + 6 <= y) top = Math.max(top, other.b + 6);
+    else if (other.t - 6 >= y) bottom = Math.min(bottom, other.t - 6);
+    else return null;
+  }
+  return { x, y, outer, top, bottom };
+}
+function corridor(a, b, boxes) {
+  const low = Math.min(a.outer, b.outer), high = Math.max(a.outer, b.outer);
+  const end3 = Math.min(a.bottom, b.bottom), middle3 = (a.y + b.y) / 2;
+  let start3 = Math.max(a.top, b.top), best;
+  function consider(until) {
+    if (start3 > until) return;
+    const y = Math.max(start3, Math.min(middle3, until));
+    if (best == null || Math.abs(y - middle3) < Math.abs(best - middle3)) best = y;
+  }
+  for (const box2 of boxes) {
+    if (box2.l > high + 6 || box2.r < low - 6 || box2.b + 6 < start3) continue;
+    consider(Math.min(end3, box2.t - 6));
+    start3 = Math.max(start3, box2.b + 6);
+    if (start3 > end3) break;
+  }
+  consider(end3);
+  if (best == null) return;
+  const cost = high - low + Math.abs(a.y - best) + Math.abs(b.y - best);
+  return { cost, points: [[a.x, a.y], [a.outer, a.y], [a.outer, best], [b.outer, best], [b.outer, b.y], [b.x, b.y]] };
+}
+function lanes(boxes, vertical) {
+  const rect = ({ x, y, width, height }) => vertical ? { l: y, r: y + height, t: x, b: x + width } : { l: x, r: x + width, t: y, b: y + height };
+  const walls = boxes.map(rect).sort((a, b) => a.t - b.t);
+  const ports2 = (box2) => [-1, 1].map((sign) => lane(rect(box2), sign, walls)).filter(Boolean);
+  return (from, to, best) => {
+    const targets = ports2(to);
+    for (const a of ports2(from)) for (const b of targets) {
+      const next = corridor(a, b, walls);
+      if (next && (!best || next.cost < best.cost)) best = { ...next, vertical };
+    }
+    return best;
+  };
+}
+function rounded({ points, vertical }) {
+  const path = vertical ? points.map(([x, y]) => [y, x]) : points;
+  const step = (a, b) => a.map((x, i) => x + Math.sign(b[i] - x) * Math.min(4, Math.abs(b[i] - x) / 2));
+  let d = "M" + coords(path[0]);
+  for (let i = 1; i < path.length - 1; i++) {
+    const p = path[i];
+    d += " L" + coords(step(p, path[i - 1])) + " Q" + coords(p) + " " + coords(step(p, path[i + 1]));
+  }
+  return { d: d + " L" + coords(path.at(-1)), at: (t) => along(path, t) };
+}
+function detours(g) {
+  const boxes = [], moved = [];
+  for (const id of g.visibleIds ?? g.positions.keys()) {
+    const box2 = g.positions.get(id);
+    boxes.push(box2);
+    if (box2 !== g.layoutCache.base.get(id)) moved.push(box2);
+  }
+  if (g.center) boxes.push(g.center);
+  let across2, down;
+  return (a, b, points, natural) => {
+    const blocks = (box2) => box2 !== a && box2 !== b && points.some(([x, y], i) => {
+      const [u, v] = points[i + 1] ?? points[i];
+      return Math.max(x, u) > box2.x - 6 && Math.min(x, u) < box2.x + box2.width + 6 && Math.max(y, v) > box2.y - 6 && Math.min(y, v) < box2.y + box2.height + 6;
+    });
+    if (!(natural ? moved : boxes).some(blocks)) return;
+    across2 ??= lanes(boxes, false);
+    down ??= lanes(boxes, true);
+    const best = down(a, b, across2(a, b));
+    return best && rounded(best);
+  };
+}
+function across(g, a, b) {
+  if (g.state.layout !== "organic") return null;
+  const root = g.center ?? g.positions.get(g.forest.roots[0]);
+  const left = (box2) => box2.x + box2.width < root.x;
+  const right = (box2) => box2.x > root.x + root.width;
+  if (!(left(a) && right(b) || left(b) && right(a))) return null;
+  const over = a.y + b.y < root.y * 2;
+  const exit = (box2) => [box2.x + box2.width / 2, over ? box2.y : box2.y + box2.height];
+  const p = exit(a), q = exit(b);
+  const y = over ? Math.min(p[1], q[1], root.y) - 86 : Math.max(p[1], q[1], root.y + root.height) + 86;
+  const d = "M" + coords(p) + " C" + [[p[0], y], [q[0], y], q].map(coords).join(" ");
+  const at = (t) => ({
+    x: p[0] + (q[0] - p[0]) * t * t * (3 - 2 * t),
+    y: p[1] * (1 - t) ** 3 + 3 * y * t * (1 - t) + q[1] * t ** 3
+  });
+  return { d, at };
+}
+function route(g, a, b, primary, detour, natural = false) {
+  if (!g.state.layout) return { d: edgePath(a, b).d, at: (t) => edgePoint(a, b, t) };
+  const style = g.state.appearance?.connector ?? "curve";
+  const [p, q] = ports(g, a, b, primary);
+  if (style === "line") return detour?.(a, b, [p, q], natural) ?? { d: "M" + coords(p) + " L" + coords(q), at: (t) => along([p, q], t) };
+  const cross = !detour && !primary && style === "curve" && across(g, a, b);
+  if (cross) return cross;
+  const vertical = p[1] === a.y || p[1] === a.y + a.height && p[0] === a.x + a.width / 2;
+  const curve = bend(p, q, vertical, style === "elbow");
+  const reroute = detour?.(a, b, curve.points, natural);
+  if (reroute) return reroute;
+  const tapered = primary && g.state.layout === "organic" && style === "curve" && !vertical;
+  return { d: tapered ? taper(curve.points, b, g.layoutCache?.live) : curve.d, tapered, at: (t) => along(curve.points, t) };
+}
+function edgeShapes(g, edge, emphasis, detour) {
   const from = g.positions.get(edge.from);
   const to = g.positions.get(edge.to);
   if (!from || !to) return null;
-  const { d } = edgePath(from, to);
+  const parent = edge.kind === "parent";
+  const primary = parent && g.forest.parent.get(edge.to) === edge.from;
+  const { inward, base } = g.layoutCache ?? {};
+  const reverse = primary && inward?.get(edge.from) === edge.to;
+  const branch = primary && (!inward || reverse || inward.get(edge.to) === edge.from);
+  const natural = branch && base?.get(edge.from) === from && base.get(edge.to) === to;
+  const outer = reverse ? from : to;
+  const { d, at, tapered } = route(g, reverse ? to : from, outer, branch, detour, natural);
   const dim = dimmed(g, edge, emphasis) ? " is-dim" : "";
-  const path = svg(g.doc, "path", { d, class: `${PART}-edge is-${edge.kind}${dim}`, "data-kind": edge.kind });
+  const extra = parent && !primary && g.state.layout ? " is-cross" : tapered ? " is-tapered" : "";
+  const path = svg(g.doc, "path", { d, class: `${PART}-edge is-${edge.kind}${dim}${extra}`, "data-kind": edge.kind });
+  if (g.state.layout) path.setAttribute("data-edge-id", edge.id);
+  if (g.state.layout && primary) path.style.setProperty("--graph-branch", g.branchColor(outer));
   if (edge.kind === "depends-on") path.setAttribute("marker-end", `url(#${g.markerId})`);
-  return { path, label: edge.label ? { text: edge.label, dim, at: (t) => edgePoint(from, to, t) } : null };
+  return { path, label: edge.label ? { text: edge.label, dim, at } : null };
 }
 function labelNode(g, { text: text2, dim }, chip) {
   const group = svg(g.doc, "g", { class: `${PART}-edge-label${dim}` });
@@ -9451,12 +11460,72 @@ function labelNode(g, { text: text2, dim }, chip) {
   group.append(words2);
   return group;
 }
+function guides(g, detour) {
+  if (!g.center || g.state.layout === "network") return [];
+  const roots = g.visibleIds ? g.forest.roots.filter((id) => g.visibleIds.has(id)) : g.forest.roots;
+  return roots.map((id) => {
+    const to = g.positions.get(id);
+    const { d, tapered } = route(g, g.center, to, true, detour, g.layoutCache?.base.get(id) === to);
+    const color = g.branchColor(to);
+    return svg(g.doc, "path", {
+      d,
+      class: `${PART}-guide`,
+      fill: tapered ? color : "none",
+      opacity: 0.72,
+      stroke: color,
+      "stroke-width": tapered ? 0.5 : 2
+    });
+  });
+}
+function overview(g) {
+  if (!g.overviewRows) return [];
+  const groups = /* @__PURE__ */ new Map();
+  for (const { id } of g.overviewRows) {
+    if (g.visibleIds.has(id)) continue;
+    const box2 = g.positions.get(id);
+    const color = g.state.selectedIds.has(id) ? "var(--cc-accent, #2087ba)" : g.branchColor(box2);
+    if (!groups.has(color)) groups.set(color, []);
+    groups.get(color).push(`M${coords([box2.x, box2.y])}h${box2.width}v${box2.height}h-${box2.width}Z`);
+  }
+  return [...groups].map(([fill2, runs]) => svg(g.doc, "path", { d: runs.join(""), fill: fill2, opacity: 0.75, class: `${PART}-marks` }));
+}
+function displayedEdges(g) {
+  if (!g.visibleIds) return g.state.edges;
+  let outside = 80;
+  return g.state.edges.filter((edge) => {
+    const from = g.visibleIds.has(edge.from);
+    const to = g.visibleIds.has(edge.to);
+    return from && to || (from || to) && !g.overviewRows && outside-- > 0;
+  });
+}
+function obstacles(g) {
+  if (!g.state.layout) return [];
+  const boxes = g.visibleIds ? Array.from(g.visibleIds, (id) => g.positions.get(id)) : [...g.positions.values()];
+  if (g.center) boxes.push(g.center);
+  return boxes.map(({ x, y, width, height }) => ({ x: x + width / 2, y: y + height / 2, width, height }));
+}
 function drawEdges(g, emphasis) {
-  const shapes = g.state.edges.map((edge) => edgeShapes(g, edge, emphasis)).filter(Boolean);
-  const wanted = shapes.map((shape) => shape.label).filter(Boolean);
-  const chips = placeLabels(wanted);
-  g.chips = chips;
-  g.svg.replaceChildren(arrowDefs2(g), ...shapes.map((shape) => shape.path), ...wanted.map((label, at) => labelNode(g, label, chips[at])));
+  const detour = g.layoutCache?.live && !g.drag ? detours(g) : void 0;
+  const shapes = displayedEdges(g).map((edge) => edgeShapes(g, edge, emphasis, detour)).filter(Boolean);
+  const labels = shapes.map((shape) => shape.label).filter(Boolean);
+  const wanted = g.visibleIds ? labels.slice(0, 80) : labels;
+  const taken = wanted.length ? obstacles(g) : [];
+  const chips = placeLabels(wanted, taken);
+  const labelsToDraw = [];
+  g.chips = [];
+  for (const [i, chip] of chips.entries()) {
+    if (detour && taken.some((box2) => Math.abs(chip.x - box2.x) * 2 < chip.width + box2.width && Math.abs(chip.y - box2.y) * 2 < chip.height + box2.height)) continue;
+    g.chips.push(chip);
+    taken.push(chip);
+    labelsToDraw.push(labelNode(g, wanted[i], chip));
+  }
+  g.svg.replaceChildren(
+    arrowDefs2(g),
+    ...guides(g, detour),
+    ...shapes.map((shape) => shape.path),
+    ...overview(g),
+    ...labelsToDraw
+  );
 }
 function drawDraft2(g, fromId, to) {
   if (to === null) {
@@ -9465,14 +11534,307 @@ function drawDraft2(g, fromId, to) {
     return;
   }
   const start3 = g.positions.get(fromId);
-  const sx = start3.x + NODE_WIDTH;
-  const sy = start3.y + NODE_HEIGHT / 2;
-  const bend = Math.round(Math.max(24, Math.abs(to.x - sx) / 2));
+  if (!start3) return;
+  const side = g.state.layout && to.x < start3.x + start3.width / 2 ? -1 : 1;
+  const sx = start3.x + (side > 0 ? start3.width ?? NODE_WIDTH : 0);
+  const sy = start3.y + (start3.height ?? NODE_HEIGHT) / 2;
+  const bend2 = side * Math.round(Math.max(24, Math.abs(to.x - sx) / 2));
   if (!g.draft) {
     g.draft = svg(g.doc, "path", { class: `${PART}-draft` });
     g.overlay.append(g.draft);
   }
-  g.draft.setAttribute("d", `M${sx} ${sy} C${sx + bend} ${sy} ${Math.round(to.x - bend)} ${Math.round(to.y)} ${Math.round(to.x)} ${Math.round(to.y)}`);
+  g.draft.setAttribute("d", `M${sx} ${sy} C${sx + bend2} ${sy} ${Math.round(to.x - bend2)} ${Math.round(to.y)} ${Math.round(to.x)} ${Math.round(to.y)}`);
+}
+
+// ui/graph/arrange.js
+var AXES = {
+  horizontal: { at: "x", size: "width" },
+  vertical: { at: "y", size: "height" }
+};
+function extent(boxes, { at, size }) {
+  let lo = Infinity, hi = -Infinity, total = 0;
+  for (const box2 of boxes.values()) {
+    lo = Math.min(lo, box2[at]);
+    hi = Math.max(hi, box2[at] + box2[size]);
+    total += box2[size];
+  }
+  return { lo, hi, total };
+}
+function setPoint(out, id, point, axis, value) {
+  if (point[axis] !== value) out.set(id, { x: point.x, y: point.y, [axis]: value });
+}
+function align(boxes, edge) {
+  const changes = /* @__PURE__ */ new Map();
+  if (boxes.size < 2) return changes;
+  const horizontal = ["left", "center", "right"];
+  const vertical = ["top", "middle", "bottom"];
+  const choices2 = horizontal.includes(edge) ? horizontal : vertical;
+  if (!choices2.includes(edge)) return changes;
+  const axis = choices2 === horizontal ? AXES.horizontal : AXES.vertical;
+  const { lo, hi } = extent(boxes, axis);
+  const factor = choices2.indexOf(edge) / 2;
+  for (const [id, box2] of boxes) {
+    setPoint(changes, id, box2, axis.at, lo + factor * (hi - lo - box2[axis.size]));
+  }
+  return changes;
+}
+function distribute(boxes, direction) {
+  const changes = /* @__PURE__ */ new Map();
+  if (boxes.size < 3 || !Object.hasOwn(AXES, direction)) return changes;
+  const axis = AXES[direction];
+  const { lo, hi, total } = extent(boxes, axis);
+  const gap = hi - lo > total ? (hi - lo - total) / (boxes.size - 1) : 16;
+  const ordered = [...boxes].sort(([, a], [, b]) => a[axis.at] - b[axis.at]);
+  let cursor = lo;
+  for (const [id, box2] of ordered) {
+    setPoint(changes, id, box2, axis.at, cursor);
+    cursor += box2[axis.size] + gap;
+  }
+  return changes;
+}
+function branches(ids, edges2) {
+  const children = /* @__PURE__ */ new Map();
+  for (const edge of edges2) {
+    if (edge.kind !== "parent") continue;
+    if (!children.has(edge.from)) children.set(edge.from, []);
+    children.get(edge.from).push(edge.to);
+  }
+  const found = new Set(ids);
+  for (const id of found) {
+    for (const child of children.get(id) ?? []) found.add(child);
+  }
+  return found;
+}
+function boxesOf(positions, ids) {
+  const boxes = /* @__PURE__ */ new Map();
+  for (const id of ids) {
+    const box2 = positions.get(id);
+    if (box2) boxes.set(id, box2);
+  }
+  return boxes;
+}
+function translate(boxes, dx, dy) {
+  const changes = /* @__PURE__ */ new Map();
+  if (!dx && !dy) return changes;
+  for (const [id, box2] of boxes) changes.set(id, { x: box2.x + dx, y: box2.y + dy });
+  return changes;
+}
+function arrangement(g, name, arg) {
+  const { selectedIds, placements, edges: edges2 } = g.state;
+  if (name === "align") return align(boxesOf(g.positions, selectedIds), arg);
+  if (name === "distribute") return distribute(boxesOf(g.positions, selectedIds), arg);
+  const release2 = /* @__PURE__ */ new Map();
+  const ids = name === "arrange" ? branches(selectedIds, edges2) : g.byId.keys();
+  for (const id of name === "reset" ? Object.keys(placements) : ids) {
+    if (Object.hasOwn(placements, id)) release2.set(id, null);
+  }
+  return release2;
+}
+
+// ui/graph/drop.js
+function attached(g, roots, placements = g.state.placements) {
+  const ids = new Set(roots);
+  for (const id of ids) {
+    for (const child of g.forest.children.get(id) ?? []) {
+      if (!Object.hasOwn(placements, child)) ids.add(child);
+    }
+  }
+  return ids;
+}
+function releaseBranch(g) {
+  const changes = /* @__PURE__ */ new Map();
+  for (const id of attached(g, g.state.selectedIds, {})) {
+    if (Object.hasOwn(g.state.placements, id)) changes.set(id, null);
+  }
+  return changes;
+}
+function band(g, id) {
+  const box2 = g.positions.get(id);
+  let top = box2.y, bottom = box2.y + box2.height;
+  for (const child of attached(g, [id])) {
+    const at = g.positions.get(child);
+    top = Math.min(top, at.y);
+    bottom = Math.max(bottom, at.y + at.height);
+  }
+  return { id, box: box2, top, bottom };
+}
+function siblingBands(g, id) {
+  const parent = g.forest.parent.get(id);
+  const ids = g.forest.children.get(parent) ?? g.forest.roots;
+  const side = g.positions.get(id).sign;
+  const rows = ids.filter((other) => g.positions.get(other).sign === side).map((other) => band(g, other));
+  return rows.sort((a, b) => a.top - b.top);
+}
+function reorder(rows, id, slot) {
+  const before = rows.findIndex((row) => row.id === id);
+  if (before < 0 || slot < 0 || slot > rows.length || slot === before || slot === before + 1) return null;
+  const ordered = rows.filter((row) => row.id !== id);
+  ordered.splice(slot > before ? slot - 1 : slot, 0, rows[before]);
+  const changes = /* @__PURE__ */ new Map();
+  let top = rows[0].top;
+  for (const [i, row] of ordered.entries()) {
+    if (top !== row.top) changes.set(row.id, { x: row.box.x, y: row.box.y + top - row.top });
+    top += row.bottom - row.top;
+    if (i + 1 < rows.length) top += Math.max(12, rows[i + 1].top - rows[i].bottom);
+  }
+  return changes;
+}
+function gapAt(drag, point, scale) {
+  const margin = 16 / scale;
+  for (const [i, row] of drag.rows.entries()) {
+    const { x, width } = row.box;
+    if (row.id === drag.id || point.x < x - margin || point.x > x + width + margin) continue;
+    const above = point.y < row.box.y;
+    const edge = above ? row.box.y : row.box.y + row.box.height;
+    const outer = above ? row.top : row.bottom;
+    const y = Math.abs(point.y - edge) <= margin ? edge : outer;
+    if (Math.abs(point.y - y) > margin) continue;
+    const changes = reorder(drag.rows, drag.id, above ? i : i + 1);
+    if (changes) return { changes, line: "M" + x + " " + (y + (above ? -6 : 6)) + "h" + width };
+  }
+  return null;
+}
+function obstructed(g, changes) {
+  if (!g.state.organicEditing || g.state.layout !== "organic") return false;
+  const room = occupied();
+  if (g.center) room.add(g.center);
+  for (const id of Object.keys(g.state.placements)) {
+    if (!changes.has(id) && g.positions.has(id)) room.add(g.positions.get(id));
+  }
+  for (const [id, point] of changes) {
+    const box2 = { ...g.positions.get(id), ...point };
+    if (room.hit(box2)) return true;
+    room.add(box2);
+  }
+  return false;
+}
+function lift2(g, id, ids) {
+  const organic = g.state.layout === "organic";
+  const roots = boxesOf(g.positions, ids);
+  const single = roots.size === 1;
+  const boxes = organic ? boxesOf(g.positions, attached(g, ids)) : roots;
+  const rows = single && organic ? siblingBands(g, id) : [];
+  const line = svg(g.doc, "path", { class: "cloudcanvas-ui-graph-slot" });
+  const hint = el(g.doc, "span", { className: "cloudcanvas-ui-graph-intent", attrs: { role: "status" } });
+  g.overlay.append(line);
+  g.viewport.append(hint);
+  return { boxes, roots, rows, single, line, hint };
+}
+function resolve(g, drag, target, world, delta2) {
+  if (target && drag.single && g.callbacks.onTopicDrop) {
+    const id = target.getAttribute("data-ui-id");
+    return g.editor.can("topicDrop", drag.id) && g.editor.can("topicDrop", id) ? { target: id, label: "Review relationship" } : { label: "Cannot connect here" };
+  }
+  const gap = gapAt(drag, world, g.view.k);
+  const changes = gap?.changes ?? translate(drag.roots, ...delta2);
+  if (obstructed(g, changes)) return { label: "Space reserved" };
+  return { changes, line: gap?.line, label: gap ? "Reorder branches" : "Move freely" };
+}
+function previewIntent(drag, intent) {
+  if (drag.hint.textContent !== intent.label) drag.hint.textContent = intent.label;
+  drag.line.setAttribute("d", intent.line ?? "");
+}
+
+// ui/graph/selection.js
+function inside(path, x, y) {
+  let hit = false, a = path.at(-1);
+  for (const b of path) {
+    const crosses = a.y > y !== b.y > y;
+    if (crosses && x < a.x + (b.x - a.x) * (y - a.y) / (b.y - a.y)) hit = !hit;
+    a = b;
+  }
+  return hit;
+}
+function enclosed(positions, path, lasso = false) {
+  const hits = [];
+  if (path.length < (lasso ? 3 : 2)) return hits;
+  let left = Infinity, right = -Infinity, top = Infinity, bottom = -Infinity;
+  for (const { x, y } of path) {
+    left = Math.min(left, x);
+    right = Math.max(right, x);
+    top = Math.min(top, y);
+    bottom = Math.max(bottom, y);
+  }
+  for (const [id, box2] of positions) {
+    const x = box2.x + box2.width / 2, y = box2.y + box2.height / 2;
+    if (x < left || x > right || y < top || y > bottom) continue;
+    if (!lasso || inside(path, x, y)) hits.push(id);
+  }
+  return hits;
+}
+function sample(points, point, scale) {
+  const prev = points.at(-1);
+  if (Math.hypot(point.x - prev.x, point.y - prev.y) * scale < 2) return;
+  if (points.length >= 1024) points.splice(0, points.length, ...points.filter((_, i) => i % 2 === 0));
+  points.push(point);
+}
+function marquee(g, start3, lasso) {
+  const path = svg(g.doc, "path", { class: "cloudcanvas-ui-graph-marquee" });
+  const points = [start3];
+  g.overlay.append(path);
+  return {
+    draw(point) {
+      if (lasso) {
+        sample(points, point, g.view.k);
+        path.setAttribute("d", "M" + points.map((p) => p.x + " " + p.y).join(" L") + " Z");
+      } else {
+        points[1] = point;
+        path.setAttribute("d", "M" + start3.x + " " + start3.y + " H" + point.x + " V" + point.y + " H" + start3.x + " Z");
+      }
+    },
+    finish(keep) {
+      path.remove();
+      return keep ? enclosed(g.positions, points, lasso) : [];
+    }
+  };
+}
+function sameSelection(ids, next) {
+  return ids.size === next.size && [...ids].every((id) => next.has(id));
+}
+function graphSelection(g) {
+  const { state } = g;
+  state.selectedIds = /* @__PURE__ */ new Set();
+  let previous, supplied, pending;
+  return {
+    adopt(model, replaced) {
+      if (replaced || !state.layout) {
+        state.selectedIds.clear();
+        previous = supplied = pending = void 0;
+      }
+      if (!Array.isArray(model.selectedIds) || !state.layout) {
+        supplied = void 0;
+        return;
+      }
+      const ids = new Set(model.selectedIds);
+      if (model.selectedId != null) ids.add(model.selectedId);
+      if (supplied && sameSelection(supplied, ids)) return;
+      supplied = pending = ids;
+    },
+    sync() {
+      const ids = new Set(pending ?? state.selectedIds);
+      for (const id of ids) if (!g.byId.has(id)) ids.delete(id);
+      if (!pending && previous !== state.selectedId) ids.clear();
+      if (!pending && g.byId.has(state.selectedId)) ids.add(state.selectedId);
+      if (pending && !ids.has(state.selectedId)) state.selectedId = ids.values().next().value ?? null;
+      pending = void 0;
+      previous = state.selectedId;
+      state.selectedIds = ids;
+    },
+    select(id, { toggle: toggle2, extend: extend2, ids } = {}) {
+      const next = new Set(toggle2 || extend2 ? state.selectedIds : []);
+      if (ids) {
+        for (const item of ids) if (g.byId.has(item)) next.add(item);
+      }
+      if (toggle2 && next.has(id)) next.delete(id);
+      else if (g.byId.has(id)) next.add(id);
+      const primary = next.has(id) ? id : [...next].at(-1) ?? null;
+      const changed = primary !== state.selectedId || !sameSelection(next, state.selectedIds);
+      previous = state.selectedId = primary;
+      state.selectedIds = next;
+      if (changed && state.layout) g.callbacks.onSelection?.([...next], primary);
+      return state.selectedId;
+    }
+  };
 }
 
 // ui/graph/node.js
@@ -9481,19 +11843,19 @@ var NODE_CLASS = `${PART2}-node`;
 var TOGGLE_CLASS = `${PART2}-toggle`;
 var HANDLE_CLASS = `${PART2}-handle`;
 function nodeElement(doc) {
-  const node = el(doc, "div", { className: NODE_CLASS, attrs: { role: "treeitem", tabindex: "-1" } });
+  const node2 = el(doc, "div", { className: NODE_CLASS, attrs: { role: "treeitem", tabindex: "-1" } });
   const meta = el(doc, "span", { className: `${PART2}-node-meta`, attrs: { "aria-hidden": "true" } });
   meta.append(
     el(doc, "span", { className: `${PART2}-status` }),
     el(doc, "time", { className: `${PART2}-time` }),
     el(doc, "span", { className: TOGGLE_CLASS })
   );
-  node.append(
+  node2.append(
     el(doc, "span", { className: `${PART2}-node-label`, attrs: { "aria-hidden": "true" } }),
     meta,
     el(doc, "span", { className: HANDLE_CLASS, attrs: { "aria-hidden": "true" } })
   );
-  return node;
+  return node2;
 }
 function counted(labels, count) {
   return (count === 1 ? labels.child : labels.children).replace("{count}", String(count));
@@ -9501,17 +11863,22 @@ function counted(labels, count) {
 function relationsOf(g, id) {
   const name = (other) => g.byId.get(other)?.label ?? other;
   const groups = { dependsOn: [], neededBy: [], relatedTo: [] };
-  for (const edge of g.state.edges) {
-    if (edge.kind === "parent" || edge.from !== id && edge.to !== id) continue;
+  for (const edge of g.relations.get(id) ?? []) {
+    if (edge.kind === "parent") {
+      if (g.state.layout && edge.to === id) (groups.alsoUnder ??= []).push(name(edge.from));
+      continue;
+    }
     const other = edge.from === id ? edge.to : edge.from;
     if (edge.kind === "related") groups.relatedTo.push(name(other));
     else groups[edge.from === id ? "dependsOn" : "neededBy"].push(name(other));
   }
-  return Object.entries(groups).filter(([, names]) => names.length > 0).map(([phrase, names]) => `${g.labels[phrase]} ${names.join(", ")}`);
+  return Object.entries(groups).filter(([, names]) => names.length > 0).map(([phrase, names]) => `${g.labels[phrase] ?? "also under"} ${names.join(", ")}`);
 }
-function describeNode(g, node, count) {
-  const parts = [node.label, node.detail, node.status, node.time?.text, count > 0 ? counted(g.labels, count) : ""];
-  return [...parts.filter(Boolean), ...relationsOf(g, node.id)].join("; ");
+function describeNode(g, node2, count) {
+  const activities = node2.activityCount ? node2.activityCount + (node2.activityCount === 1 ? " activity" : " activities") : "";
+  const detail = node2.detail || g.state.organicEditing && activities;
+  const parts = [node2.label, detail, node2.priority, node2.status, node2.time?.text, count > 0 ? counted(g.labels, count) : ""];
+  return [...parts.filter(Boolean), ...relationsOf(g, node2.id)].join("; ");
 }
 function writeChip2(chip, value) {
   chip.textContent = value;
@@ -9525,40 +11892,88 @@ function writeTime(element, time) {
     else element.removeAttribute(name);
   }
 }
-function writeToggle(g, toggle2, node, count) {
+function writeToggle(g, toggle2, node2, count) {
   writeChip2(toggle2, count > 0 ? String(count) : "");
-  toggle2.setAttribute("title", node.collapsed ? g.labels.expand : g.labels.collapse);
+  toggle2.setAttribute("title", node2.collapsed ? g.labels.expand : g.labels.collapse);
 }
-function writeTree(element, row, node, count) {
+function writeCues(g, element, meta, node2, count) {
+  const active = g.state.organicEditing && g.state.layout;
+  const visible = g.state.appearance?.density !== "compact";
+  const row = count || node2.activityCount || visible && node2.time;
+  const dot = visible && (node2.status || node2.priority);
+  attribute(element, "data-cues", active && !row ? dot ? "dot" : "none" : "");
+  let activities = meta.children[3];
+  if (!active || !node2.activityCount) {
+    activities?.remove();
+    element.removeAttribute("aria-keyshortcuts");
+    return;
+  }
+  if (!activities) {
+    activities = el(g.doc, "span", { attrs: { "data-graph-activities": "" } });
+    meta.append(activities);
+  }
+  const verb = node2.activitiesOpen ? "Hide" : "Show";
+  const enabled2 = Boolean(g.callbacks.onAction);
+  activities.textContent = String(node2.activityCount);
+  activities.setAttribute("data-open", String(node2.activitiesOpen));
+  activities.setAttribute("title", enabled2 ? verb + " activities · Shift+Space" : "Activities");
+  attribute(element, "aria-keyshortcuts", enabled2 ? "Shift+Space" : "");
+}
+function writeTree(element, row, node2, count) {
   element.setAttribute("aria-level", String(row.level));
   element.setAttribute("aria-posinset", String(row.position));
   element.setAttribute("aria-setsize", String(row.size));
-  if (count > 0) element.setAttribute("aria-expanded", String(!node.collapsed));
+  if (count > 0) element.setAttribute("aria-expanded", String(!node2.collapsed));
   else element.removeAttribute("aria-expanded");
 }
 function placeNode(element, point) {
   element.style.setProperty("--graph-x", `${point.x}px`);
   element.style.setProperty("--graph-y", `${point.y}px`);
-  element.style.setProperty("width", `${NODE_WIDTH}px`);
-  element.style.setProperty("height", `${NODE_HEIGHT}px`);
+  element.style.setProperty("width", `${point.width ?? NODE_WIDTH}px`);
+  element.style.setProperty("height", `${point.height ?? NODE_HEIGHT}px`);
+}
+function attribute(element, name, value) {
+  if (value === void 0 || value === "") element.removeAttribute(name);
+  else element.setAttribute(name, String(value));
+}
+function writeAppearance(g, element, node2, point) {
+  const [label, meta, handle] = element.children;
+  const status = meta.firstElementChild;
+  const advanced = g.state.layout;
+  attribute(element, "data-depth", point.depth);
+  attribute(element, "data-shape", point.shape);
+  if (advanced && node2.emphasis) element.setAttribute("data-emphasis", "");
+  else element.removeAttribute("data-emphasis");
+  attribute(label, "data-icon", advanced ? node2.icon : "");
+  attribute(status, "data-priority", advanced ? node2.priority : "");
+  if (advanced && node2.priority) status.hidden = false;
+  if (advanced) element.style.setProperty("--graph-branch", g.branchColor(point));
+  else element.style.removeProperty("--graph-branch");
+  handle.hidden = Boolean(advanced && (g.state.capabilities?.connect === false || node2.capabilities.connect === false));
+  if (handle.hidden) handle.style.display = "none";
+  else handle.style.removeProperty("display");
 }
 function writeNode(g, element, row) {
-  const node = g.byId.get(row.id);
+  const node2 = g.byId.get(row.id);
   const count = g.countOf(row.id);
   const [label, meta, handle] = element.children;
   const [status, time, toggle2] = meta.children;
-  element.setAttribute("data-ui-id", node.id);
-  element.setAttribute("title", node.label);
-  element.setAttribute("aria-label", describeNode(g, node, count));
-  writeTree(element, row, node, count);
-  if (node.tone) element.setAttribute("data-tone", node.tone);
+  element.setAttribute("data-ui-id", node2.id);
+  element.setAttribute("title", node2.label);
+  element.setAttribute("aria-label", describeNode(g, node2, count));
+  writeTree(element, row, node2, count);
+  if (node2.tone) element.setAttribute("data-tone", node2.tone);
   else element.removeAttribute("data-tone");
-  label.textContent = node.label;
-  writeChip2(status, node.status);
-  writeTime(time, node.time);
-  writeToggle(g, toggle2, node, count);
+  label.textContent = node2.label;
+  writeChip2(status, node2.status);
+  writeTime(time, node2.time);
+  writeToggle(g, toggle2, node2, count);
+  writeCues(g, element, meta, node2, count);
+  attribute(status, "title", g.state.organicEditing ? [node2.priority, node2.status].filter(Boolean).join(" · ") : "");
   handle.setAttribute("title", g.labels.link);
-  placeNode(element, g.positions.get(row.id));
+  const point = g.positions.get(row.id);
+  writeAppearance(g, element, node2, point);
+  placeNode(element, point);
 }
 
 // ui/graph/keys.js
@@ -9568,12 +11983,12 @@ function toggle(g, id, collapsed) {
   g.callbacks.onToggle(id, collapsed);
   return true;
 }
-function moveKey(g, id, key) {
-  const open = g.countOf(id) > 0 && !g.byId.get(id).collapsed;
-  if (key === "ArrowRight" && !open && toggle(g, id, false)) return;
-  if (key === "ArrowLeft" && open && toggle(g, id, true)) return;
+function moveKey(g, id, key, extend2) {
+  const open2 = g.countOf(id) > 0 && !g.byId.get(id).collapsed;
+  if (key === "ArrowRight" && !open2 && toggle(g, id, false)) return;
+  if (key === "ArrowLeft" && open2 && toggle(g, id, true)) return;
   const next = treeStep(g.forest, g.rows, id, key);
-  if (next !== null) g.select(next, { focus: true });
+  if (next !== null) g.select(next, { focus: true, extend: extend2 });
 }
 function menuPoint2(element) {
   const rect = element.getBoundingClientRect();
@@ -9583,6 +11998,10 @@ function verbOf2(g, id, event, element) {
   const cb = g.callbacks;
   const menu = event.key === "ContextMenu" || event.key === "F10" && event.shiftKey;
   if (menu) return cb.onMenu ? () => cb.onMenu(id, menuPoint2(element)) : null;
+  if (event.key === "Enter" && cb.onOpen) return () => {
+    event.stopPropagation();
+    if (!event.repeat && !event.shiftKey && !g.state.connectId) cb.onOpen(id);
+  };
   if (event.key === "Enter") return cb.onActivate ? () => cb.onActivate(id) : null;
   if (event.key === "+" || event.key === "Insert") return cb.onAdd ? () => cb.onAdd(id) : null;
   if (event.key === "Delete" || event.key === "Backspace") return cb.onDelete ? () => cb.onDelete(id) : null;
@@ -9594,14 +12013,72 @@ function verbOf2(g, id, event, element) {
   if (event.key === "0") return () => g.fit({ report: true });
   return null;
 }
+function editKey(g, id, event) {
+  const { key, shiftKey } = event;
+  if (event.altKey) return nudge(g, id, event);
+  if (event.ctrlKey || event.metaKey) return chord(g, id, event);
+  if (key === "Escape" && !g.drag && g.state.tool === "pan" && g.state.selectedIds.size > 1) {
+    g.select(id, { focus: true });
+    return true;
+  }
+  let name;
+  if (key === "Enter" && g.state.connectId) name = "connect";
+  else if (key === "Enter" && shiftKey) name = "sibling";
+  else if (key === " " && shiftKey && g.editor.can("activities", id)) name = "activities";
+  else if (key === "+" || key === "Insert") name = "child";
+  else if (key === "F2") name = "rename";
+  else if (key === "Delete" || key === "Backspace") name = "delete";
+  if (!name) return false;
+  if (!event.repeat) g.editor.command(name, id);
+  return true;
+}
+function nudge(g, id, event) {
+  const distance = event.shiftKey ? 1 : 8;
+  switch (event.key) {
+    case "ArrowLeft":
+      return g.editor.nudge(id, -distance, 0);
+    case "ArrowRight":
+      return g.editor.nudge(id, distance, 0);
+    case "ArrowUp":
+      return g.editor.nudge(id, 0, -distance);
+    case "ArrowDown":
+      return g.editor.nudge(id, 0, distance);
+    default:
+      return false;
+  }
+}
+function chord(g, id, event) {
+  switch (event.key.toLowerCase()) {
+    case "a":
+      g.editor.command("selectAll");
+      break;
+    case " ":
+      g.select(id, { toggle: true, focus: false });
+      break;
+    case "z":
+      return g.editor.command(event.shiftKey ? "redo" : "undo") || !g.state.organicEditing;
+    case "y":
+      return g.editor.command("redo") || !g.state.organicEditing;
+    default:
+      return false;
+  }
+  return true;
+}
 function onGraphKey(g, event) {
   const element = event.target.closest?.(`.${NODE_CLASS}`);
-  if (!element || !g.nodeLayer.contains(element) || isMore(event.target) || event.altKey || event.ctrlKey || event.metaKey) return;
+  if (!element || !g.nodeLayer.contains(element) || isMore(event.target) || event.defaultPrevented || event.isComposing) return;
+  if (g.callbacks.onOpen && event.target !== element && event.target.closest("button, input, textarea, [contenteditable]")) return;
   const id = element.getAttribute("data-ui-id");
-  if (!g.byId.has(id)) return;
+  if (!g.byId.has(id) || g.drag && g.state.layout) return;
+  if (g.state.layout && editKey(g, id, event)) {
+    event.preventDefault();
+    event.stopPropagation();
+    return;
+  }
+  if (event.altKey || event.ctrlKey || event.metaKey) return;
   if (MOVES.has(event.key)) {
     event.preventDefault();
-    moveKey(g, id, event.key);
+    moveKey(g, id, event.key, Boolean(g.state.layout && event.shiftKey));
     return;
   }
   const verb = verbOf2(g, id, event, element);
@@ -9613,77 +12090,164 @@ function onGraphKey(g, event) {
 // ui/graph/more.js
 var PART3 = "cloudcanvas-ui-graph";
 function elementOf(g, id) {
-  return Array.from(g.nodeLayer.children).find((node) => node.getAttribute("data-ui-id") === id) ?? null;
+  return Array.from(g.nodeLayer.children).find((node2) => node2.getAttribute("data-ui-id") === id) ?? null;
 }
 function syncMore3(g) {
   const id = g.state.selectedId;
-  const node = id !== null && typeof g.callbacks.onMenu === "function" && g.drag === null ? elementOf(g, id) : null;
-  if (!node) {
+  const node2 = id !== null && typeof g.callbacks.onMenu === "function" && g.drag === null ? elementOf(g, id) : null;
+  if (!node2) {
     g.more?.remove();
     return;
   }
   g.more ??= moreButton(g.doc, `${PART3}-more`);
   nameMore(g.more, g.labels.more, g.byId.get(id).label);
-  if (g.more.parentElement !== node) node.append(g.more);
+  if (g.more.parentElement !== node2) node2.append(g.more);
 }
 function pressMore3(g, target) {
   if (!isMore(target)) return false;
-  const node = target.closest(`.${PART3}-node`);
-  g.callbacks.onMenu?.(node.getAttribute("data-ui-id"), belowMore(target.closest(`.${MORE_CLASS}`)));
+  const node2 = target.closest(`.${PART3}-node`);
+  g.callbacks.onMenu?.(node2.getAttribute("data-ui-id"), belowMore(target.closest(`.${MORE_CLASS}`)));
   return true;
 }
 
 // ui/graph/interact.js
 var NODE = `.${NODE_CLASS}`;
 var MINIMAP = ".cloudcanvas-ui-graph-minimap";
-function dragModeOf(g, target) {
-  if (!target.closest?.(NODE) || target.closest(`.${TOGGLE_CLASS}`) || isMore(target)) return null;
-  if (target.closest(`.${HANDLE_CLASS}`)) return g.callbacks.onConnect ? "link" : null;
-  return g.callbacks.onDropOn ? "move" : null;
+var NO_DRAG = `${MINIMAP}, input, button, .${TOGGLE_CLASS}, [data-graph-activities]`;
+var pointOf2 = (event) => ({ x: event.clientX, y: event.clientY });
+var idOf = (node2) => node2?.getAttribute("data-ui-id");
+function dragModeOf(g, event) {
+  const { target } = event;
+  if (target.closest?.(NO_DRAG) || isMore(target)) return null;
+  const node2 = target.closest?.(NODE);
+  const id = idOf(node2);
+  if (node2 && !g.byId.has(id)) return null;
+  if (target.closest?.(`.${HANDLE_CLASS}`)) {
+    const enabled2 = g.state.layout ? g.editor.can("connect", id) : g.callbacks.onConnect;
+    return enabled2 ? "link" : null;
+  }
+  if (!g.state.layout) return node2 && g.callbacks.onDropOn ? "move" : null;
+  if (g.state.tool === "box" || g.state.tool === "lasso") return g.state.tool;
+  if (!node2) return event.altKey ? "lasso" : event.shiftKey ? "box" : null;
+  if (event.pointerType === "touch" && !g.state.selectedIds.has(id)) return null;
+  return !g.state.connectId && g.editor.can("move", id) ? "place" : null;
 }
-function worldAt(g, point) {
+function worldAt(g, point, inside2 = false) {
   const rect = g.viewport.getBoundingClientRect();
+  if (inside2 && (point.x < rect.left || point.x > rect.right || point.y < rect.top || point.y > rect.bottom)) return null;
   return { x: (point.x - rect.left - g.view.x) / g.view.k, y: (point.y - rect.top - g.view.y) / g.view.k };
 }
 function targetAt(g, drag, point) {
-  const node = g.doc.elementFromPoint?.(point.x, point.y)?.closest?.(NODE) ?? null;
-  return node && g.nodeLayer.contains(node) && node !== drag.element ? node : null;
+  const node2 = g.doc.elementFromPoint?.(point.x, point.y)?.closest?.(NODE);
+  if (!node2 || !g.nodeLayer.contains(node2) || node2 === drag.element) return null;
+  if (g.state.layout && drag.mode !== "place" && !g.editor.can("connect", idOf(node2))) return null;
+  return node2;
 }
-function startDrag2(g, element, point, mode) {
-  const id = element.getAttribute("data-ui-id");
-  g.drag = { mode, id, element, press: point, origin: { ...g.positions.get(id) }, target: null };
-  if (mode === "move") element.classList.add("is-dragging");
+function startDrag2(g, gesture, point) {
+  g.pressId = null;
+  const { mode, element, extend: extend2 } = gesture;
+  if (mode === "box" || mode === "lasso") {
+    g.drag = { mode, extend: extend2, marquee: marquee(g, worldAt(g, point), mode === "lasso") };
+  } else {
+    const id = idOf(element);
+    if (!g.positions.has(id) || !g.nodeLayer.contains(element)) return;
+    const group = mode === "place" && g.state.selectedIds.has(id);
+    const ids = group ? g.state.selectedIds : [id];
+    const lifted = mode === "place" && g.state.organicEditing ? lift2(g, id, ids) : null;
+    const boxes = lifted?.boxes ?? boxesOf(g.positions, ids);
+    const faces = Array.from(g.nodeLayer.children).filter((node2) => boxes.has(idOf(node2)));
+    g.drag = { mode, id, element, press: point, boxes, faces, target: null, ...lifted };
+    if (mode !== "link") for (const node2 of faces) node2.classList.add("is-dragging");
+  }
   syncMore3(g);
+}
+function delta(g, drag, point) {
+  return [(point.x - drag.press.x) / g.view.k, (point.y - drag.press.y) / g.view.k];
+}
+function dropAt2(g, drag, target, point) {
+  const world = worldAt(g, point, true);
+  return world ? resolve(g, drag, target, world, delta(g, drag, point)) : { label: "Release to cancel" };
+}
+function preview2(g, drag, point) {
+  const [dx, dy] = delta(g, drag, point);
+  for (const node2 of drag.faces) {
+    const id = idOf(node2);
+    const box2 = drag.boxes.get(id);
+    const at = { ...box2, x: box2.x + dx, y: box2.y + dy };
+    g.positions.set(id, at);
+    placeNode(node2, at);
+  }
+  drawEdges(g, g.emphasis);
 }
 function moveDrag(g, point) {
   const drag = g.drag;
-  if (drag.mode === "move") {
-    const at = { x: drag.origin.x + (point.x - drag.press.x) / g.view.k, y: drag.origin.y + (point.y - drag.press.y) / g.view.k };
-    g.positions.set(drag.id, at);
-    placeNode(drag.element, at);
-    drawEdges(g, g.emphasis);
-  } else {
-    drawDraft2(g, drag.id, worldAt(g, point));
+  if (drag.marquee) return drag.marquee.draw(worldAt(g, point));
+  if (drag.hint) {
+    const target = targetAt(g, drag, point);
+    const intent = dropAt2(g, drag, target, point);
+    setDropTarget(drag, intent.target ? target : null);
+    previewIntent(drag, intent);
   }
-  setDropTarget(drag, targetAt(g, drag, point));
+  if (drag.mode === "link") drawDraft2(g, drag.id, worldAt(g, point));
+  else preview2(g, drag, point);
+  if (drag.mode !== "place") setDropTarget(drag, targetAt(g, drag, point));
+}
+function finishMarquee(g, drag, point) {
+  if (point) drag.marquee.draw(worldAt(g, point));
+  const ids = drag.marquee.finish(Boolean(point));
+  if (g.updating) return;
+  if (g.state.tool !== "pan") g.editor.command("pan");
+  if (point) g.select(ids[0] ?? null, { ids, extend: drag.extend, focus: false });
+  else syncMore3(g);
+}
+function place3(g, drag, point, intent) {
+  const session = g.sessionKey;
+  const changes = intent ? intent.changes : translate(drag.boxes, ...delta(g, drag, point));
+  if (changes && g.editor.commit(changes)) {
+    if (drag.single && !g.life.dead && g.sessionKey === session && g.byId.has(drag.id) && g.state.selectedId !== drag.id) g.select(drag.id);
+    return;
+  }
+  g.render();
+  if (intent?.target) g.callbacks.onTopicDrop(drag.id, intent.target);
 }
 function endDrag(g, point) {
-  const { mode, id, element, target } = g.drag;
-  setDropTarget(g.drag, null);
+  const drag = g.drag;
   g.drag = null;
-  element.classList.remove("is-dragging");
+  if (!point) g.cancelledPress = true;
+  if (drag.marquee) return finishMarquee(g, drag, point);
+  const { id, mode } = drag;
+  const target = point && (mode !== "place" || drag.hint) ? targetAt(g, drag, point) : null;
+  const intent = drag.hint && point && dropAt2(g, drag, target, point);
+  drag.hint?.remove();
+  drag.line?.remove();
+  setDropTarget(drag, null);
   drawDraft2(g, id, null);
+  for (const node2 of drag.faces) {
+    node2.classList.remove("is-dragging");
+    g.positions.set(idOf(node2), drag.boxes.get(idOf(node2)));
+  }
+  if (g.updating) return;
+  if (point && mode === "place") return place3(g, drag, point, intent);
   g.render();
-  if (!point || !target) return;
-  const targetId = target.getAttribute("data-ui-id");
-  if (mode === "move") g.callbacks.onDropOn(id, targetId);
-  else g.callbacks.onConnect(id, targetId);
+  if (!target || !g.byId.has(id) || !g.byId.has(idOf(target))) return;
+  if (mode === "move") g.callbacks.onDropOn(id, idOf(target));
+  else if (g.state.layout) g.editor.join(id, idOf(target));
+  else g.callbacks.onConnect(id, idOf(target));
 }
 function bindNodeDrag(g) {
-  trackDrag(g.life, g.viewport, {
-    selector: NODE,
-    canStart: (item, event) => !g.drag && dragModeOf(g, event.target) !== null,
-    onStart: (item, point, target) => startDrag2(g, item, point, dragModeOf(g, target)),
+  let gesture;
+  return trackDrag(g.life, g.viewport, {
+    selector: ".cloudcanvas-ui-graph-viewport",
+    get touchDelay() {
+      return g.state.layout ? 0 : void 0;
+    },
+    canStart: (_, event) => {
+      const mode = dragModeOf(g, event);
+      if (!mode || g.drag) return false;
+      gesture = { mode, element: event.target.closest(NODE), extend: event.ctrlKey || event.metaKey };
+      return true;
+    },
+    onStart: (_, point) => startDrag2(g, gesture, point),
     onMove: (point) => {
       if (g.drag) moveDrag(g, point);
     },
@@ -9726,19 +12290,24 @@ function capture(g, pointerId) {
   } catch {
   }
 }
-function bindPan(g) {
+function bindPan(g, drag) {
   const pointers = /* @__PURE__ */ new Map();
   let gesture = null;
   g.life.on(g.viewport, "pointerdown", (event) => {
-    const target = event.target;
-    if (event.button !== 0 || g.drag || target.closest?.(MINIMAP) || pointers.size >= 2) return;
-    if (target.closest?.(NODE) && (dragModeOf(g, target) !== null || target.closest(`.${TOGGLE_CLASS}`) || isMore(target))) return;
-    pointers.set(event.pointerId, { x: event.clientX, y: event.clientY });
-    gesture = { ...gestureOf(g, pointers), moved: pointers.size > 1 };
+    g.cancelledPress = false;
+    if (event.button !== 0 || event.target.closest?.(NO_DRAG) || pointers.size >= 2) return;
+    const touch = g.state.layout && event.pointerType === "touch";
+    if (g.drag && (!touch || !pointers.size)) return;
+    const reserved = dragModeOf(g, event) !== null;
+    if (reserved && !touch) return;
+    pointers.set(event.pointerId, pointOf2(event));
+    if (pointers.size > 1) drag.cancel();
+    gesture = { ...gestureOf(g, pointers), moved: pointers.size > 1, reserved: pointers.size === 1 && reserved };
   });
   g.life.on(g.viewport, "pointermove", (event) => {
-    if (!pointers.has(event.pointerId) || g.drag) return;
-    pointers.set(event.pointerId, { x: event.clientX, y: event.clientY });
+    if (!pointers.has(event.pointerId)) return;
+    pointers.set(event.pointerId, pointOf2(event));
+    if (g.drag || gesture.reserved || g.held) return;
     if (!gesture.moved && apart2(gesture.at, { x: event.clientX, y: event.clientY }) > PAN_SLOP_PX) gesture.moved = true;
     if (!gesture.moved) return;
     for (const id of pointers.keys()) capture(g, id);
@@ -9758,6 +12327,7 @@ function bindWheel2(g) {
   g.life.on(g.viewport, "wheel", (event) => {
     event.preventDefault();
     const rect = g.viewport.getBoundingClientRect();
+    if (g.drag) return;
     const { dx, dy } = normalizeWheelDeltas(event, rect.height);
     const pinch = event.ctrlKey || event.metaKey;
     if (pinch || isDiscreteWheel(event)) {
@@ -9769,25 +12339,126 @@ function bindWheel2(g) {
     g.applyView({ report: true });
   }, { passive: false });
 }
+function pressTopic(g, id, event, firstId) {
+  const { state } = g;
+  if (state.layout && state.connectId) {
+    event.stopPropagation();
+    g.editor.command("connect", id);
+    return;
+  }
+  if (state.layout && (event.ctrlKey || event.metaKey || event.shiftKey)) {
+    event.stopPropagation();
+    g.select(id, { focus: false, toggle: true });
+    return;
+  }
+  const plain = g.callbacks.onOpen && !event.altKey && !event.ctrlKey && !event.metaKey && !event.shiftKey;
+  if (plain && event.detail === 2 && firstId === id && state.selectedId === id) {
+    event.stopPropagation();
+    g.callbacks.onOpen(id);
+    return;
+  }
+  if (plain && event.detail === 1) g.pressId = id;
+  g.select(id, { focus: false });
+  if (!g.life.dead && g.byId.has(id) && state.selectedId === id) g.callbacks.onActivate?.(id);
+}
 function onPress2(g, event) {
+  const firstId = g.pressId;
+  g.pressId = null;
+  if (g.panned || g.cancelledPress || g.held || g.drag) {
+    event.stopPropagation();
+    return;
+  }
   if (pressMore3(g, event.target)) return;
+  if (g.callbacks.onOpen && (event.defaultPrevented || event.button || event.target.closest("button, input, textarea, [contenteditable]"))) return;
   const element = event.target.closest?.(NODE);
-  if (!element || !g.nodeLayer.contains(element) || !g.byId.has(element.getAttribute("data-ui-id"))) return;
-  const id = element.getAttribute("data-ui-id");
-  if (g.panned) return;
+  if (!element || !g.nodeLayer.contains(element) || !g.byId.has(idOf(element))) return;
+  const id = idOf(element);
+  if (g.state.organicEditing && event.target.closest("[data-graph-activities]")) {
+    event.stopPropagation();
+    g.editor.command("activities", id);
+    return;
+  }
   if (event.target.closest(`.${TOGGLE_CLASS}`)) {
     if (g.callbacks.onToggle && g.countOf(id) > 0) g.callbacks.onToggle(id, !g.byId.get(id).collapsed);
     return;
   }
-  if (event.target.closest(`.${HANDLE_CLASS}`)) return;
-  g.select(id, { focus: false });
-  g.callbacks.onActivate?.(id);
+  if (event.target.closest(`.${HANDLE_CLASS}`)) {
+    if (g.state.layout) g.editor.command("connect", id);
+    return;
+  }
+  pressTopic(g, id, event, firstId);
 }
 function onMenu(g, event) {
   const element = event.target.closest?.(NODE);
   if (!g.callbacks.onMenu || !element || !g.nodeLayer.contains(element)) return;
   event.preventDefault();
-  g.callbacks.onMenu(element.getAttribute("data-ui-id"), { x: event.clientX, y: event.clientY });
+  if (g.held || g.drag || !g.byId.has(idOf(element))) return;
+  g.endHold();
+  if (g.state.layout && event.pointerType === "touch") {
+    g.cancelInput();
+    g.held = true;
+  }
+  g.callbacks.onMenu(idOf(element), pointOf2(event));
+}
+function bindHold(g, drag) {
+  let press2;
+  g.endHold = () => {
+    press2?.cancel();
+    press2 = null;
+  };
+  g.life.on(g.viewport, "pointerdown", (event) => {
+    g.held = false;
+    g.endHold();
+    if (!g.state.layout || event.pointerType !== "touch" || !g.callbacks.onMenu) return;
+    const id = idOf(event.target.closest?.(NODE));
+    if (!id || event.target.closest(NO_DRAG) || event.target.closest(`.${HANDLE_CLASS}`)) return;
+    event.stopPropagation();
+    if (event.isPrimary === false) return;
+    const start3 = pointOf2(event);
+    const cancel = g.life.later(() => {
+      press2 = null;
+      if (g.drag || !g.byId.has(id)) return;
+      drag.cancel();
+      g.held = true;
+      g.callbacks.onMenu(id, start3);
+    }, 500);
+    press2 = { start: start3, cancel };
+  });
+  g.life.on(g.viewport, "pointermove", (event) => {
+    if (press2 && apart2(press2.start, pointOf2(event)) > 8) g.endHold();
+  });
+  g.life.on(g.viewport, "pointerup", g.endHold);
+  g.life.on(g.viewport, "pointercancel", g.endHold);
+}
+function bindCancellation(g, drag) {
+  g.cancelInput = () => {
+    g.endHold();
+    g.updating = true;
+    try {
+      drag.cancel();
+    } finally {
+      g.updating = false;
+    }
+  };
+  const cancel = (event) => {
+    if (!g.state.layout || event.key !== "Escape" || g.edit || event.defaultPrevented) return;
+    if (!g.drag && g.state.tool === "pan") return;
+    event.preventDefault();
+    event.stopPropagation();
+    drag.cancel();
+    if (g.state.tool !== "pan") g.editor.command("pan");
+  };
+  g.life.on(g.root, "keydown", cancel, { capture: true });
+  g.life.on(g.doc, "keydown", (event) => {
+    if (event.target === g.doc.body) cancel(event);
+  });
+  g.life.on(g.viewport, "pointermove", (event) => {
+    if (!g.state.connectId || g.drag || event.buttons) return;
+    drawDraft2(g, g.state.connectId, worldAt(g, pointOf2(event)));
+  });
+  g.life.on(g.viewport, "pointerleave", () => {
+    if (g.state.connectId && !g.drag) drawDraft2(g, g.state.connectId, null);
+  });
 }
 function bindGraph(g) {
   g.life.on(g.viewport, "click", (event) => onPress2(g, event));
@@ -9797,31 +12468,33 @@ function bindGraph(g) {
     const element = event.target.closest?.(NODE);
     if (element && g.nodeLayer.contains(element)) g.state.focusId = element.getAttribute("data-ui-id");
   });
-  bindPan(g);
+  const drag = bindNodeDrag(g);
+  bindHold(g, drag);
+  bindPan(g, drag);
+  bindCancellation(g, drag);
   bindWheel2(g);
-  bindNodeDrag(g);
 }
 
 // ui/graph/minimap.js
 var PART4 = "cloudcanvas-ui-graph-minimap";
 var MARGIN = 40;
-function fitsInView(g, box, rect) {
+function fitsInView(g, box2, rect) {
   const { x, y, k } = g.view;
-  return box.left * k + x >= 0 && box.top * k + y >= 0 && box.right * k + x <= rect.width && box.bottom * k + y <= rect.height;
+  return box2.left * k + x >= 0 && box2.top * k + y >= 0 && box2.right * k + x <= rect.width && box2.bottom * k + y <= rect.height;
 }
-function worldAt2(map, event) {
-  const rect = map.element.getBoundingClientRect();
-  const { box } = map;
-  const width = box.right - box.left;
-  const height = box.bottom - box.top;
+function worldAt2(map2, event) {
+  const rect = map2.element.getBoundingClientRect();
+  const { box: box2 } = map2;
+  const width = box2.right - box2.left;
+  const height = box2.bottom - box2.top;
   const scale = Math.min(rect.width / width, rect.height / height);
   if (!(scale > 0)) return null;
   const left = rect.left + (rect.width - width * scale) / 2;
   const top = rect.top + (rect.height - height * scale) / 2;
-  return { x: box.left + (event.clientX - left) / scale, y: box.top + (event.clientY - top) / scale };
+  return { x: box2.left + (event.clientX - left) / scale, y: box2.top + (event.clientY - top) / scale };
 }
-function centreOn(g, map, event) {
-  const point = map.box ? worldAt2(map, event) : null;
+function centreOn(g, map2, event) {
+  const point = map2.box ? worldAt2(map2, event) : null;
   const rect = g.viewport.getBoundingClientRect();
   if (!point) return;
   const { k } = g.view;
@@ -9829,26 +12502,51 @@ function centreOn(g, map, event) {
   g.fitted = true;
   g.applyView({ report: true });
 }
-function bindMinimap(g, map) {
+function bindMinimap(g, map2) {
   let pressed = null;
-  g.life.on(map.element, "pointerdown", (event) => {
+  g.life.on(map2.element, "pointerdown", (event) => {
     if (event.button !== 0) return;
     event.preventDefault();
     pressed = event.pointerId;
     try {
-      map.element.setPointerCapture?.(event.pointerId);
+      map2.element.setPointerCapture?.(event.pointerId);
     } catch {
     }
-    centreOn(g, map, event);
+    centreOn(g, map2, event);
   });
-  g.life.on(map.element, "pointermove", (event) => {
-    if (event.pointerId === pressed) centreOn(g, map, event);
+  g.life.on(map2.element, "pointermove", (event) => {
+    if (event.pointerId === pressed) centreOn(g, map2, event);
   });
   const release2 = (event) => {
     if (event.pointerId === pressed) pressed = null;
   };
-  g.life.on(map.element, "pointerup", release2);
-  g.life.on(map.element, "pointercancel", release2);
+  g.life.on(map2.element, "pointerup", release2);
+  g.life.on(map2.element, "pointercancel", release2);
+}
+function smallBox(g, id, point) {
+  return svg(g.doc, "rect", {
+    x: point.x,
+    y: point.y,
+    width: point.width ?? NODE_WIDTH,
+    height: point.height ?? NODE_HEIGHT,
+    rx: 8,
+    class: `${PART4}-node${id === g.state.selectedId ? " is-selected" : ""}`
+  });
+}
+function compactMap(g, map2, nodes) {
+  if (map2.drawn !== g.positions) {
+    const runs = [];
+    for (const { x, y, width, height } of g.positions.values()) {
+      runs.push(`M${Math.round(x)} ${Math.round(y)}h${width}v${height}h-${width}Z`);
+    }
+    nodes.replaceChildren(svg(g.doc, "path", { class: `${PART4}-node`, d: runs.join("") }));
+    map2.drawn = g.positions;
+  }
+  map2.selection?.remove();
+  const id = g.state.selectedId;
+  if (!g.positions.has(id)) return;
+  map2.selection = smallBox(g, id, g.positions.get(id));
+  nodes.append(map2.selection);
 }
 function createMinimap(g) {
   const element = el(g.doc, "div", { className: PART4, attrs: { "aria-hidden": "true" } });
@@ -9858,35 +12556,33 @@ function createMinimap(g) {
   picture.append(nodes, frame);
   element.append(picture);
   element.hidden = true;
-  const map = { element, box: null };
-  map.drawNodes = () => {
-    const bounds = boundsOf(g.positions ?? /* @__PURE__ */ new Map());
-    map.box = bounds && { left: bounds.left - MARGIN, top: bounds.top - MARGIN, right: bounds.right + MARGIN, bottom: bounds.bottom + MARGIN };
-    if (map.box) picture.setAttribute("viewBox", `${map.box.left} ${map.box.top} ${map.box.right - map.box.left} ${map.box.bottom - map.box.top}`);
-    nodes.replaceChildren(...[...g.positions ?? /* @__PURE__ */ new Map()].map(([id, point]) => svg(g.doc, "rect", {
-      x: point.x,
-      y: point.y,
-      width: NODE_WIDTH,
-      height: NODE_HEIGHT,
-      rx: 8,
-      class: `${PART4}-node${id === g.state.selectedId ? " is-selected" : ""}`
-    })));
+  const map2 = { element, box: null };
+  map2.drawNodes = () => {
+    const bounds = boundsOf(g.positions, g.center);
+    map2.bounds = bounds;
+    map2.box = bounds && { left: bounds.left - MARGIN, top: bounds.top - MARGIN, right: bounds.right + MARGIN, bottom: bounds.bottom + MARGIN };
+    if (map2.box) picture.setAttribute("viewBox", `${map2.box.left} ${map2.box.top} ${map2.box.right - map2.box.left} ${map2.box.bottom - map2.box.top}`);
+    if (g.state.layout && g.positions.size > 280) compactMap(g, map2, nodes);
+    else {
+      map2.drawn = null;
+      nodes.replaceChildren(...[...g.positions].map(([id, point]) => smallBox(g, id, point)));
+    }
   };
-  map.drawView = () => {
+  map2.drawView = () => {
     const rect = g.viewport.getBoundingClientRect();
-    const bounds = boundsOf(g.positions ?? /* @__PURE__ */ new Map());
+    const bounds = map2.bounds;
     element.hidden = !bounds || !(rect.width > 0) || !(rect.height > 0) || fitsInView(g, bounds, rect);
     if (element.hidden) return;
     const { x, y, k } = g.view;
-    const box = map.box;
-    const left = Math.max(box.left, -x / k);
-    const top = Math.max(box.top, -y / k);
-    const seen = { x: left, y: top, width: Math.min(box.right, (rect.width - x) / k) - left, height: Math.min(box.bottom, (rect.height - y) / k) - top };
+    const box2 = map2.box;
+    const left = Math.max(box2.left, -x / k);
+    const top = Math.max(box2.top, -y / k);
+    const seen = { x: left, y: top, width: Math.min(box2.right, (rect.width - x) / k) - left, height: Math.min(box2.bottom, (rect.height - y) / k) - top };
     frame.setAttribute("visibility", seen.width > 0 && seen.height > 0 ? "visible" : "hidden");
-    for (const [name, value] of Object.entries(seen)) frame.setAttribute(name, String(Math.round(Math.max(0, value))));
+    for (const [name, value] of Object.entries(seen)) frame.setAttribute(name, String(Math.round(name === "x" || name === "y" ? value : Math.max(0, value))));
   };
-  bindMinimap(g, map);
-  return map;
+  bindMinimap(g, map2);
+  return map2;
 }
 
 // ui/graph/view.js
@@ -9901,66 +12597,113 @@ function scheduleReport(g) {
   g.cancelReport?.();
   g.cancelReport = g.life.later(() => {
     g.cancelReport = null;
-    const view = { x: Math.round(g.view.x), y: Math.round(g.view.y), scale: Math.round(g.view.k * 1e3) / 1e3 };
+    const view = { x: Math.round(g.view.x), y: Math.round(g.view.y), scale: +g.view.k.toFixed(g.state.layout ? 6 : 3) };
     g.seen.viewport = `${view.x},${view.y},${view.scale}`;
     g.callbacks.onViewport?.(view);
   }, REPORT_MS);
 }
-function applyView(g, report) {
+function keepAnchor(g, { cache, positions }) {
+  if (g.restoreCamera) {
+    g.restoreCamera = false;
+    return;
+  }
+  const prior = g.layoutCache;
+  const id = g.state.selectedId;
+  if (!g.fitted || !prior?.live || !cache || cache === prior || cache.centre !== prior.centre) return;
+  const a = g.positions.get(id), b = positions.get(id);
+  if (!a || !b || a !== prior.base.get(id) || b !== cache.base.get(id)) return;
+  const dx = a.x - b.x + (a.width - b.width) / 2;
+  const dy = a.y - b.y + (a.height - b.height) / 2;
+  if (!dx && !dy) return;
+  g.view.x += dx * g.view.k;
+  g.view.y += dy * g.view.k;
+  scheduleReport(g);
+}
+function applyView(g, report, ease = false) {
   const { x, y, k } = g.view;
-  g.world.style.setProperty("transform", `translate(${x}px, ${y}px) scale(${k})`);
+  const previous = g.world.style.transform;
+  const next = `translate(${x}px, ${y}px) scale(${k})`;
+  if (g.state.layout && previous && previous !== next && ease && !prefersReducedMotion()) {
+    g.flight?.cancel();
+    g.flight = g.world.animate?.([{ transform: previous }, { transform: next }], { duration: 165, easing: "ease-out" });
+    if (g.flight) g.flight.onfinish = () => {
+      if (!g.life.dead) g.onView?.();
+    };
+  } else if (previous !== next) g.flight?.cancel();
+  g.world.style.setProperty("transform", next);
   g.world.style.setProperty("--graph-k", String(k));
+  g.refreshWindow?.();
   g.minimap.drawView();
+  g.onView?.();
   if (!report) return;
   g.wait.focusId = null;
   scheduleReport(g);
 }
-function frameOf(g) {
-  const box = boundsOf(g.positions);
-  const rect = g.viewport.getBoundingClientRect();
-  if (!box || !(rect.width > 0) || !(rect.height > 0)) return null;
+function drawingRoom(g) {
+  const { width, height } = g.viewport.getBoundingClientRect();
+  const inset = g.state.layout && height > 220 ? 56 : 0;
+  return { width, height: height - inset };
+}
+function frameOf(g, ids) {
+  const positions = ids ? new Map(Array.from(ids, (id) => [id, g.positions.get(id)]).filter(([, box3]) => box3)) : g.positions;
+  const box2 = boundsOf(positions, ids ? null : g.center);
+  const rect = drawingRoom(g);
+  if (!box2 || !(rect.width > 0) || !(rect.height > 0)) return null;
+  if (ids) return { box: box2, rect };
   for (const chip of g.chips ?? []) {
-    box.left = Math.min(box.left, chip.x - chip.width / 2);
-    box.right = Math.max(box.right, chip.x + chip.width / 2);
-    box.top = Math.min(box.top, chip.y - chip.height / 2);
-    box.bottom = Math.max(box.bottom, chip.y + chip.height / 2);
+    box2.left = Math.min(box2.left, chip.x - chip.width / 2);
+    box2.right = Math.max(box2.right, chip.x + chip.width / 2);
+    box2.top = Math.min(box2.top, chip.y - chip.height / 2);
+    box2.bottom = Math.max(box2.bottom, chip.y + chip.height / 2);
   }
-  return { box, rect };
+  return { box: box2, rect };
 }
-function fitScale({ box, rect }) {
-  return Math.min((rect.width - PAD * 2) / (box.right - box.left), (rect.height - PAD * 2) / (box.bottom - box.top));
+function fitScale({ box: box2, rect }) {
+  return Math.min((rect.width - PAD * 2) / (box2.right - box2.left), (rect.height - PAD * 2) / (box2.bottom - box2.top));
 }
-function markAuto(g, width) {
-  g.auto = { x: g.view.x, y: g.view.y, k: g.view.k, width };
+function markAuto(g, width, fitAll = false) {
+  g.auto = { x: g.view.x, y: g.view.y, k: g.view.k, width, fitAll };
 }
 function followsWidth(g, width) {
   const auto = g.auto;
   return auto !== null && auto.width !== width && auto.x === g.view.x && auto.y === g.view.y && auto.k === g.view.k;
 }
-function fit3(g, report) {
-  const frame = frameOf(g);
+function fit3(g, report, ids) {
+  const frame = frameOf(g, ids);
   if (!frame) return false;
-  const { box, rect } = frame;
-  const k = clamp(fitScale(frame), MIN_SCALE, FIT_MAX);
-  g.view = { k, x: (rect.width - (box.right - box.left) * k) / 2 - box.left * k, y: (rect.height - (box.bottom - box.top) * k) / 2 - box.top * k };
+  const { box: box2, rect } = frame;
+  const k = g.clampScale(Math.min(fitScale(frame), FIT_MAX));
+  g.view = { k, x: (rect.width - (box2.right - box2.left) * k) / 2 - box2.left * k, y: (rect.height - (box2.bottom - box2.top) * k) / 2 - box2.top * k };
   g.fitted = true;
-  markAuto(g, rect.width);
-  applyView(g, report);
+  if (ids) g.auto = null;
+  else markAuto(g, rect.width, true);
+  applyView(g, report, report);
   return true;
 }
+function startOrganic(g) {
+  const { width, height } = drawingRoom(g);
+  const hub = g.positions.get(g.layoutCache.centre) ?? g.center;
+  if (!hub || !(width > 0) || !(height > 0)) return;
+  g.view = { k: 1, x: (width - hub.width) / 2 - hub.x, y: (height - hub.height) / 2 - hub.y };
+  g.fitted = true;
+  markAuto(g, width);
+}
 function start2(g) {
+  if (g.layoutCache?.live) return startOrganic(g);
   const frame = frameOf(g);
   if (!frame) return;
   if (fitScale(frame) >= READABLE) {
     fit3(g, false);
     return;
   }
-  const { box, rect } = frame;
+  const { box: box2, rect } = frame;
   const k = READABLE;
-  const root = g.positions.get(g.forest.roots[0]);
-  const x = PAD - box.left * k;
-  const whole = (box.bottom - box.top) * k <= rect.height - PAD * 2;
-  const y = whole ? PAD - box.top * k : rect.height / 2 - (root.y + NODE_HEIGHT / 2) * k;
+  const root = g.center ?? g.positions.get(g.forest.roots[0]);
+  const subject = g.state.layout === "organic" || g.state.layout === "radial" || g.state.layout === "network";
+  const vertical = g.state.layout === "tree" && g.state.orientation === "vertical";
+  const x = subject || vertical ? rect.width / 2 - (root.x + root.width / 2) * k : PAD - box2.left * k;
+  const whole = (box2.bottom - box2.top) * k <= rect.height - PAD * 2;
+  const y = vertical || whole && !g.state.layout ? PAD - box2.top * k : rect.height / 2 - (root.y + (root.height ?? NODE_HEIGHT) / 2) * k;
   g.view = { k, x, y };
   g.fitted = true;
   if (g.state.selectedId !== null) reveal2(g, g.state.selectedId, { report: false, nearest: true });
@@ -9971,26 +12714,27 @@ function zoomAt(g, factor, point) {
   const at = Number.isFinite(point?.x) && Number.isFinite(point?.y);
   const px = at ? point.x - rect.left : rect.width / 2;
   const py = at ? point.y - rect.top : rect.height / 2;
-  const k = clamp(g.view.k * factor, MIN_SCALE, MAX_SCALE);
+  const k = g.clampScale(g.view.k * factor);
   g.view = { k, x: px - (px - g.view.x) * (k / g.view.k), y: py - (py - g.view.y) * (k / g.view.k) };
   g.fitted = true;
   applyView(g, true);
 }
-var nudge = (at, size, room) => at < MARGIN2 ? MARGIN2 - at : room - MARGIN2 - (at + size);
+var nudge2 = (at, size, room) => at < MARGIN2 ? MARGIN2 - at : room - MARGIN2 - (at + size);
 function reveal2(g, id, { report, nearest = false }) {
   const point = g.positions.get(id);
-  const rect = g.viewport.getBoundingClientRect();
+  const rect = drawingRoom(g);
   if (!point || !(rect.width > 0) || !(rect.height > 0)) return;
   const { k } = g.view;
+  const { width = NODE_WIDTH, height = NODE_HEIGHT } = point;
   let { x, y } = g.view;
   const left = point.x * k + x;
   const top = point.y * k + y;
-  if (left < MARGIN2 || left + NODE_WIDTH * k > rect.width - MARGIN2) x = nearest ? x + nudge(left, NODE_WIDTH * k, rect.width) : rect.width / 2 - (point.x + NODE_WIDTH / 2) * k;
-  if (top < MARGIN2 || top + NODE_HEIGHT * k > rect.height - MARGIN2) y = nearest ? y + nudge(top, NODE_HEIGHT * k, rect.height) : rect.height / 2 - (point.y + NODE_HEIGHT / 2) * k;
+  if (left < MARGIN2 || left + width * k > rect.width - MARGIN2) x = nearest ? x + nudge2(left, width * k, rect.width) : rect.width / 2 - (point.x + width / 2) * k;
+  if (top < MARGIN2 || top + height * k > rect.height - MARGIN2) y = nearest ? y + nudge2(top, height * k, rect.height) : rect.height / 2 - (point.y + height / 2) * k;
   if (x === g.view.x && y === g.view.y) return;
   g.view = { k, x, y };
   g.fitted = true;
-  applyView(g, report);
+  applyView(g, report, !nearest);
 }
 function adopt2(g, viewport, replaced) {
   if (!viewport || ![viewport.x, viewport.y, viewport.scale].every(Number.isFinite)) {
@@ -10000,7 +12744,10 @@ function adopt2(g, viewport, replaced) {
   const key = `${viewport.x},${viewport.y},${viewport.scale}`;
   if (key === g.seen.viewport) return;
   g.seen.viewport = key;
-  g.view = { x: viewport.x, y: viewport.y, k: clamp(viewport.scale, MIN_SCALE, MAX_SCALE) };
+  g.cancelReport?.();
+  g.auto = null;
+  g.view = { x: viewport.x, y: viewport.y, k: g.clampScale(viewport.scale) };
+  if (g.state.organicEditing) g.restoreCamera = true;
   g.fitted = true;
 }
 function observeSize(g) {
@@ -10008,19 +12755,1027 @@ function observeSize(g) {
   if (typeof Observer !== "function") return;
   const observer = new Observer(() => {
     if (g.life.dead || g.drag) return;
-    if (!g.fitted || followsWidth(g, g.viewport.getBoundingClientRect().width)) start2(g);
+    if (!g.fitted) start2(g);
+    else if (followsWidth(g, g.viewport.getBoundingClientRect().width)) {
+      if (g.layoutCache?.live && g.auto.fitAll) fit3(g, false);
+      else start2(g);
+    }
     applyView(g, false);
   });
   observer.observe(g.viewport);
   g.life.add(() => observer.disconnect());
 }
 function createViewModel(g) {
-  g.clampScale = (k) => clamp(k, MIN_SCALE, MAX_SCALE);
+  g.clampScale = (k) => clamp(k, g.state.layout ? 1e-5 : MIN_SCALE, MAX_SCALE);
+  g.fitIds = (ids) => fit3(g, true, ids);
+  g.life.on(g.viewport, "pointerdown", () => g.flight?.cancel());
+  g.life.add(() => g.flight?.cancel());
   g.applyView = ({ report = false } = {}) => applyView(g, report);
   g.fit = ({ report = false } = {}) => fit3(g, report);
   g.zoomAt = (factor, point) => zoomAt(g, factor, point);
   observeSize(g);
   return { start: () => start2(g), reveal: (id, options) => reveal2(g, id, options), adopt: (viewport, replaced) => adopt2(g, viewport, replaced) };
+}
+
+// ui/graph/render.js
+var PALETTE = ["#2087ba", "#16a18e", "#da8541", "#ab69ce", "#dc6078", "#798b36", "#5482e0"];
+var WINDOW_SIZE = 280;
+var BUFFER = 160;
+function paletteOf(g) {
+  const palette = g.state.appearance?.palette;
+  if (!Array.isArray(palette)) return PALETTE;
+  const colors = palette.slice(0, 64).filter((value) => typeof value === "string" && /^(?:#[\da-f]{3,4}|#[\da-f]{6}(?:[\da-f]{2})?|[a-z]+|(?:rgba?|hsla?)\([\d.+% ,/-]+\))$/i.test(value));
+  return colors.length ? colors : PALETTE;
+}
+function indexRelations(g) {
+  const index = /* @__PURE__ */ new Map();
+  for (const edge of g.state.edges) {
+    if (edge.kind === "parent" && g.forest.parent.get(edge.to) === edge.from) continue;
+    for (const id of [edge.from, edge.to]) {
+      if (!index.has(id)) index.set(id, []);
+      index.get(id).push(edge);
+    }
+  }
+  return index;
+}
+function centerOf(g) {
+  if (!g.center) {
+    g.centerElement?.remove();
+    g.centerElement = null;
+    return;
+  }
+  if (!g.centerElement) {
+    g.centerElement = el(g.doc, "div", { className: "cloudcanvas-ui-graph-center", attrs: { "aria-hidden": "true" } });
+    g.world.insertBefore(g.centerElement, g.nodeLayer);
+  }
+  g.centerElement.textContent = g.state.centerLabel || g.root.getAttribute("aria-label");
+  placeNode(g.centerElement, g.center);
+}
+function visibleBounds(g) {
+  const rect = g.viewport.getBoundingClientRect();
+  const { x, y, k } = g.view;
+  return { left: -x / k, top: -y / k, right: (rect.width - x) / k, bottom: (rect.height - y) / k, k };
+}
+function within(bounds, point) {
+  return point.x + point.width >= bounds.left && point.x <= bounds.right && point.y + point.height >= bounds.top && point.y <= bounds.bottom;
+}
+function covers(window2, view) {
+  return window2 && window2.k === view.k && window2.left <= view.left && view.right <= window2.right && window2.top <= view.top && view.bottom <= window2.bottom;
+}
+function windowOf2(g, view, target) {
+  const margin = BUFFER / view.k;
+  const bounds = {
+    left: view.left - margin,
+    right: view.right + margin,
+    top: view.top - margin,
+    bottom: view.bottom + margin,
+    k: view.k
+  };
+  g.drawnBounds = bounds;
+  const stop = g.byId.has(g.state.focusId) ? g.state.focusId : g.state.selectedId ?? g.rows[0]?.id;
+  const keep = /* @__PURE__ */ new Set([target, stop, g.state.selectedId]);
+  const rows = g.rows.filter((row) => keep.has(row.id) || within(bounds, g.positions.get(row.id)));
+  const overview2 = rows.length > 500 && view.k < 0.7;
+  const faces = overview2 ? rows.filter((row) => keep.has(row.id)) : rows;
+  g.overviewRows = overview2 ? rows : null;
+  g.visibleIds = new Set(faces.map((row) => row.id));
+  return faces;
+}
+function reconcile(g, rows, fresh2) {
+  const active = g.doc.activeElement;
+  const ownFocus = g.nodeLayer.contains(active);
+  reconcileKeyedList(g.nodeLayer, rows, {
+    create: () => nodeElement(g.doc),
+    update(node2, row) {
+      if (fresh2 || !node2.hasAttribute("data-ui-id")) writeNode(g, node2, row);
+    }
+  });
+  if (ownFocus && g.nodeLayer.contains(active) && g.doc.activeElement !== active) active.focus({ preventScroll: true });
+}
+function refresh(g, target) {
+  const view = visibleBounds(g);
+  if (g.drag || covers(g.drawnBounds, view) && (!target || g.visibleIds.has(target))) return;
+  reconcile(g, windowOf2(g, view, target), false);
+  if (!target) g.paint();
+}
+function renderGraph(g) {
+  if (!g.overviewBound) bindOverview(g);
+  const advanced = Boolean(g.state.layout);
+  const live = g.state.organicEditing && g.state.layout === "organic";
+  const metrics = live ? { ...organicMetrics(g), title: g.root.getAttribute("aria-label") } : null;
+  if (g.layoutSession !== g.sessionKey) {
+    g.layoutCache = null;
+    g.layoutSession = g.sessionKey;
+  }
+  const result = advanced ? arrangeGraph(g.forest, g.state, g.rows, g.layoutCache, metrics) : { positions: layoutForest(g.forest) };
+  if (live) keepAnchor(g, result);
+  else g.metrics = null;
+  g.layoutCache = result.cache;
+  g.positions = result.positions;
+  g.center = result.center;
+  g.relations = indexRelations(g);
+  const palette = paletteOf(g);
+  g.branchColor = (box2) => box2.branch == null ? "var(--cc-accent, #2087ba)" : palette[box2.branch % palette.length];
+  centerOf(g);
+  const virtual = advanced && g.rows.length > WINDOW_SIZE;
+  g.visibleIds = null;
+  g.overviewRows = null;
+  g.ensureVisible = virtual ? (id) => refresh(g, id) : null;
+  g.refreshWindow = virtual ? () => refresh(g) : null;
+  reconcile(g, virtual ? windowOf2(g, visibleBounds(g)) : g.rows, true);
+}
+function bindOverview(g) {
+  g.overviewBound = true;
+  g.life.on(g.viewport, "click", (event) => {
+    if (!g.overviewRows || g.panned || event.target !== g.viewport) return;
+    const rect = g.viewport.getBoundingClientRect();
+    const x = (event.clientX - rect.left - g.view.x) / g.view.k;
+    const y = (event.clientY - rect.top - g.view.y) / g.view.k;
+    const hit = g.overviewRows.find((row) => within({ left: x, right: x, top: y, bottom: y }, g.positions.get(row.id)));
+    if (!hit) return;
+    g.fitIds([hit.id]);
+    g.select(hit.id, { focus: true });
+  });
+}
+
+// ui/graph/history.js
+var LIMIT = 50;
+var same = (a, b) => a?.x === b?.x && a?.y === b?.y;
+function copyPlacements(input2) {
+  const entries = Object.entries(input2 ?? {}).filter(([, p]) => Number.isFinite(p?.x) && Number.isFinite(p?.y));
+  return Object.fromEntries(entries.map(([id, p]) => [id, { x: p.x, y: p.y }]));
+}
+function equal(a, b) {
+  if (!a || !b || Object.keys(a).length !== Object.keys(b).length) return false;
+  return Object.keys(a).every((id) => Object.hasOwn(b, id) && same(a[id], b[id]));
+}
+function apply(current, changes) {
+  const next = { ...current };
+  for (const [id, point] of changes) {
+    if (point === null) delete next[id];
+    else Object.defineProperty(next, id, { value: point, enumerable: true, configurable: true, writable: true });
+  }
+  return next;
+}
+function edit(frame, updates) {
+  const before = /* @__PURE__ */ new Map(), after = /* @__PURE__ */ new Map();
+  for (const [id, value] of updates) {
+    const old = Object.hasOwn(frame.current, id) ? frame.current[id] : null;
+    if (value !== null && !(Number.isFinite(value.x) && Number.isFinite(value.y))) return null;
+    if (same(old, value)) continue;
+    before.set(id, old);
+    after.set(id, value === null ? null : { x: value.x, y: value.y });
+  }
+  if (!after.size) return null;
+  frame.undo.push({ before, after });
+  if (frame.undo.length > LIMIT) frame.undo.shift();
+  frame.redo.length = 0;
+  frame.current = apply(frame.current, after);
+  return frame.current;
+}
+function fresh(positions = {}) {
+  return { current: positions, external: positions, undo: [], redo: [] };
+}
+function layoutHistory() {
+  const frames = /* @__PURE__ */ new Map();
+  let frame = fresh();
+  return {
+    adopt(layout, placements, replace = false) {
+      if (replace) frames.clear();
+      frame = frames.get(layout) ?? fresh();
+      if (placements !== void 0) {
+        const supplied = copyPlacements(placements);
+        if (equal(supplied, frame.current)) frame.external = supplied;
+        else if (!equal(supplied, frame.external)) frame = fresh(supplied);
+      }
+      frames.set(layout, frame);
+      return frame.current;
+    },
+    edit: (updates) => edit(frame, updates),
+    can: (name) => (name === "undo" || name === "redo") && frame[name].length > 0,
+    step(name) {
+      if (name !== "undo" && name !== "redo") return null;
+      const change = frame[name].pop();
+      if (!change) return null;
+      frame[name === "undo" ? "redo" : "undo"].push(change);
+      frame.current = apply(frame.current, name === "undo" ? change.before : change.after);
+      return frame.current;
+    }
+  };
+}
+
+// ui/graph/rename.js
+function place4(g, edit2) {
+  const box2 = g.positions.get(edit2.id);
+  if (!box2) return;
+  const { field } = edit2;
+  const { x, y, k } = g.view;
+  const { clientWidth, clientHeight } = g.viewport;
+  const width = Math.min(clientWidth || 320, Math.max(168, Math.min(420, box2.width * k)));
+  const height = field.offsetHeight || 36;
+  const left = x + (box2.x + box2.width / 2) * k - width / 2;
+  const top = y + (box2.y + box2.height / 2) * k - height / 2;
+  field.style.width = width + "px";
+  field.style.left = clamp(left, 0, Math.max(0, clientWidth - width)) + "px";
+  field.style.top = clamp(top, 0, Math.max(0, clientHeight - height)) + "px";
+}
+function focusNode(g, id) {
+  const node2 = Array.from(g.nodeLayer.children).find((item) => item.getAttribute("data-ui-id") === id);
+  node2?.focus({ preventScroll: true });
+}
+function detach2(g, edit2, focus = false) {
+  if (g.edit !== edit2) return;
+  g.edit = null;
+  edit2.field.remove();
+  if (focus && !g.life.dead) focusNode(g, edit2.id);
+}
+function failed(g, edit2) {
+  if (g.edit !== edit2) return;
+  edit2.field.readOnly = false;
+  edit2.field.removeAttribute("aria-busy");
+  edit2.field.setAttribute("aria-invalid", "true");
+  g.say(g.labels.renameFailed ?? "Rename not applied. Check the title and try again.");
+}
+async function submit2(g, edit2, focus) {
+  if (g.edit !== edit2 || edit2.field.readOnly) return;
+  const next = edit2.field.value.trim();
+  if (!next && focus) {
+    edit2.field.setAttribute("aria-invalid", "true");
+    g.say(g.labels.emptyTitle ?? "Enter a title.");
+    return;
+  }
+  if (!next || next === edit2.original.trim()) return detach2(g, edit2, focus);
+  edit2.field.readOnly = true;
+  edit2.field.setAttribute("aria-busy", "true");
+  try {
+    const result = await g.callbacks.onRename(edit2.id, next);
+    if (result === false || result?.tag === "conflict") return failed(g, edit2);
+    detach2(g, edit2, focus && g.doc.activeElement === edit2.field);
+  } catch {
+    failed(g, edit2);
+  }
+}
+function listen2(g, edit2) {
+  const { field } = edit2;
+  field.addEventListener("input", () => field.removeAttribute("aria-invalid"));
+  field.addEventListener("keydown", (event) => {
+    event.stopPropagation();
+    if (event.isComposing || event.key !== "Escape" && event.key !== "Enter") return;
+    event.preventDefault();
+    if (event.key === "Escape") detach2(g, edit2, true);
+    else void submit2(g, edit2, true);
+  });
+  field.addEventListener("blur", () => {
+    void submit2(g, edit2, false);
+  });
+}
+function labelEditor(g) {
+  const cancel = () => {
+    if (g.edit) detach2(g, g.edit);
+  };
+  g.life.add(cancel);
+  return {
+    open(id) {
+      if (g.edit || !g.positions.has(id)) return false;
+      const original = g.byId.get(id).label;
+      g.views.reveal(id, { report: true });
+      const field = input(g.doc, {
+        className: "cloudcanvas-ui-graph-rename",
+        label: g.labels.rename ?? "Rename topic",
+        value: original,
+        attrs: { autocomplete: "off" }
+      });
+      g.edit = { id, original, field };
+      g.viewport.append(field);
+      place4(g, g.edit);
+      listen2(g, g.edit);
+      field.focus({ preventScroll: true });
+      field.select();
+      return true;
+    },
+    cancel,
+    sync() {
+      if (!g.edit) return;
+      const node2 = g.byId.get(g.edit.id);
+      if (!node2 || node2.capabilities?.rename === false || node2.label !== g.edit.original) cancel();
+    },
+    reposition() {
+      if (g.edit) place4(g, g.edit);
+    }
+  };
+}
+
+// ui/graph/editor.js
+var TOOLS = ["pan", "box", "lasso"];
+var LAYOUT_EDITS = ["arrange", "balance", "reset", "align", "distribute"];
+function allowed(g, id, action2) {
+  const node2 = g.byId.get(id);
+  if (!node2 || g.state.capabilities?.[action2] === false || node2.capabilities?.[action2] === false) return false;
+  const cb = g.callbacks;
+  switch (action2) {
+    case "activities":
+      return g.state.organicEditing && node2.activityCount > 0 && typeof cb.onAction === "function";
+    case "topicDrop":
+      return g.state.organicEditing && typeof cb.onTopicDrop === "function" && g.state.capabilities?.connect !== false && node2.capabilities.connect !== false;
+    case "rename":
+      return typeof cb.onRename === "function";
+    case "delete":
+      return typeof cb.onDelete === "function" && g.state.selectedIds.size <= 1;
+    case "connect":
+      return typeof cb.onConnect === "function";
+    case "child":
+    case "sibling":
+      if (node2.capabilities?.create === false || g.state.capabilities?.create === false) return false;
+      return typeof cb.onCreate === "function" || action2 === "child" && typeof cb.onAdd === "function";
+    default:
+      return false;
+  }
+}
+function enabled(g, history, name, id = g.state.selectedId) {
+  if (g.life.dead || !g.state.layout) return false;
+  const count = g.state.selectedIds.size;
+  if (TOOLS.includes(name)) return true;
+  if (name === "fitBranch") return g.byId.has(id);
+  if (name === "fitSelection" || name === "clear") return count > 0;
+  if (name === "selectAll") return g.byId.size > 0;
+  if (name === "connect" && id && id === g.state.connectId) return true;
+  if (g.state.capabilities?.arrange === false) return allowed(g, id, name);
+  switch (name) {
+    case "undo":
+    case "redo":
+      return history.can(name);
+    case "align":
+      return count >= 2;
+    case "distribute":
+      return count >= 3;
+    case "arrange":
+      return count > 0;
+    case "balance":
+      return g.byId.size > 0;
+    case "reset":
+      return Object.keys(g.state.placements).length > 0;
+    case "move":
+      return g.byId.has(id);
+    default:
+      return allowed(g, id, name);
+  }
+}
+function setTool(g, name, id = null) {
+  if (g.state.connectId) drawDraft2(g, g.state.connectId, null);
+  g.state.tool = name;
+  g.state.connectId = id;
+  if (g.state.layout) g.root.setAttribute("data-tool", name);
+  else g.root.removeAttribute("data-tool");
+}
+function tool(g, name, id) {
+  setTool(g, name, id);
+  g.paint();
+  if (name === "connect") g.say(g.labels.pickTarget ?? "Choose a second topic to connect. Escape cancels.");
+  return true;
+}
+function join(g, from, to) {
+  if (from === to || !allowed(g, from, "connect") || !allowed(g, to, "connect")) return false;
+  g.callbacks.onConnect(from, to);
+  return true;
+}
+function connect(g, id) {
+  const from = g.state.connectId;
+  if (!from) return tool(g, "connect", id);
+  tool(g, "pan");
+  return from === id || join(g, from, id);
+}
+function publish(g, placements) {
+  if (!placements) return false;
+  const { layout } = g.state;
+  g.state.placements = placements;
+  g.render();
+  g.callbacks.onArrange?.(copyPlacements(placements), layout);
+  return true;
+}
+function nodeCommand(g, label, name, id) {
+  switch (name) {
+    case "activities": {
+      const face = Array.from(g.nodeLayer.children).find((node2) => node2.getAttribute("data-ui-id") === id);
+      if (!face) return false;
+      const { left: x, bottom: y } = face.getBoundingClientRect();
+      g.callbacks.onAction(id, name, { x, y });
+      break;
+    }
+    case "rename":
+      return label.open(id);
+    case "connect":
+      return connect(g, id);
+    case "fitBranch":
+      return g.fitIds(branches([id], g.state.edges));
+    case "delete":
+      g.callbacks.onDelete(id);
+      break;
+    case "child":
+    case "sibling":
+      if (g.callbacks.onCreate) g.callbacks.onCreate(id, name);
+      else g.callbacks.onAdd(id);
+      break;
+    default:
+      return false;
+  }
+  return true;
+}
+function run(g, history, label, name, arg) {
+  if (g.drag) return false;
+  if (name === "undo" || name === "redo") return publish(g, history.step(name));
+  if (LAYOUT_EDITS.includes(name)) {
+    const organic = g.state.organicEditing && g.state.layout === "organic";
+    const changes = organic && name === "arrange" ? releaseBranch(g) : arrangement(g, name, arg);
+    const balance = name === "balance" || name === "reset";
+    const rebuild = balance && organic;
+    if (rebuild) g.layoutCache = null;
+    const changed = publish(g, history.edit(changes));
+    if (rebuild && !changed) g.render();
+    if (balance) return g.fit({ report: true }) || changed;
+    return changed;
+  }
+  if (TOOLS.includes(name)) return tool(g, name === g.state.tool ? "pan" : name);
+  if (name === "fitSelection") return g.fitIds(g.state.selectedIds);
+  if (name === "selectAll" || name === "clear") {
+    const ids = name === "clear" ? [] : [...g.byId.keys()];
+    g.select(ids.length ? g.state.selectedId ?? ids[0] : null, { ids, focus: false });
+    return true;
+  }
+  return nodeCommand(g, label, name, arg ?? g.state.selectedId);
+}
+function adopt3(g, model, replaced, tools) {
+  const { state } = g;
+  const reset = replaced || tools.key !== model.sessionKey;
+  const switched = reset || tools.layout !== state.layout;
+  if (tools.layout || state.layout) g.cancelInput?.();
+  if (tools.key !== model.sessionKey) {
+    state.selectedId = model.selectedId ?? null;
+    state.focusId = model.focusId ?? state.selectedId;
+    g.wait.selectedId = state.selectedId;
+    g.wait.focusId = model.focusId ?? null;
+  }
+  if (switched) {
+    tools.label.cancel();
+    setTool(g, "pan");
+  }
+  tools.key = model.sessionKey;
+  tools.layout = state.layout;
+  state.capabilities = model.capabilities;
+  state.placements = tools.history.adopt(state.layout, model.placements, reset);
+  tools.selection.adopt(model, reset);
+}
+function createEditor(g) {
+  const history = layoutHistory();
+  const label = labelEditor(g);
+  const selection = graphSelection(g);
+  const tools = { history, label, selection };
+  const can = (name, id) => enabled(g, history, name, id);
+  const commit = (changes) => publish(g, history.edit(changes));
+  setTool(g, "pan");
+  return {
+    adopt: (model, replaced) => adopt3(g, model, replaced, tools),
+    sync() {
+      selection.sync();
+      label.sync();
+      if (g.state.capabilities?.rename === false) label.cancel();
+      if (g.state.connectId && !allowed(g, g.state.connectId, "connect")) setTool(g, "pan");
+    },
+    select: selection.select,
+    can,
+    command(name, arg) {
+      return can(name, arg) && run(g, history, label, name, arg);
+    },
+    commit,
+    nudge(id, dx, dy) {
+      if (g.drag || !can("move", id)) return false;
+      const ids = g.state.selectedIds.has(id) ? g.state.selectedIds : [id];
+      const changes = translate(boxesOf(g.positions, ids), dx, dy);
+      if (obstructed(g, changes)) {
+        g.say("Space reserved");
+        return true;
+      }
+      const changed = commit(changes);
+      if (changed) g.views.reveal(id, { report: true });
+      return changed;
+    },
+    join: (from, to) => join(g, from, to),
+    reposition: label.reposition
+  };
+}
+
+// ui/graph/toolbar.js
+var PART5 = "cloudcanvas-ui-graph";
+var GAP3 = 10;
+function toolbar3(g, life, name, label) {
+  const bar = el(g.doc, "div", { className: PART5 + "-" + name, attrs: { role: "toolbar", "aria-label": label } });
+  const buttons = () => Array.from(bar.querySelectorAll("button:not([hidden])"));
+  life.on(bar, "focusin", ({ target }) => setTabStop(buttons(), target));
+  life.on(bar, "keydown", (event) => {
+    const list2 = buttons();
+    const next = nextIndex(event.key, list2.indexOf(event.target), list2.length, { orientation: "horizontal", wrap: true });
+    if (next === null) return;
+    event.preventDefault();
+    list2[next].focus();
+  });
+  return bar;
+}
+function cameraButton(g, life, label, path, onClick3) {
+  const control = button(g.doc, { title: label, ariaLabel: label, onClick: onClick3, signal: life.signal });
+  const icon = svg(g.doc, "svg", {
+    viewBox: "0 0 24 24",
+    width: 17,
+    height: 17,
+    "aria-hidden": true,
+    fill: "none",
+    stroke: "currentColor",
+    "stroke-width": 1.8,
+    "stroke-linecap": "round"
+  });
+  icon.append(svg(g.doc, "path", { d: path }));
+  control.append(icon);
+  return control;
+}
+function fullScreen(g, life) {
+  function toggle2() {
+    const expanded = g.root.classList.toggle("is-expanded");
+    control.setAttribute("aria-pressed", String(expanded));
+    control.title = expanded ? "Exit full screen" : "Full screen";
+    g.controls?.view();
+  }
+  const control = cameraButton(g, life, "Full screen", "M3 9V3h6m6 0h6v6m0 6v6h-6m-6 0H3v-6", toggle2);
+  control.setAttribute("aria-pressed", "false");
+  life.on(g.root, "keydown", (event) => {
+    if (event.key !== "Escape" || event.defaultPrevented || !g.root.classList.contains("is-expanded")) return;
+    if (g.drag || g.edit || g.state.tool !== "pan" || event.target === g.search) return;
+    event.preventDefault();
+    toggle2();
+    control.focus({ preventScroll: true });
+  });
+  life.add(() => g.root.classList.remove("is-expanded"));
+  return control;
+}
+function camera(g, life) {
+  const bar = toolbar3(g, life, "camera", "Map view");
+  const [minus, plus, fit4] = ["zoom-out", "zoom-in", "fit"].map((suffix) => g.toolbar.querySelector("." + PART5 + "-" + suffix));
+  if (g.state.organicEditing) {
+    minus.title = g.labels.zoomOut;
+    plus.title = g.labels.zoomIn;
+    fit4.title = g.labels.fit + " (0)";
+  }
+  const scale = button(g.doc, { className: PART5 + "-scale", title: "Reset zoom", signal: life.signal, onClick: () => g.zoomAt(1 / g.view.k) });
+  const locate = cameraButton(g, life, "Locate selection", "M12 4a8 8 0 1 1 0 16 8 8 0 0 1 0-16M12 1v6m0 10v6M1 12h6m10 0h6", () => {
+    const id = g.state.selectedId;
+    if (id !== null) g.fitIds([id]);
+  });
+  bar.append(minus, scale, plus, fit4, locate, fullScreen(g, life));
+  setTabStop(bar.children, minus);
+  g.root.append(bar);
+  life.add(() => {
+    for (const control of [minus, plus, fit4]) control.removeAttribute("tabindex");
+    g.toolbar.append(minus, plus, fit4);
+    bar.remove();
+  });
+  return { bar, update() {
+    const percent = g.view.k < 0.01 ? "<1%" : Math.round(g.view.k * 100) + "%";
+    if (scale.textContent !== percent) scale.textContent = percent;
+    setOff(locate, !g.byId.has(g.state.selectedId));
+  } };
+}
+function actionsOf2(g) {
+  const { selectedId: id, selectedIds, actions, actionOwner } = g.state;
+  if (!g.byId.has(id)) return [];
+  if (selectedIds.size > 1) return [
+    { id: "fitSelection", label: "Fit " + selectedIds.size },
+    { id: "arrange", label: "Arrange" },
+    { id: "clear", label: "Clear" }
+  ].filter((action2) => g.editor.can(action2.id));
+  if (actions) return actionOwner === id && g.callbacks.onAction ? actions : [];
+  return [{ id: "child", label: "+ Branch" }, { id: "connect", label: "Connect" }, { id: "rename", label: "Rename" }].filter((action2) => g.editor.can(action2.id));
+}
+function runAction(g, face, name) {
+  const { selectedId: id, selectedIds, actions } = g.state;
+  if (!g.byId.has(id)) return;
+  const { left: x, bottom: y } = face.getBoundingClientRect();
+  if (name === null) return g.callbacks.onMenu?.(id, { x, y });
+  if (!actionsOf2(g).some((action2) => action2.id === name && !action2.disabled)) return;
+  if (actions && selectedIds.size === 1) g.callbacks.onAction(id, name, { x, y });
+  else g.editor.command(name);
+}
+function topicActions(g, life) {
+  const bar = toolbar3(g, life, "actions", "Selected topic");
+  const items = el(g.doc, "div", { className: PART5 + "-commands" });
+  const more = button(g.doc, {
+    ariaLabel: "More actions",
+    title: "More actions",
+    attrs: { "aria-haspopup": "menu" },
+    signal: life.signal,
+    onClick: () => runAction(g, more, null)
+  });
+  more.append(createIcon(g.doc, "more"));
+  bar.append(items, more);
+  g.root.append(bar);
+  life.add(() => bar.remove());
+  life.on(items, "click", (event) => {
+    const face = event.target.closest("button");
+    if (face) runAction(g, face, face.getAttribute("data-command"));
+  });
+  return { bar, update() {
+    const { selectedId, selectedIds } = g.state;
+    const actions = actionsOf2(g);
+    more.hidden = !g.callbacks.onMenu || !selectedId || selectedIds.size > 1;
+    reconcileKeyedList(items, actions, {
+      key: (action2) => action2.id,
+      create: () => button(g.doc),
+      update(face, { id, label, disabled, ariaLabel, title }) {
+        face.setAttribute("data-command", id);
+        if (face.textContent !== label) face.textContent = label;
+        if (g.state.organicEditing) {
+          face.title = title ?? ariaLabel ?? label;
+          if (ariaLabel) face.setAttribute("aria-label", ariaLabel);
+          else face.removeAttribute("aria-label");
+        }
+        setOff(face, Boolean(disabled));
+      }
+    });
+    bar.hidden = !actions.length && more.hidden;
+    const active = g.doc.activeElement;
+    const current = bar.contains(active) && !active.hidden ? active : items.firstElementChild ?? more;
+    setTabStop(bar.querySelectorAll("button"), current);
+  } };
+}
+function collides(a, b) {
+  return a.left < b.right + 4 && b.left < a.right + 4 && a.top < b.bottom + 4 && b.top < a.bottom + 4;
+}
+function traySlots(g, view, item, width, height) {
+  const align2 = (left) => clamp(left, view.left + GAP3, view.right - GAP3 - width);
+  const x = align2((item.left + item.right - width) / 2);
+  const y = (item.top + item.bottom - height) / 2;
+  const above = item.top - height - GAP3, below = item.bottom + GAP3;
+  const slots2 = [[x, above]];
+  if (g.state.organicEditing) {
+    slots2.push([x, above - 16], [x, above - 36], [x, below], [x, below + 16], [x, below + 36]);
+    for (const left of [align2(item.left - GAP3), align2(item.right - width + GAP3)]) {
+      slots2.push([left, above], [left, below]);
+    }
+  } else slots2.push([x, below]);
+  return slots2.concat([[item.right + GAP3, y], [item.left - width - GAP3, y]]);
+}
+function openSpace(g, bar, view, dock) {
+  if (view.width < 560 || g.state.selectedIds.size !== 1) return null;
+  if (g.state.organicEditing && g.nodeLayer.childElementCount > 160) return null;
+  const nodes = Array.from(g.nodeLayer.children);
+  const current = nodes.find((node2) => node2.getAttribute("data-ui-id") === g.state.selectedId);
+  if (!current) return null;
+  const item = current.getBoundingClientRect();
+  if (!collides(view, item)) return null;
+  const { width, height } = bar.getBoundingClientRect();
+  if (width > view.width - 2 * GAP3 || !height) return null;
+  const obstacles2 = nodes.concat(dock, g.minimap.element);
+  if (g.state.organicEditing) {
+    const links = g.svg.querySelectorAll(".is-cross,.is-related,.is-depends-on,." + PART5 + "-edge-label");
+    if (links.length > 160) return null;
+    obstacles2.push(...links);
+  }
+  const center = g.world.querySelector("." + PART5 + "-center");
+  if (center) obstacles2.push(center);
+  const boxes = obstacles2.filter((node2) => !node2.hidden).map((node2) => node2.getBoundingClientRect());
+  for (const [left, top] of traySlots(g, view, item, width, height)) {
+    const right = left + width, bottom = top + height;
+    if (left < view.left + 4 || top < view.top + 4 || right > view.right - 4 || bottom > view.bottom - 4) continue;
+    if (!boxes.some((box2) => collides(box2, { left, top, right, bottom }))) return { left, top };
+  }
+  return null;
+}
+function position(g, tray, camera2) {
+  const host = g.root.getBoundingClientRect();
+  const room = g.viewport.getBoundingClientRect();
+  const left = host.left + g.root.clientLeft, top = host.top + g.root.clientTop;
+  camera2.style.top = Math.round(room.bottom - top - GAP3) + "px";
+  g.root.toggleAttribute("data-narrow", room.width < 425);
+  if (tray.hidden) return;
+  const spot = openSpace(g, tray, room, camera2);
+  tray.toggleAttribute("data-floating", Boolean(spot));
+  if (!spot) return;
+  tray.style.left = Math.round(spot.left - left) + "px";
+  tray.style.top = Math.round(spot.top - top) + "px";
+}
+function createToolbars(g, life) {
+  const dock = camera(g, life);
+  const tray = topicActions(g, life);
+  const win = g.doc.defaultView;
+  let pending;
+  function view() {
+    dock.update();
+    const detail = g.view.k < 0.55 ? "far" : "near";
+    if (g.root.getAttribute("data-zoom") !== detail) g.root.setAttribute("data-zoom", detail);
+    if (!win?.requestAnimationFrame || pending !== void 0) return;
+    pending = win.requestAnimationFrame(() => {
+      pending = void 0;
+      position(g, tray.bar, dock.bar);
+    });
+  }
+  life.add(() => {
+    if (pending !== void 0) win.cancelAnimationFrame(pending);
+  });
+  function adopt5(model) {
+    g.state.actionOwner = model.selectedId;
+    g.state.actions = model.actions == null ? null : uniqueItems(model.actions, "graph action");
+  }
+  return { adopt: adopt5, view, paint() {
+    tray.update();
+    view();
+  } };
+}
+
+// ui/graph/controls.js
+var PART6 = "cloudcanvas-ui-graph";
+var LAYOUTS = { organic: "Organic", radial: "Radial", tree: "Tree", network: "Network" };
+var SHAPES2 = ["auto", "plain", "round", "box", "ellipse"];
+var ICONS = ["★", "✓", "◆", "⚑", "!", "?"];
+var PALETTES = {
+  lagoon: ["#148c8a", "#4687d9", "#6a69ca", "#cd6c44", "#5e9654", "#bb588e"],
+  orchard: ["#7c994b", "#ad7250", "#b24d64", "#a178c8", "#35887a", "#cb9335"],
+  ink: ["#7185a3", "#536e9b", "#7592bc", "#507e97", "#668c94", "#687491"]
+};
+function layoutItems({ layout, orientation }) {
+  return Object.entries(LAYOUTS).flatMap(([key, label]) => {
+    if (key !== "tree") return [{ id: key, label, icon: key === layout ? "check" : null }];
+    return ["horizontal", "vertical"].map((direction) => ({
+      id: "tree:" + direction,
+      label: label + " · " + direction,
+      icon: key === layout && direction === orientation ? "check" : null
+    }));
+  });
+}
+function mapItems(g) {
+  const { editor: editor2, state } = g;
+  const item = (id, label, separatorBefore = false) => ({
+    id,
+    label,
+    separatorBefore,
+    disabled: !editor2.can(id),
+    icon: id === state.tool ? "check" : null
+  });
+  const group = (id, label, items) => ({ id, label, items, disabled: items.every((entry) => entry.disabled) });
+  const directions = (name, names) => names.map((label) => ({
+    id: name + ":" + label.toLowerCase(),
+    label,
+    disabled: !editor2.can(name)
+  }));
+  const edits = [
+    item("rename", "Rename"),
+    item("child", "Add child"),
+    item("sibling", "Add sibling"),
+    item("connect", state.organicEditing ? "Add link" : "Connect"),
+    item("delete", "Delete")
+  ];
+  return [
+    item("undo", "Undo arrangement"),
+    item("redo", "Redo arrangement"),
+    group("selection", "Select", [
+      item("pan", "Pan"),
+      item("box", "Rectangle"),
+      item("lasso", "Lasso"),
+      item("selectAll", "Select all", true),
+      item("clear", "Clear selection")
+    ]),
+    { ...group("edit", "Edit topic", edits), disabled: state.selectedIds.size !== 1 || edits.every((entry) => entry.disabled) },
+    group("alignGroup", "Align", directions("align", ["Left", "Center", "Right", "Top", "Middle", "Bottom"])),
+    group("distributeGroup", "Distribute", directions("distribute", ["Horizontal", "Vertical"])),
+    item("arrange", "Arrange branch", true),
+    item("balance", "Balance branches"),
+    item("reset", "Reset arrangement"),
+    item("fitSelection", "Fit selection", true),
+    item("fitBranch", "Zoom to branch")
+  ];
+}
+function menuControl(g, life, name, label, items, onSelect) {
+  const anchor = button(g.doc, {
+    className: PART6 + "-" + name,
+    ariaLabel: label,
+    title: label,
+    attrs: { "aria-haspopup": "menu", "aria-expanded": "false" }
+  });
+  let openedFor;
+  const choose = (id) => {
+    if (openedFor === g.state.selectedId || name === "layout") onSelect(id);
+  };
+  const menu = createMenu(g.root, { onSelect: choose, onClose: () => anchor.setAttribute("aria-expanded", "false") });
+  let wasOpen = false;
+  const open2 = () => anchor.getAttribute("aria-expanded") === "true";
+  life.on(g.doc, "pointerdown", (event) => {
+    wasOpen = open2() && anchor.contains(event.target);
+  }, { capture: true });
+  life.on(anchor, "click", (event) => {
+    if (event.detail && wasOpen) {
+      wasOpen = false;
+      return;
+    }
+    anchor.setAttribute("aria-expanded", "true");
+    openedFor = g.state.selectedId;
+    menu.update({ open: true, anchor, label, items: items() });
+  });
+  life.add(() => {
+    menu.destroy();
+    anchor.remove();
+  });
+  g.toolbar.append(anchor);
+  return anchor;
+}
+function paletteOf2(palette) {
+  if (!Array.isArray(palette)) return "auto";
+  return Object.keys(PALETTES).find((name) => palette.join() === PALETTES[name].join()) ?? "custom";
+}
+function optionsOf(values) {
+  return values.map((value) => ({ value, label: value.charAt(0).toUpperCase() + value.slice(1) }));
+}
+function changeSetting(g, key, value) {
+  const next = { ...g.state.appearance };
+  if (value === "auto") delete next[key];
+  else next[key] = key === "palette" ? [...PALETTES[value]] : value;
+  g.callbacks.onAppearance(next);
+}
+function changeTopic(g, id, key, value) {
+  if (id !== g.state.selectedId || !g.byId.has(id)) return;
+  const next = { ...overrideOf(g.state.nodeStyles, id) };
+  if (value === "auto") delete next[key];
+  else next[key] = key === "emphasis" ? value === "bold" : value;
+  g.callbacks.onNodeStyle(id, Object.keys(next).length ? next : null);
+}
+function settingsRows(g, life, panel, topic) {
+  const fields = topic ? [
+    ["shape", "Topic shape", SHAPES2],
+    ["icon", "Icon", ["auto", ...ICONS]],
+    ["emphasis", "Emphasis", ["auto", "bold", "regular"]]
+  ] : [
+    ["theme", "Theme", ["auto", "light", "dark"]],
+    ["palette", "Branches", ["auto", ...Object.keys(PALETTES)]],
+    ["shape", "Node shape", SHAPES2],
+    ["connector", "Lines", ["curve", "line", "elbow"]],
+    ["density", "Detail", ["compact", "detail"]]
+  ];
+  let owner;
+  const rows = fields.map(([key, label, values]) => {
+    const row = createSelect(panel, { onChange: (value) => topic ? changeTopic(g, owner, key, value) : changeSetting(g, key, value) });
+    life.add(() => row.destroy());
+    return { key, label, options: optionsOf(values), row };
+  });
+  return (id, settings) => {
+    owner = id;
+    for (const { key, label, options, row } of rows) {
+      const value = settings[key] ?? options[0].value;
+      const custom = !options.some((option) => option.value === value);
+      row.update({ label, value, options: custom ? [...options, { value, label: "Custom", disabled: true }] : options });
+    }
+  };
+}
+function topicPanel(g, life, content) {
+  const panel = el(g.doc, "div", { className: PART6 + "-topic-look" });
+  const heading = el(g.doc, "strong");
+  panel.append(heading);
+  const rows = settingsRows(g, life, panel, true);
+  panel.append(button(g.doc, { label: "Reset topic style", signal: life.signal, onClick: () => {
+    if (g.byId.has(g.state.selectedId)) g.callbacks.onNodeStyle(g.state.selectedId, null);
+  } }));
+  content.append(panel);
+  return () => {
+    const id = g.state.selectedId;
+    panel.hidden = !g.byId.has(id) || g.state.selectedIds.size !== 1;
+    if (panel.hidden) return;
+    heading.textContent = g.byId.get(id).label;
+    const { shape, icon, emphasis } = overrideOf(g.state.nodeStyles, id);
+    rows(id, { shape, icon, emphasis: typeof emphasis === "boolean" ? emphasis ? "bold" : "regular" : "auto" });
+  };
+}
+function styleControl(g, life) {
+  const anchor = button(g.doc, {
+    label: "Style",
+    className: PART6 + "-style",
+    attrs: { "aria-haspopup": "dialog", "aria-expanded": "false" }
+  });
+  if (g.state.organicEditing) anchor.title = "Style map and selected topic";
+  const content = el(g.doc, "div", { className: PART6 + "-settings" });
+  const global = g.callbacks.onAppearance ? settingsRows(g, life, content, false) : null;
+  const topic = g.callbacks.onNodeStyle ? topicPanel(g, life, content) : null;
+  const popover = createPopover(anchor, { host: g.root, onClose: () => anchor.setAttribute("aria-expanded", "false") });
+  function update3() {
+    anchor.hidden = !global && (!g.byId.has(g.state.selectedId) || g.state.selectedIds.size !== 1);
+    if (anchor.getAttribute("aria-expanded") !== "true") return;
+    if (anchor.hidden) return popover.update({ open: false });
+    const look = g.state.appearance;
+    global?.(null, { ...look, palette: paletteOf2(look.palette), density: look.density ?? "detail" });
+    topic?.();
+    popover.update({ open: true, label: "Map style", content });
+  }
+  life.on(anchor, "click", () => {
+    if (anchor.getAttribute("aria-expanded") === "true") return popover.update({ open: false });
+    anchor.setAttribute("aria-expanded", "true");
+    update3();
+  });
+  life.add(() => {
+    popover.destroy();
+    anchor.remove();
+  });
+  g.toolbar.append(anchor);
+  return update3;
+}
+function searchControls(g, life) {
+  function step(direction) {
+    const hits = g.searchHits?.matches;
+    if (!hits?.size) return;
+    const ids = g.rows.filter((row) => hits.has(row.id)).map((row) => row.id);
+    const index = ids.indexOf(g.state.selectedId);
+    const next = index < 0 && direction > 0 ? 0 : ((index < 0 ? 0 : index) + direction + ids.length) % ids.length;
+    g.select(ids[next], { focus: true });
+    g.say(next + 1 + " of " + ids.length);
+  }
+  const pair = el(g.doc, "div", { className: PART6 + "-matches" });
+  for (const [direction, label, name] of [[-1, "↑", "Previous match"], [1, "↓", "Next match"]]) {
+    pair.append(button(g.doc, { label, ariaLabel: name, title: name, signal: life.signal, onClick: () => step(direction) }));
+  }
+  g.toolbar.append(pair);
+  life.add(() => pair.remove());
+  life.on(g.root, "keydown", (event) => {
+    if (event.isComposing || event.defaultPrevented) return;
+    if (event.key === "F3" && g.searchHits?.matches.size) {
+      event.preventDefault();
+      step(event.shiftKey ? -1 : 1);
+    }
+    if (event.key === "/" && g.search.hidden && g.nodeLayer.contains(event.target)) {
+      event.preventDefault();
+      g.callbacks.onSearchFocus?.();
+    }
+  }, { capture: true });
+  return () => {
+    pair.hidden = g.search.hidden || !(g.searchHits?.matches.size > 1);
+  };
+}
+function createControls(g) {
+  const life = createLife();
+  if (g.state.organicEditing) g.search.title = g.labels.search + " (/)";
+  const bars2 = createToolbars(g, life);
+  const search = searchControls(g, life);
+  const layout = menuControl(g, life, "layout", "Layout", () => layoutItems(g.state), (id) => {
+    const [name, direction] = id.split(":");
+    g.callbacks.onLayout(name, direction ?? g.state.orientation);
+  });
+  layout.hidden = !g.callbacks.onLayout;
+  const style = g.callbacks.onAppearance || g.callbacks.onNodeStyle ? styleControl(g, life) : null;
+  const tool2 = menuControl(g, life, "tools", "Map tools", () => mapItems(g), (choice) => g.editor.command(...choice.split(":")));
+  tool2.append(createIcon(g.doc, "more"));
+  const cancel = button(g.doc, { className: PART6 + "-cancel", signal: life.signal, onClick: () => g.editor.command("pan") });
+  g.toolbar.insertBefore(cancel, layout);
+  g.nodeLayer.setAttribute("aria-multiselectable", "true");
+  g.nodeLayer.setAttribute("aria-describedby", g.hint.id);
+  g.hint.classList.add(SR_ONLY_CLASS);
+  life.add(() => {
+    cancel.remove();
+    g.search.hidden = false;
+    g.hint.classList.remove(SR_ONLY_CLASS);
+    g.nodeLayer.removeAttribute("aria-multiselectable");
+    g.nodeLayer.removeAttribute("aria-describedby");
+    for (const attr of ["layout", "density", "zoom", "narrow", "shape", "graph-theme"]) g.root.removeAttribute("data-" + attr);
+  });
+  return { ...bars2, destroy: () => life.destroy(), paint() {
+    const { tool: mode } = g.state;
+    layout.textContent = LAYOUTS[g.state.layout];
+    layout.title = "Layout · " + layout.textContent;
+    cancel.hidden = !mode || mode === "pan";
+    if (!cancel.hidden) cancel.textContent = { box: "Rectangle", lasso: "Lasso", connect: "Choose target" }[mode] + " ×";
+    style?.();
+    search();
+    bars2.paint();
+  } };
+}
+function overrideOf(styles, id) {
+  const raw = styles && Object.hasOwn(styles, id) && styles[id];
+  const result = {};
+  if (SHAPES2.includes(raw?.shape) && raw.shape !== "auto") result.shape = raw.shape;
+  if (ICONS.includes(raw?.icon)) result.icon = raw.icon;
+  if (typeof raw?.emphasis === "boolean") result.emphasis = raw.emphasis;
+  return result;
+}
+function adoptPresentation(g, model) {
+  const { layout, nodeStyles } = model;
+  if (layout != null && !Object.hasOwn(LAYOUTS, layout)) throw new TypeError("Unknown graph layout");
+  const orientation = model.orientation === "vertical" ? "vertical" : "horizontal";
+  const appearance = model.appearance ?? {};
+  Object.assign(g.state, { layout, orientation, appearance, nodeStyles, centerLabel: model.centerLabel });
+  if (!layout) {
+    g.controls?.destroy();
+    g.controls = null;
+    return;
+  }
+  if (nodeStyles) {
+    for (const node2 of g.state.nodes) if (Object.hasOwn(nodeStyles, node2.id)) Object.assign(node2, overrideOf(nodeStyles, node2.id));
+  }
+  g.root.setAttribute("data-layout", layout);
+  g.root.setAttribute("data-shape", appearance.shape ?? "auto");
+  g.root.setAttribute("data-density", appearance.density === "compact" ? "compact" : "detail");
+  g.root.setAttribute("data-graph-theme", appearance.theme ?? "auto");
+  g.search.hidden = Boolean(model.externalSearch);
+  g.controls ??= createControls(g);
+  g.controls.adopt(model);
 }
 
 // ui/graph/graph.js
@@ -10054,45 +13809,69 @@ var GRAPH_LABELS = /* @__PURE__ */ Object.freeze({
   hintMore: "Shift+F10 or right-click for more"
 });
 function nothingMatches(g) {
+  if (g.searchHits) return !g.searchHits.matches.size;
   const { query, nodes } = g.state;
-  return query.trim() !== "" && !nodes.some((node) => matchesQuery(node.label, query));
+  return query.trim() !== "" && !nodes.some((node2) => matchesQuery(node2.label, query));
 }
 var noMatchWords = (g) => g.labels.noMatches.replace("{query}", g.state.query.trim());
 function hintOf3(g) {
   const { labels, callbacks: cb } = g;
   const id = g.state.selectedId;
   if (nothingMatches(g)) return noMatchWords(g);
+  if (g.state.layout) return editorHint(g, id);
   if (id === null) return [labels.hintNone, cb.onMenu && labels.hintMore, labels.hintSearch].filter(Boolean).join(" · ");
   const folds = cb.onToggle && g.countOf(id) > 0;
   return [
-    cb.onActivate && labels.hintOpen,
+    (cb.onOpen || cb.onActivate) && labels.hintOpen,
     cb.onAdd && labels.hintAdd,
     folds && (g.byId.get(id).collapsed ? labels.hintExpand : labels.hintCollapse),
-    cb.onDropOn && labels.hintMove,
+    !g.state.layout && cb.onDropOn && labels.hintMove,
     cb.onConnect && labels.hintLink,
     cb.onDelete && labels.hintDelete,
     cb.onMenu && labels.hintMore
   ].filter(Boolean).join(" · ");
 }
+function editorHint(g, id) {
+  const { editor: editor2, labels, callbacks } = g;
+  const folds = callbacks.onToggle && g.countOf(id) > 0;
+  return [
+    id === null ? labels.hintNone : (callbacks.onOpen || callbacks.onActivate) && labels.hintOpen,
+    !g.search.hidden && labels.hintSearch,
+    editor2.can("child") && labels.hintAdd,
+    editor2.can("rename") && "F2 renames",
+    editor2.can("move") && "Alt + arrows move",
+    editor2.can("activities") && "Shift + Space shows or hides activities",
+    folds && (g.byId.get(id)?.collapsed ? labels.hintExpand : labels.hintCollapse),
+    editor2.can("connect") && labels.hintLink,
+    editor2.can("delete") && labels.hintDelete,
+    callbacks.onMenu && labels.hintMore
+  ].filter(Boolean).join(" · ");
+}
 function paint4(g) {
-  const { selectedId, query } = g.state;
+  const { selectedId, selectedIds, layout, query } = g.state;
   const faded = !nothingMatches(g);
   g.emphasis = emphasisOf(selectedId, g.forest, g.state.edges);
+  const hits = g.searchHits;
   for (const element of g.nodeLayer.children) {
     const id = element.getAttribute("data-ui-id");
-    const selected = id === selectedId;
+    const selected = id === selectedId || Boolean(layout) && selectedIds.has(id);
     markSelected(element, selected);
-    if (selectedId === null) element.removeAttribute("aria-selected");
+    if (id !== selectedId) element.removeAttribute("aria-current");
+    if (selectedId === null && !layout) element.removeAttribute("aria-selected");
     else element.setAttribute("aria-selected", String(selected));
-    element.classList.toggle("is-path", Boolean(g.emphasis) && !selected && g.emphasis.path.has(id));
-    element.classList.toggle("is-dim", Boolean(g.emphasis) && !g.emphasis.lit.has(id));
-    element.classList.toggle("is-unmatched", faded && !matchesQuery(g.byId.get(id).label, query));
+    const path = hits ? hits.path.has(id) : g.emphasis?.path.has(id);
+    const matched = hits ? path : matchesQuery(g.byId.get(id).label, query);
+    element.classList.toggle("is-path", !selected && Boolean(path));
+    element.classList.toggle("is-dim", !selected && !hits && Boolean(g.emphasis) && !g.emphasis.lit.has(id));
+    element.classList.toggle("is-unmatched", faded && !matched);
+    element.classList.toggle("is-match", Boolean(hits?.matches.has(id)));
   }
   syncMore3(g);
   drawEdges(g, g.emphasis);
   const hint = hintOf3(g);
   writeText(g.hintText, hint);
   g.hint.hidden = hint === "";
+  g.controls?.paint();
 }
 function stopId(g) {
   const { focusId, selectedId } = g.state;
@@ -10111,14 +13890,15 @@ function placeStop(g, { focus }) {
   if (focus) stop?.focus({ preventScroll: true });
 }
 function render7(g) {
-  const { nodes, edges } = g.state;
-  g.byId = new Map(nodes.map((node) => [node.id, node]));
-  g.forest = forestOf2(nodes, edges);
+  const { nodes, edges: edges2 } = g.state;
+  g.byId = new Map(nodes.map((node2) => [node2.id, node2]));
+  g.forest = forestOf2(nodes, edges2);
   g.rows = treeRows(g.forest);
-  g.positions = layoutForest(g.forest);
   if (!g.byId.has(g.state.selectedId)) unselectGone(g);
+  g.editor.sync();
+  g.searchHits = g.state.layout ? searchPaths(nodes, edges2, g.state.query, g.state.query === g.seen.query) : null;
   const had = g.nodeLayer.contains(g.doc.activeElement);
-  reconcileKeyedList(g.nodeLayer, g.rows, { key: (row) => row.id, create: () => nodeElement(g.doc), update: (element, row) => writeNode(g, element, row) });
+  renderGraph(g);
   paint4(g);
   placeStop(g, { focus: had && !g.nodeLayer.contains(g.doc.activeElement) });
   g.minimap.drawNodes();
@@ -10130,19 +13910,24 @@ function unselectGone(g) {
   if (id !== null && id === g.seen.selectedId) g.wait.selectedId = id;
   g.state.selectedId = null;
 }
-function select3(g, id, { focus }) {
+function select3(g, id, options = {}) {
+  const { focus } = options;
   Object.assign(g.wait, { selectedId: null, focusId: null });
-  g.state.selectedId = id;
-  g.state.focusId = id;
+  const primary = g.editor.select(id, options);
+  if (g.life.dead || primary !== null && !g.byId.has(primary)) return;
+  g.state.selectedId = primary;
+  g.state.focusId = primary ?? id;
+  if (g.state.focusId !== null) g.ensureVisible?.(g.state.focusId);
   paint4(g);
   g.minimap.drawNodes();
   placeStop(g, { focus });
-  if (focus) g.views.reveal(id, { report: true });
+  if (focus && primary !== null) g.views.reveal(primary, { report: true });
 }
 function onSearch(g, text2) {
   g.state.query = text2;
+  if (g.state.layout) g.searchHits = searchPaths(g.state.nodes, g.state.edges, text2, false);
   paint4(g);
-  const count = g.state.nodes.filter((node) => matchesQuery(node.label, text2)).length;
+  const count = g.searchHits?.matches.size ?? g.state.nodes.filter((node2) => matchesQuery(node2.label, text2)).length;
   if (text2.trim() !== "") g.say(count === 0 ? noMatchWords(g) : g.labels.matches.replace("{count}", String(count)));
   g.callbacks.onQuery?.(text2);
 }
@@ -10157,12 +13942,12 @@ function onSearchKey(g, event) {
     return;
   }
   if (event.key !== "Enter" && event.key !== "ArrowDown") return;
-  const first = g.state.query.trim() === "" ? null : g.rows.find((row) => matchesQuery(g.byId.get(row.id).label, g.state.query));
+  const first = g.state.query.trim() === "" ? null : g.rows.find(({ id }) => g.searchHits ? g.searchHits.matches.has(id) : matchesQuery(g.byId.get(id).label, g.state.query));
   if (!first) return;
   event.preventDefault();
   select3(g, first.id, { focus: true });
 }
-function toolbar3(g) {
+function toolbar4(g) {
   const { doc, labels, life } = g;
   const bar = el(doc, "div", { className: `${GRAPH}-toolbar` });
   g.search = input(doc, {
@@ -10182,8 +13967,11 @@ function toolbar3(g) {
   );
   return bar;
 }
-function adopt3(g, model, replaced) {
+function adopt4(g, model, replaced) {
   const { seen, wait, state } = g;
+  const previousLayout = state.layout;
+  const previousOrientation = state.orientation;
+  adoptPresentation(g, model);
   const selectedId = model.selectedId ?? null;
   if (selectedId !== seen.selectedId) {
     seen.selectedId = selectedId;
@@ -10196,16 +13984,25 @@ function adopt3(g, model, replaced) {
     state.query = query;
     g.search.value = query;
   }
-  g.views.adopt(model.viewport, replaced);
+  const subject = state.organicEditing && state.layout === "organic" ? state.subjectId : null;
+  const switched = state.layout !== previousLayout || state.orientation !== previousOrientation || subject !== seen.subject;
+  seen.subject = subject;
+  if (switched) {
+    g.cancelReport?.();
+    g.pressId = null;
+    seen.viewport = void 0;
+  }
+  g.views.adopt(model.viewport, replaced || switched);
   const focusId = model.focusId ?? null;
   if (focusId !== seen.focusId) {
     seen.focusId = focusId;
     wait.focusId = focusId;
   }
+  g.editor.adopt(model, replaced);
 }
 function takeWaiting(g) {
   const { wait, state } = g;
-  const drawn = (id2) => id2 !== null && state.nodes.some((node) => node.id === id2);
+  const drawn = (id2) => id2 !== null && state.nodes.some((node2) => node2.id === id2);
   if (drawn(wait.selectedId)) {
     state.selectedId = wait.selectedId;
     state.focusId = wait.selectedId;
@@ -10227,7 +14024,7 @@ function surface(g) {
   g.world.append(g.svg, g.nodeLayer, g.overlay);
   g.minimap = createMinimap(g);
   g.viewport.append(g.world, g.minimap.element);
-  g.hint = el(doc, "p", { className: `${GRAPH}-hint` });
+  g.hint = el(doc, "p", { className: `${GRAPH}-hint`, attrs: { id: uniqueId("graph-hint") } });
   g.hintText = textNode(doc, g.hint);
 }
 function markAbilities2(root, callbacks) {
@@ -10258,21 +14055,41 @@ function graphState(doc, life, root, callbacks) {
     seen: { selectedId: void 0, query: void 0, focusId: void 0, viewport: void 0 },
     wait: { selectedId: null, focusId: null }
   };
+  g.state.organicEditing = callbacks.organicEditing === true;
+  if (g.state.organicEditing) root.setAttribute("data-organic-editing", "");
   g.countOf = (id) => g.byId.get(id)?.childCount ?? g.forest.children.get(id)?.length ?? 0;
   g.render = () => render7(g);
   g.select = (id, options) => select3(g, id, options);
+  g.paint = () => paint4(g);
+  g.onView = () => {
+    g.controls?.view();
+    g.editor?.reposition();
+  };
   return g;
+}
+function changeSession(g, sessionKey) {
+  if (sessionKey === g.sessionKey) return false;
+  g.sessionKey = sessionKey;
+  g.cancelReport?.();
+  g.controls?.destroy();
+  g.controls = null;
+  g.seen = {};
+  g.wait = { selectedId: null, focusId: null };
+  Object.assign(g.state, { selectedId: null, focusId: null, query: "" });
+  return true;
 }
 function createGraph(host, callbacks = {}) {
   const doc = documentOf(host);
-  injectUiStyles(doc);
+  injectGraphStyles(doc);
   const life = createLife();
   const root = el(doc, "div", { className: GRAPH, attrs: { role: "region", [CONTROL_ATTR]: true } });
   markAbilities2(root, callbacks);
   const g = graphState(doc, life, root, callbacks);
   surface(g);
   g.views = createViewModel(g);
-  root.append(toolbar3(g), g.hint, g.viewport);
+  g.editor = createEditor(g);
+  g.toolbar = toolbar4(g);
+  root.append(g.toolbar, g.hint, g.viewport);
   g.region = createLiveRegion(root);
   g.say = (text2) => say(g.region, text2);
   bindGraph(g);
@@ -10280,23 +14097,37 @@ function createGraph(host, callbacks = {}) {
   return {
     update(model = {}) {
       if (life.dead) return;
-      const { nodes, edges } = normalizeGraph(model.nodes ?? [], model.edges ?? []);
-      const replaced = g.state.nodes.length > 0 && !nodes.some((node) => g.byId.has(node.id));
-      Object.assign(g.state, { nodes, edges });
+      const { nodes, edges: edges2 } = normalizeGraph(model.nodes ?? [], model.edges ?? []);
+      const replaced = changeSession(g, model.sessionKey) || g.state.nodes.length > 0 && !nodes.some((node2) => g.byId.has(node2.id));
+      const subjectId = model.subjectId != null && nodes.some((node2) => node2.id === model.subjectId) ? model.subjectId : null;
+      Object.assign(g.state, { nodes, edges: edges2, subjectId });
       const label = String(model.label ?? "Relationships");
       root.setAttribute("aria-label", label);
       g.nodeLayer.setAttribute("aria-label", label);
-      adopt3(g, model, replaced);
+      adopt4(g, model, replaced);
       if (g.drag) return;
       const reveal3 = takeWaiting(g);
       render7(g);
       if (reveal3 !== null) g.views.reveal(reveal3, { report: false });
     },
     fit: () => life.dead ? false : g.fit({ report: true }),
+    command: (name, ...args) => !life.dead && Boolean(g.state.layout) && g.editor.command(name, ...args),
+    can: (name, id) => !life.dead && Boolean(g.state.layout) && g.editor.can(name, id),
     destroy() {
-      if (life.destroy()) root.remove();
+      if (life.destroy()) {
+        g.controls?.destroy();
+        root.remove();
+      }
     }
   };
+}
+
+// ui/index.js
+var UI_CSS2 = UI_CSS + GRAPH_CSS;
+function injectUiStyles2(doc = globalThis.document, options) {
+  const base = installUiSheet(doc, UI_CSS2, options);
+  if (base?.getAttribute("data-cc-ui-sheet") === "base") injectGraphStyles(doc, options);
+  return base;
 }
 export {
   BUTTON_CLASS,
@@ -10315,7 +14146,7 @@ export {
   TIMELINE_SCALES,
   TOUCH_DRAG_DELAY_MS,
   TOUCH_DRAG_START_PX,
-  UI_CSS,
+  UI_CSS2 as UI_CSS,
   UI_STYLE_ID,
   UI_TOKENS,
   VOICE_LABELS,
@@ -10350,6 +14181,7 @@ export {
   createPopover,
   createProgress,
   createResults,
+  createScopePicker,
   createSelect,
   createSpinner,
   createSplitter,
@@ -10369,7 +14201,7 @@ export {
   focusablesIn,
   formatCount,
   fromDayKey,
-  injectUiStyles,
+  injectUiStyles2 as injectUiStyles,
   input,
   isControlTarget,
   isOff,

@@ -3,4 +3,4 @@
  * Written by Richard Christopher, Copyright 2026 NeoTec, LLC
  * MIT License. https://github.com/CloudsEcosys/cloudcanvas-lib#readme
  */
-import{a,b,c}from"./chunk-V5VIJP7I.js";import"./chunk-OLDSGKGY.js";export{a as KINDS,b as scene,c as svg};
+import{a,b,c}from"./chunk-6Z4KZUYZ.js";import"./chunk-DU3WLXQY.js";import"./chunk-OLDSGKGY.js";export{a as KINDS,b as scene,c as svg};

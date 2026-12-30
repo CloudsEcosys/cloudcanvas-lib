@@ -175,3 +175,20 @@ test('first view: a selection made before the first view is in it, by the least 
   assert.ok(view().k >= 0.8, 'readable');
   assert.ok(inside('p5a3'), `the selection is inside the window: box ${boxOf('p5a3').map(Math.round)}`);
 });
+
+test('live organic topics start at 100%; Fit belongs to this subject, a supplied view wins', t => {
+  const model = { ...bigMap(), layout: 'organic', subjectId: 'p2' };
+  const { view, graph, host } = graphIn(t, NARROW, model, { organicEditing: true });
+  host.querySelector('.cloudcanvas-ui-graph-world').animate = undefined;
+  assert.equal(view().k, 1);
+  graph.fit();
+  const fitted = view();
+  assert.ok(fitted.k < .8);
+  graph.update({ ...model, selectedId: 'p3' });
+  assert.deepEqual(view(), fitted);
+  graph.update({ ...model, subjectId: 'p3' });
+  assert.equal(view().k, 1);
+  const viewport = { x: 33, y: 92, scale: .63 };
+  graph.update({ ...model, viewport });
+  assert.deepEqual(view(), { x: 33, y: 92, k: .63 });
+});
