@@ -36,40 +36,48 @@
     "gzip": 9301
   },
   "sandbox": {
-    "min": 136733,
-    "gzip": 47082
+    "min": 136586,
+    "gzip": 47039
   },
   "sandbox/testing": {
     "min": 9485,
     "gzip": 3643
   },
   "ui": {
-    "min": 306334,
-    "gzip": 83469
+    "min": 416567,
+    "gzip": 117354
+  },
+  "ui/base": {
+    "min": 296512,
+    "gzip": 80379
+  },
+  "ui/graph": {
+    "min": 245084,
+    "gzip": 64871
   },
   "ui/testing": {
     "min": 5707,
     "gzip": 2239
   },
   "defaults": {
-    "min": 132581,
-    "gzip": 45376
+    "min": 132434,
+    "gzip": 45335
   },
   "graphics": {
     "min": 29684,
     "gzip": 7162
   },
   "diagrams": {
-    "min": 408660,
-    "gzip": 149589
+    "min": 408804,
+    "gzip": 149657
   },
   "diagrams/formats": {
     "min": 5682,
     "gzip": 2376
   },
   "world": {
-    "min": 477920,
-    "gzip": 174044
+    "min": 478066,
+    "gzip": 174133
   },
   "voxels": {
     "min": 19372,
@@ -120,8 +128,8 @@
     "gzip": 4843
   },
   "announce": {
-    "min": 2610,
-    "gzip": 1298
+    "min": 2465,
+    "gzip": 1251
   },
   "observe": {
     "min": 21820,

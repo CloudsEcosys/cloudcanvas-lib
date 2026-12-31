@@ -29,6 +29,19 @@ package, are recorded in [the cloudcanvas CHANGELOG](https://github.com/CloudsEc
 
 - Live regions use the shared stylesheet rather than a style attribute forbidden by strict content policies.
 
+With core external: cold UI 298067/82722 bytes (unchanged ceiling 306334/83469), graph +120130/38918. Splitting adds 1503/4207 bytes over the equivalent minified synchronous UI (minified/gzip).
+
+| Standalone entry (minified/gzip bytes) | 0.9.0 | Unreleased | Change |
+|---|---:|---:|---|
+| `ui` | 306334/83469 | 416567/117354 | Full graph and scope picker |
+| `ui/base` | — | 296512/80379 | Controls without the graph |
+| `ui/graph` | — | 245084/64871 | Graph on demand |
+| `diagrams` | 408660/149589 | 408804/149657 | Shared mind map geometry |
+| `world` | 477920/174044 | 478066/174133 | Diagram widget uses that geometry |
+| `announce` | 2610/1298 | 2465/1251 | Removed inline styles |
+| `defaults` | 132581/45376 | 132434/45335 | Smaller live region |
+| `sandbox` | 136733/47082 | 136586/47039 | Smaller live region |
+
 ## 0.9.0
 
 Needs `cloudcanvas` 0.8.0: the peer range is now `>=0.8.0 <0.9.0`.
