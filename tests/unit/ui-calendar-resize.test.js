@@ -97,12 +97,12 @@ test('resize: Escape puts the edge back, a drag that lands where the end was rep
 /*
  * Seen to fail on the calendar of `a304bfb`:
  *
- *   ✖ keys: Alt+Shift+Down and Up lengthen and shorten an event by the snap; held, all-day, month and a host with no onMove are left alone
+ *   ✖ Alt+Shift+Down and Up lengthen and shorten an event by the snap; held, all-day, month and a host with no onMove are left alone
  *     AssertionError [ERR_ASSERTION]: Expected values to be strictly equal:
  *       actual: false,
  *       expected: true,    (Alt+Shift+Down on a chip: nobody took it)
  */
-test('keys: Alt+Shift+Down and Up lengthen and shorten an event by the snap; held, all-day, month and a host with no onMove are left alone', (t) => {
+test('Alt+Shift+Down and Up lengthen and shorten an event by the snap; held, all-day, month and a host with no onMove are left alone', (t) => {
   const { chip, log, draw } = calendarOf(t);
   const press = (id, name) => key(chip(id), name, { altKey: true, shiftKey: true });
   assert.equal(press('call', 'ArrowDown').defaultPrevented, true);

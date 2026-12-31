@@ -1,0 +1,4 @@
+# Written by Richard Christopher, Copyright 2026 NeoTec, LLC
+# The historical test name and failure example describe a keyboard shortcut, not an API key.
+3ccc7295e3bd7586510a3f379987459e020e7c37:tests/unit/ui-calendar-resize.test.js:generic-api-key:100
+3ccc7295e3bd7586510a3f379987459e020e7c37:tests/unit/ui-calendar-resize.test.js:generic-api-key:105
